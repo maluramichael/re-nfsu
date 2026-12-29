@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/log.h"
+#include "frontend/feng_hash.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
 #include "frontend/tuning_rows.h"
@@ -10,10 +11,8 @@
 
 namespace nfsu::frontend {
 namespace {
-constexpr uint32_t kAlreadyInstalled = 0x368294c0;  // "That part is already installed."
-constexpr uint32_t kNoMoney = 0x2c0344a3;           // "Your bankroll is too low to buy this part"
-constexpr uint32_t kNeedsLevel1 = 0xe82e5ffb;       // "You must install level 1 upgrade before ..."
-constexpr uint32_t kNeedsLevel2 = 0xe82e5ffc;       // the same for level 2 before level 3
+constexpr uint32_t kNeedsLevel1 = 0xe82e5ffb;  // "You must install level 1 upgrade before ..."
+constexpr uint32_t kNeedsLevel2 = 0xe82e5ffc;  // the same for level 2 before level 3
 }  // namespace
 
 int CareerShop::path() const {
@@ -58,10 +57,10 @@ bool CareerShop::locked() const {
 
 std::optional<uint32_t> CareerShop::refusal() const {
     if (locked()) return std::nullopt;
-    if (level_ == career_->levels()[size_t(path())]) return kAlreadyInstalled;
+    if (level_ == career_->levels()[size_t(path())]) return refusal_text::kInstalled;
     switch (career_->check_upgrade(path(), level_)) {
         case Purchase::NoMoney:
-            return kNoMoney;
+            return refusal_text::kTooExpensive;
         case Purchase::LevelMissing:
             return level_ == 3 ? kNeedsLevel2 : kNeedsLevel1;
         case Purchase::Bought:

@@ -42,4 +42,10 @@ namespace question_text {
 constexpr uint32_t kInstallPart = 0x76d94941;  // "Install this part now?"
 }  // namespace question_text
 
+// Language texts with which several shops refuse a part.
+namespace refusal_text {
+constexpr uint32_t kInstalled = 0x368294c0;     // "That part is already installed."
+constexpr uint32_t kTooExpensive = 0x2c0344a3;  // "Your bankroll is too low to buy this part"
+}  // namespace refusal_text
+
 }  // namespace nfsu::frontend

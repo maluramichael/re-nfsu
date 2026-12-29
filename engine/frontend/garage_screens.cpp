@@ -11,8 +11,6 @@
 namespace nfsu::frontend {
 namespace {
 
-// "Your bankroll is too low to buy this part" (GaragePartsBrowser::IsBuyingPart 0x508620).
-constexpr uint32_t kTooExpensive = 0x2c0344a3;
 constexpr uint32_t kCustomHood = 0x169b8024;  // "Installing a custom hood will remove all hood decals."
 // Sprachtexte der Auswahlseiten (Konstruktoren 0x504be0, 0x505780, 0x506210, 0x512d10).
 constexpr uint32_t kVisual = 0x80f95bd3;
@@ -416,7 +414,7 @@ GarageScreens::Result GarageScreens::accept_part() {
     // Rückfrage vor jedem Kauf, vorher die Prüfung auf das Bargeld (0x508620, 0x5089b0).
     if (item->price > 0) {
         const bool money = float(item->price) <= career_->cash();
-        ask(money ? Ask::BuyPart : Ask::None, Dialog{money ? 0u : kTooExpensive, money});
+        ask(money ? Ask::BuyPart : Ask::None, Dialog{money ? 0u : refusal_text::kTooExpensive, money});
         return Result::Stay;
     }
     install();

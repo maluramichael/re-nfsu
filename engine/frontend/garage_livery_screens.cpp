@@ -10,7 +10,6 @@
 namespace nfsu::frontend {
 namespace {
 
-constexpr uint32_t kInstalled = 0x368294c0;     // "That part is already installed."
 constexpr uint32_t kStockPaint = 0x1fe3a85a;    // "You cannot paint stock parts." (0x50c5f0)
 constexpr uint32_t kReplaceVinyl = 0x897dc3d1;  // "Replace This Vinyl or Remove Completely ?"
 constexpr uint32_t kReplace = 0x62ac06db, kRemove = 0x7758f62d;
@@ -282,7 +281,7 @@ GarageScreens::Result GarageScreens::accept_vinyl() {
     const ShopItem* item = selected();
     if (!item || item->locked) return Result::Stay;
     if (shop_->is_installed(*item))
-        notice(kInstalled);
+        notice(refusal_text::kInstalled);
     else
         ask(Ask::InstallVinyl, Dialog{question_text::kInstallPart, true});
     return Result::Stay;
@@ -293,7 +292,7 @@ GarageScreens::Result GarageScreens::accept_decal() {
     const CarPart* decal = decal_at(p.index);
     const uint32_t there = part_choice(shop_->installed(), decal_texture_slot(p.zone, p.place));
     if (decal && decal->part_hash == there)
-        notice(kInstalled);
+        notice(refusal_text::kInstalled);
     else if (decal || there)
         ask(Ask::Decal, Dialog{decal ? question_text::kInstallPart : kRemoveDecal, true});
     return Result::Stay;
