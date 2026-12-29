@@ -58,6 +58,8 @@ public:
     net::Traffic traffic() const;
     // Player: why the connection is over. Never set for the host.
     std::optional<net::EndReason> ended() const { return ended_; }
+    // Host: the connection to a player of the announced race was lost, he did not leave.
+    bool lost_a_player() const { return lost_a_player_; }
 
     // Host: everybody has said which car, the race can be announced.
     bool ready() const;
@@ -108,7 +110,7 @@ private:
     std::optional<RacePlan> plan_, room_;
     std::optional<uint32_t> start_;  // ticks on the clock of the host
     SharedClock clock_;
-    bool loaded_ = false, told_loaded_ = false;
+    bool loaded_ = false, told_loaded_ = false, lost_a_player_ = false;
     std::optional<CarReport> car_;
     std::vector<NetGameEvent> events_;
     std::optional<double> last_state_;

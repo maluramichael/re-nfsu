@@ -9,7 +9,9 @@
 
 #include "mode.h"
 #include "net_line.h"
+#include "netrace/match_log.h"
 #include "netrace/net_race.h"
+#include "re/match_sender.h"
 
 namespace nfsu::app {
 
@@ -25,6 +27,7 @@ struct NetSetup {
     int start_with = 0;                    // starts by itself with so many players, 0: with start()
     std::optional<net::NetAddress> lobby;  // server that shows the game
     bool from_menu = false;                // goes back to PLAY ONLINE after the race
+    re::match::When report;                // may the host send the anonymous match report
 };
 
 // Games of different versions do not play together: they compute the cars differently.
@@ -32,6 +35,8 @@ uint32_t net_game_version();
 // Name and online reputation of the player for the others.
 std::string net_player_name(const Context& ctx);
 int net_reputation(const Context& ctx);
+// The consent to the match report, and whether this run plays without a player.
+re::match::When match_report_when(const Context& ctx);
 // The menu after a race: PLAY ONLINE if the race came from there.
 ModeRequest menu_after_race(const Context& ctx);
 // Setup and line of -net-host and -net-join. Throws std::runtime_error if the address is none.
@@ -77,10 +82,14 @@ public:
 private:
     void announce_when_full();
     void show_in_lobby();
+    // Host: once per race, to the lobby server of the game. complete: the result is final.
+    void send_report(bool complete);
 
     NetSetup setup_;
     std::shared_ptr<NetLine> line_;
     netrace::NetGame game_;
+    netrace::MatchLog match_;
+    re::match::Sender report_;
     double now_ = 0;
     netrace::RaceTable table_;
     size_t players_logged_ = 0;

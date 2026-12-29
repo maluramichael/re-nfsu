@@ -186,6 +186,7 @@ NetSetup OnlinePlay::own_setup() const {
     setup.car.upgrades = flow_.ride_upgrades();
     setup.car.reputation = static_cast<uint32_t>(net_reputation(ctx_));
     setup.from_menu = true;
+    setup.report = match_report_when(ctx_);
     return setup;
 }
 

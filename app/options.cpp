@@ -72,7 +72,7 @@ const char* usage() {
            "<video.mp4>]\n"
            "          [-net-host <players> | -net-join <ip[:port]>] [-net-port <n>] [-net-name <name>] "
            "[-net-line <ms>,<percent lost>]\n"
-           "          [-lobby <host[:port]>|none]";
+           "          [-lobby <host[:port]>|none] [-match-report on|off]";
 }
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
@@ -102,6 +102,7 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
     if (const auto gamma = render::parse_gamma(opt.gamma)) s.display.gamma = *gamma;
     if (opt.skip_intro >= 0) s.skip_intro = opt.skip_intro != 0;
     if (!opt.lobby.empty()) s.lobby = opt.lobby;
+    s.match_report = opt.match_report.value_or(s.match_report);
     if (!opt.music_folder.empty()) s.music_folder = opt.music_folder;
     if (!opt.language.empty()) s.language = opt.language;
     return s;
@@ -268,6 +269,11 @@ Options parse_options(int argc, char** argv) {
             if (!is_lobby_setting(o.lobby))
                 throw std::runtime_error("-lobby takes a server like example.org:26191 or none\n" +
                                          std::string(usage()));
+        } else if (a == "-match-report") {
+            const std::string report = value();
+            if (report != "on" && report != "off")
+                throw std::runtime_error("-match-report takes on or off\n" + std::string(usage()));
+            o.match_report = report == "on";
         } else if (a == "-net-line")
             read_net_line(value(), o);
         else if (a == "-event-id")

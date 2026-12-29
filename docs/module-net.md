@@ -193,6 +193,38 @@ Everything received is untrusted:
 
 Not protected: the traffic is not encrypted, so someone who can read it can also forge it. Someone who forges senders can keep the free slots busy for as long as they go on.
 
+## Match report
+
+**We do this only to find problems**, for example races that break off, high ping or a version that fails. After a network race the **host** may send one anonymous record to the lobby server. Off unless the player ticks it in the launcher (`match_report = 1` in `nfsu.ini`, `-match-report on`). The record, the wire format and the sender are [anvil](https://github.com/maluramichael/anvil/blob/master/docs/match-report.md); what each field helps to find is listed there.
+
+```
+game: nfsu
+game version: 0.6.0
+mode: circuit
+players: 4
+duration: 7 min
+average ping: 45 ms
+worst ping (95 %): 90 ms
+lost packets: 1 %
+ended: finished
+system: Windows
+report format: 1
+```
+
+| Field | How the host fills it (`engine/netrace/match_log.*`) |
+|---|---|
+| mode | `circuit`, `sprint`, `knockout`, `drag` or `drift` |
+| players | when the host announces the race |
+| duration | from the start signal |
+| ping | the round trip to every player, once a second |
+| lost packets | states that never reached the host, while all players were there |
+| ended | `finished`: the result is final. `host left`: the host went before that. `connection lost`: a player was silent for 20 s or could not keep up |
+
+- Only the host of a game that uses a lobby server sends, over UDP to that server. Nothing goes out with `lobby = none`, from a game started with `-net-host`, and from split screen or races alone.
+- Nothing goes out either in runs without a player (`-background`, `-shot`, `-quit`, autopilot, `-autodrive`, `-net-line`), except to a lobby server on this computer, which is how the tests see it.
+- The sender tries three times and then drops the record. Nothing is stored for later, and nothing waits. The full readable record goes to `nfsu.log`.
+- The server sees the sender's address, as with every packet. It does not store it, log it or link it with the record. It only counts records, and anybody can send one, so the numbers can be faked.
+
 ## LAN and direct IP
 
 - `LanSearch` asks 255.255.255.255:3658 every second and lists the hosts that answer; after 4 s without an answer a host disappears. The system sends the broadcast to one network card only, so with several networks direct IP is the safe way.
@@ -222,6 +254,7 @@ Not protected: the traffic is not encrypted, so someone who can read it can also
 | The game's side of the lobby server | `engine/netrace/lobby_client.*`, `engine/platform/host_lookup*` |
 | Reputation | `engine/game/online_reputation.*` |
 | Bad line on purpose | `engine/netrace/bad_line.h` |
+| Match report: what the host collects | `engine/netrace/match_log.*`, `tests/test_match_report.cpp` |
 | Tests of the connection, one with a second process | `tests/test_game_session.cpp`, `tests/net_peer/` |
 | Tests of the race, one with the whole program twice | `tests/test_race_messages.cpp`, `tests/test_net_race.cpp`, `tests/test_net_race_posix.cpp` |
 | Tests of the menu, one with two whole programs and a lobby server in the test | `tests/test_online_menu.cpp`, `tests/test_lobby_client.cpp`, `tests/test_online_reputation.cpp`, `tests/test_online_play_posix.cpp` |

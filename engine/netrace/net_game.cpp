@@ -76,6 +76,7 @@ void NetGame::handle(const net::SessionEvent& event) {
             joined(event.player, event.name);
             break;
         case Kind::PlayerLeft:
+            if (plan_ && event.reason != net::EndReason::Left) lost_a_player_ = true;
             left(event.player);
             break;
         case Kind::Message:

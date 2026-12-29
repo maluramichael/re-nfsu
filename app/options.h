@@ -79,6 +79,7 @@ struct Options {
     int net_port = 0;                               // -net-port, 0: 3658 as host, else any free one
     std::string net_name;                           // -net-name, empty = name of the profile
     std::string lobby;                              // -lobby <host[:port]>|none, empty = from nfsu.ini
+    std::optional<bool> match_report;               // -match-report on|off, empty = from nfsu.ini
     double net_delay_ms = 0, net_loss_percent = 0;  // -net-line <ms>,<percent>: a bad line on purpose, for tests
 };
 

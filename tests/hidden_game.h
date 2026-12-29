@@ -44,6 +44,21 @@ public:
         std::filesystem::remove_all(folder_, ignored);
     }
 
+    // Closes the game as its window would (SDL turns SIGTERM into a quit), so it can say goodbye. false: it goes on.
+    bool quit() {
+        if (pid_ <= 0) return false;
+        kill(pid_, SIGTERM);
+        for (const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+             std::chrono::steady_clock::now() < end;) {
+            if (waitpid(pid_, nullptr, WNOHANG) == pid_) {
+                pid_ = -1;
+                return true;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        return false;
+    }
+
     // What follows the text in every line of the log that has it, in order.
     std::vector<std::string> all_logged(const std::string& text) const {
         std::vector<std::string> found;

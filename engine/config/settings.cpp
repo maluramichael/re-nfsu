@@ -21,7 +21,7 @@ bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
            k == "renderer" || k == "look" || k == "gamma" || k == "skip_intro" || k == "traffic" ||
            k == "street_props" || k == "start_scene" || k == "cheats" || k == "language" || k == kSongsKey ||
-           k == kOwnSongsKey || k == kMusicFolderKey || k == "multi_track" || k == "lobby" ||
+           k == kOwnSongsKey || k == kMusicFolderKey || k == "multi_track" || k == "lobby" || k == "match_report" ||
            k == re::perf::kLevelKey || k == re::perf::kCornerKey || find_option_field(k) != nullptr;
 }
 
@@ -79,6 +79,8 @@ bool set_switch(Settings& s, const std::string& key, const std::string& value) {
         s.street_props = parse_street_props(value).value_or(s.street_props);
     else if (key == "lobby" && is_lobby_setting(value))
         s.lobby = value;
+    else if (key == "match_report" && flag)
+        s.match_report = value == "1";
     else if (key == "language" && (value == "auto" || find_language(value)))
         s.language = value == "auto" ? "auto" : find_language(value)->name;
     else
@@ -140,6 +142,7 @@ std::string format_settings(const Settings& s, const std::string& previous) {
                   s.language.c_str());
     std::string out = buf;
     out += "lobby = " + s.lobby + "\n";
+    out += std::string("match_report = ") + (s.match_report ? "1" : "0") + "\n";
     out += std::string(re::perf::kLevelKey) + " = " + re::perf::kLevelNames[int(s.performance_display)] + "\n";
     out += std::string(re::perf::kCornerKey) + " = " + re::perf::kCornerNames[int(s.performance_corner)] + "\n";
     out += std::string(kMusicFolderKey) + " = " + s.music_folder + "\n";

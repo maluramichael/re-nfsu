@@ -44,6 +44,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | (box) | Game folder | `-data` |
 | Game | Skip intro movies | `skip_intro` (`-skipintro`, `-intro`) |
 | Online | Lobby server | `lobby` = `<host>[:port]` or `none` ([module-net.md](module-net.md#the-menu)) |
+| Match report | Send an anonymous match report, with an example and the public page | `match_report` = `0` or `1` (`-match-report`, [module-net.md](module-net.md#match-report)) |
 | Game | Traffic as in the original | `traffic` = `original` or `off` |
 | Game | Street props | `street_props` = `original`, `return` or `off` (`-street-props`, [module-street-props.md](module-street-props.md)) |
 | Game | Start scene | `start_scene` = `0` or `1` (`-start-scene`, [module-crowd.md](module-crowd.md#camera-and-cars)) |

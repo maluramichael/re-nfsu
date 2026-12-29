@@ -554,6 +554,10 @@ void Launcher::declare() {
     declare_box(model);
     declare_game(model);
     declare_online(model);
+    // Tick box, reason, a complete example and the public page, all from anvil (docs/module-net.md "Match report").
+    game_key(add_match_report("game", "nfsu", NFSU_VERSION, "circuit", "https://games.devnetik.de/match-report"))
+        .as_flag({"-match-report", "on"}, {"-match-report", "off"})
+        .passed_when(as_switches);
     declare_picture(model);
     declare_sound(model);
     declare_controls(model);

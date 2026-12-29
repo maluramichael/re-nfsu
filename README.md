@@ -127,6 +127,10 @@ The pictures are from the engine itself and show data of the original game.
 
 The Windows version is made for Windows XP SP3 and later and tested on Windows 11. The first milestone ran on an XP machine, the current state has not been tried there. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
+## Anonymous match report
+
+We do this only to find problems, for example races that break off. If you tick "Send an anonymous match report" in the launcher, the host of a network race sends one small record to the lobby server when the race is over: mode, number of players, duration, ping, lost packets, how it ended, game version and system. No names, no addresses, no identifiers. It is **off unless you tick it**, and every record that is sent is written to `nfsu.log`. The [full list of fields and an example](docs/module-net.md#match-report) and the [public page](https://games.devnetik.de/match-report) say the rest.
+
 ## Documentation
 
 | Document | What is in it |

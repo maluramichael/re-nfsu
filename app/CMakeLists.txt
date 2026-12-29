@@ -12,5 +12,5 @@ if(WIN32)
 else()
   add_executable(nfsu ${NFSU_APP_SOURCES})
 endif()
-target_link_libraries(nfsu PRIVATE nfsu_engine)
+target_link_libraries(nfsu PRIVATE nfsu_engine anvil::lobby)  # lobby: sends the match report
 re_reserve_windows_names(nfsu)

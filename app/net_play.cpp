@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "career_store.h"
+#include "core/background.h"
 #include "core/hash.h"
 #include "core/log.h"
 #include "game/online_reputation.h"
@@ -94,6 +95,13 @@ int net_reputation(const Context& ctx) {
     return ctx.career && ctx.career->career ? ctx.career->career->online_reputation() : kLowestReputation;
 }
 
+re::match::When match_report_when(const Context& ctx) {
+    const Options& opt = ctx.options;
+    const bool test = opt.background || opt.autopilot || opt.autodrive || opt.showcase || opt.net_delay_ms > 0 ||
+                      opt.net_loss_percent > 0;
+    return {ctx.settings.match_report, test || background_mode()};
+}
+
 ModeRequest menu_after_race(const Context& ctx) {
     ModeRequest menu{"menu", "", false, false};
     menu.online = ctx.net && ctx.net->from_menu();
@@ -106,6 +114,7 @@ NetSetup net_setup_from(const Context& ctx) {
     setup.name = net_player_name(ctx);
     setup.car = own_car(opt);
     setup.car.reputation = static_cast<uint32_t>(net_reputation(ctx));
+    setup.report = match_report_when(ctx);
     if (opt.net_host > 0) {
         setup.plan = plan_from(opt);
         setup.max_players = setup.start_with = opt.net_host;
@@ -134,6 +143,7 @@ NetPlay::~NetPlay() {
         std::this_thread::sleep_for(std::chrono::duration<double>(kFarewell / kSteps));
         update(now_ + kFarewell / kSteps);
     }
+    send_report(table_.complete);
     game_.close();
     if (players_in_lobby_ > 0) line_->lobby().withdraw();
     line_->update(now_ + 60);  // the goodbye does not wait
@@ -148,6 +158,8 @@ void NetPlay::update(double now) {
     }
     announce_when_full();
     show_in_lobby();
+    if (game_.is_host()) match_.watch(game_, now);
+    report_.pump(now);
     line_->update(now);
 }
 
@@ -196,6 +208,17 @@ void NetPlay::show_in_lobby() {
     info.name = setup_.name;
     info.running = running;
     line_->lobby().offer(info);
+}
+
+void NetPlay::send_report(bool complete) {
+    if (!setup_.lobby) return;
+    const std::optional<re::match::Record> record = match_.take(NFSU_VERSION, complete);
+    if (!record) return;
+    re::match::When when = setup_.report;
+    // A lobby server on this computer is one of a test: nothing leaves the machine.
+    if (setup_.lobby->ip >> 24 == 127) when.unattended = false;
+    report_.start(*record, when, setup_.lobby->ip, setup_.lobby->port, now_,
+                  [](const std::string& text) { log_line("%s", text.c_str()); });
 }
 
 std::string NetPlay::status() const {
@@ -259,6 +282,7 @@ std::string NetPlay::result_text(const netrace::RaceTable& table) const {
 
 void NetPlay::show_table(const netrace::RaceTable& table) {
     table_ = table;
+    if (table.complete) send_report(true);
     log_line("Net race: %s: %s", table.complete ? "result" : "so far", result_text(table).c_str());
 }
 

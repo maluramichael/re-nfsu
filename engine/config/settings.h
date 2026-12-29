@@ -63,6 +63,7 @@ struct Settings {
     re::perf::Level performance_display = re::perf::kDefaultLevel;
     re::perf::Corner performance_corner = re::perf::kDefaultCorner;
     std::string lobby = kDefaultLobby;
+    bool match_report = false;      // anonymous, after a network race (docs/module-net.md "Match report")
     std::string music_folder;       // UTF-8
     std::string language = "auto";  // of the copy, or one of core/language.h
     GameOptions options;
