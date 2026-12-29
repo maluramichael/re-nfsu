@@ -32,7 +32,7 @@ include(cmake/ReCheck.cmake)
 # (das Spiel hat kein ctest). Lokal live gegen einen Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>.
 # lobby_server/Dockerfile liest den Tag aus der FetchContent_Declare-Zeile.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.10.0)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.13.0)
 set(ANVIL_BUILD_TESTS OFF)
 if(NOT WIN32)
   set(ANVIL_SDL ON)  # Fenster, Ton und Tasten über SDL2 (anvil::sdl)

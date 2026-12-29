@@ -12,6 +12,7 @@ int main(int argc, char** argv) {
     static const re::lobby::ServerSpec spec{
         "nfsu-lobby", "Lobby-Server für re-nfsu (zeigt, wer hostet, und vermittelt; kein Spielverkehr)",
         "NFSU_LOBBY", nfsu::net::kDefaultLobbyPort,
-        300,          "nflb-1"};
+        300,          "nflb-1",
+        "nfsu"};
     return re::lobby::serve<nfsu::net::LobbyProtocol>(spec, argc, argv);
 }
