@@ -109,8 +109,8 @@ int RoadNoise::transition(int from, int to) {
 }
 
 // A transition. It keeps the pitch and direction it began with (0x52a890 only sets its volume anew).
-void RoadNoise::start_edge(Side& side, int index, float speed, int azimuth, std::vector<SoundCommand>& out) const {
-    if (!rules_.single) return;
+LoopTone RoadNoise::transition_tone(int index, float speed, int azimuth) const {
+    if (!rules_.single) return {};
     const float mph = speed * kMphPerMs;
     const float volume = index >= kOntoRough ? kRoughVolume : kGrateVolume;
     PatchState state(rules_.single);
@@ -120,9 +120,9 @@ void RoadNoise::start_edge(Side& side, int index, float speed, int azimuth, std:
     state.set(RoadParam::Azimuth, azimuth);
     state.set(RoadParam::Mode, 1);
     state.tick(kPatchTickMs);  // nothing in this program changes later
-    side.edge_tone = voice_tone(state.voices().front(), Bank::Road);
-    side.edge_tone.sound_class = SoundClass::RoadEdges;
-    side.edge.play(side.edge_tone, out);
+    LoopTone tone = voice_tone(state.voices().front(), Bank::Road);
+    tone.sound_class = SoundClass::RoadEdges;
+    return tone;
 }
 
 // The loop so far fades out, the one of the new surface begins.
@@ -177,7 +177,10 @@ void RoadNoise::update(const RaceSoundInput& in, float dt, std::vector<SoundComm
         const int before = side.surface, surface = wheels.surface_after(before);
         if (surface != before) {
             const int shot = transition(before, surface);
-            if (shot >= 0 && wheels.grounded) start_edge(side, shot, in.speed, azimuth, out);
+            if (shot >= 0 && wheels.grounded) {
+                side.edge_tone = transition_tone(shot, in.speed, azimuth);
+                side.edge.play(side.edge_tone, out);
+            }
             change_surface(side, surface);
         }
         const float heard = heard_from(kEdgeReaches, in.ear, in.look, side_place(in, side.left)).volume;

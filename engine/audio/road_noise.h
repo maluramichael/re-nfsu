@@ -57,7 +57,8 @@ private:
 
     void change_surface(Side& side, int surface);
     int transition(int from, int to);
-    void start_edge(Side& side, int index, float speed, int azimuth, std::vector<SoundCommand>& out) const;
+    // Silent without the program of the single sounds.
+    LoopTone transition_tone(int index, float speed, int azimuth) const;
     static void steer(Side& side, const SideWheels& wheels, const RaceSoundInput& in, int azimuth);
     static void play(Roll& roll, float dt, std::vector<SoundCommand>& out);
 
