@@ -186,7 +186,7 @@ sind das 0.909, bei 1.0 null. Von 0 bis zum Schaden sind es gut 3.7 s an der Red
   hash 0x24cebc53 = `TrainEngine` or 0x427a6453 = `TrainCar`. Both names stand in Speed.exe (0x6ba578 and
   0x6cac00) and give these hashes with `string_hash`. A train is no car for the damage of 5a (0x4663a0 asks for two
   bodies of type 0), so only the parts near the hit break. `DragRace::impact` knows trains as `CrashInto::Train`.
-  Ours has no trains yet, so no race gets there. The original has one, on 1201 only: [module-train.md](module-train.md).
+  A train crosses the road on 1201 only: [module-train.md](module-train.md).
 - Ergebnis (V 0x49cc70): "FINISH TIME" 0xf9d7f4c2, "TIME BEHIND" 0xab44ed8b, "TOP SPEED" 0x5d304669, "PERFECT SHIFTS"
   0x680ac597 als `%d/%d`, "PERFECT SHIFT %" 0x50b14e9. Gezählt wird jede Hochschaltung, perfekt heißt q > 0.5
   (V 0x433d45).

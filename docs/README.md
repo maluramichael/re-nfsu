@@ -36,7 +36,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [drift/ablauf-und-multiplikator.md](drift/ablauf-und-multiplikator.md) | Drift-Wertung: Eingänge, Intensität, Multiplikator, Bonusbelag |
 | [drift/punkte-rennablauf-hud.md](drift/punkte-rennablauf-hud.md) | Drift-Wertung: Punkte, Rennablauf, Drift-HUD, Tabellen |
 | [module-drag.md](module-drag.md) | Drag-Rennen: Schalten, Motorhitze, Gegner, HUD |
-| [module-train.md](module-train.md) | The train on 14th and Vine Construction: where, when and how it drives (not built yet) |
+| [module-train.md](module-train.md) | The train on 14th and Vine Construction: where, when and how it drives, contact, opponents, sound |
 | [module-free-run.md](module-free-run.md) | Free run of the quick race, street rules of the traffic |
 | [module-traffic.md](module-traffic.md) | Verkehr: Daten in TRACKB, Verhalten, Treffer |
 | [module-dynamics.md](module-dynamics.md) | Fahrphysik nach dem PhysicsMover, Beläge, Messwerte |

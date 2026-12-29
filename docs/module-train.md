@@ -1,14 +1,15 @@
 # The train on 14th and Vine Construction
 
-A freight train crosses the drag strip of track 1201 shortly before the finish, timed to meet the player. This page says how the original does it. Addresses are those of `Speed.exe` 1.4, read in the disassembly and in Caliko06's decompilation (read only), numbers are measured in the game files. **The engine does not draw or move it yet**; `DragRace::impact` already knows a hit by it (`CrashInto::Train`, [module-drag.md](module-drag.md) section 5).
+A freight train crosses the drag strip of track 1201 shortly before the finish, timed to meet the player. This page says how the original does it. Addresses are those of `Speed.exe` 1.4, read in the disassembly and in Caliko06's decompilation (read only), numbers are measured in the game files. In the engine: `engine/assets/train` (reader), `engine/game/train` (start, way, contact, forecast), `race_simulation_train.cpp`, `City::collect_moving` (picture), `engine/audio/train_sound`.
 
 ## Which tracks
 
-Only 1201, forwards. Eight tracks (1201, 1206, 1210, 1214, 1301 to 1304) carry the same train in their object list, but it stands still until a trigger starts it:
+Only 1201. Eight tracks (1201, 1206, 1210, 1214, 1301 to 1304) carry the same train in their object list, but it stands still until a trigger starts it:
 
 - Triggers are spheres in chunk 0x36003 of `TRACKB<id>.lzc`, 32 bytes each: +4 kind, +0xc bits of the race directions, +0x10 centre, +0x1c radius (query 0x58e2e0). Kind 0x10006 is the train.
 - 1201 has it on the road, 1583 m along the route, radius 100 m.
-- 1210 has a copy 304 m beside the road with radius 6 m, so nobody reaches it. The other six have none.
+- 1210 has a copy 304 m beside the road with radius 6 m, so nobody reaches it: the train stands 18 m beside the road, seen in ours and in a [recording of the original](https://www.youtube.com/watch?v=C7DAq-JiejE). The other six have none.
+- The trigger of 1201 counts in both directions (bits 1 and 2). In reverse the start line is only 57 m before the crossing. The train starts when the player is about 13 m away from it, and all cars are past before it gets there (eight races, 32 cars), so nobody notices it.
 - The sound object of the train runs only while the race is on and the track is 1201 (0x5348e0).
 
 ## Parts
@@ -46,18 +47,35 @@ As long as a player's car is inside the sphere, the case 0x10006 of 0x4281e0 wor
 
 The train starts when the time is no longer than the lead, or when less than 50 m are left (0x6b7bc0). Until then the time still to wait is stored at the train for the drivers of the opponents.
 
-The engine needs just under two seconds from its first frame to the road. So a car that keeps its speed gets there at about the same time as the engine, and a small loss of speed decides between a jump in front of it and a hit (worked out from the numbers, not seen in the original).
+Behind the crossing the time is negative and nothing starts.
+
+The engine needs about one and a half seconds from its first frame to the edge of the road. At a steady 66 m/s the lane on the far left gets through just in front of it, on the right the car is hit (`train_hits_player`). A [recording of the original](https://www.youtube.com/watch?v=a6LUQVHnH-g) shows the same: the player passes in the left lane, and 0.3 s later the engine is on the road behind the car.
 
 ## Opponents
 
-Two links of the road network (chunk 0x34122, kind 9) name `TrainEngine` at +0x10 and the frames 45 and 56 at +0x18 and +0x1c. 0x454a20 closes such a link for a driver who would arrive while the train is between these frames.
+In the original two links of the road network (chunk 0x34122, kind 9) name `TrainEngine` at +0x10 and the frames 45 and 56 at +0x18 and +0x1c. 0x454a20 closes such a link for a driver who would arrive between the moment the engine is in frame 45 and the moment the last car of the train is in frame 56, so for the whole train, plus the time still to wait. It does not save them for certain: in the recording all three opponents end as "Totaled".
+
+Ours have rules of their own (`game/drag_path`, `DragRace::best_way`):
+
+- `Train::forecast` gives the place of every part for the next four seconds, as soon as a player is inside the sphere.
+- A lane the train will close costs more from here on, so a car leaves it early.
+- Who still meets the train on the best way stops before it and starts again when the road is free. Who is too near to stop stays on the gas.
+
+With 33 grids of different cars, one car of 132 was hit. The autopilot takes a copy of the train along on its test drives (`autopilot/drag_planner`).
 
 ## Contact
 
-The parts have body type 4. In a drag race a hit totals the car from an impulse of 15 on, see [module-drag.md](module-drag.md) section 5.
+The parts have body type 4. In a drag race a hit totals the car from an impulse of 15 on, see [module-drag.md](module-drag.md) section 5. From 30 on the car goes into the crash state in every kind of race (0x4663d0), nothing more happens outside of drag races.
+
+The contact is worked out like one with a body that does not give way, with the speed of the train taken off. That the train is not slowed down at all is a guess.
+
+## Sound
+
+- 0x538235 starts it once per race, on track 1201 only: group 3 of `SNDSTREAMS/STRM_SpecialStream_MB.ast`. The streams 9 to 11 are three times the same recording, 18 seconds that rise and fade.
+- It starts when the listener is within 100 m of the engine (0x6f4500) and is then heard from the engine with the reach 0x6f46c0: full up to 80 m and silent at 300 m in front, 80 to 200 m beside, 20 to 100 m behind.
+- The mixer class is that of the single noises of the city (stream 3).
 
 ## Open
 
-- What a hit does outside drag races. 1201 is a drag track, so it may never happen (guess).
-- The sound file of `TrainSoundObject`.
-- Comparison with footage of the original.
+- The volume of the group (list at 0x6f6b7c) is not decoded, ours plays at full volume.
+- Traffic cars do not see the train and drive through it in ours. What they do in the original is not known.

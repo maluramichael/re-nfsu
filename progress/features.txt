@@ -74,6 +74,7 @@ Race | Wall and car contact search as in the original | collision_hull_overlap,c
 # NFS-6448
 Race | Simpler physics of opponents and hit traffic, as in the original | -
 Race | Drag crossing traffic, drag cameras and track line | traffic_drag_crossing,drag_ai_race,drag_way_around_obstacles,drag_camera_keys_of_tracks,drag_camera_by_distance,drag_camera_places,pause_menu_drag_cameras,drag_track_line,drag_track_line_cars
+Race | Freight train across 14th and Vine Construction | train_parts_and_way,train_hits_player,train_waits_for_player,train_pushes_car_outside_drag,train_opponents_wait,train_sound
 Race | Traffic junctions, braking curve and driver skill | traffic_junction_right_of_way,traffic_junctions_all_tracks,traffic_long_run_without_jams,traffic_brakes_before_crest,traffic_node_slopes_match_heights,traffic_ignores_difficulty
 Race | Jump camera and camera noise as in the original | jump_shot_places,jump_shot_changes_side_when_line_leaves_road,jump_shot_picture,road_preview_follows_the_race,camera_jump_sight,camera_jump_flights,camera_race_sim_1001,camera_noise_strength_by_speed,camera_noise_moves_the_picture,camera_noise_only_in_drag
 Race | Style points with in-race display, summary and vinyl unlocks | style_continuous_and_single_items,style_sections_laps_and_collisions,style_near_miss_and_traffic,style_air_spin_draft_shortcut_purge,style_finish_and_modes,style_drift_extras,style_booking_and_save,style_table_from_game_data,style_race_sim,style_screens
