@@ -27,6 +27,7 @@ struct Slide {
 
 // The car drives along +x and 0.1 rad towards a wall on its left.
 constexpr float kAngle = 0.1f;
+constexpr float kHalfPi = 1.57079633f;
 
 Slide slide(Vehicle& v, Vec3 arm, Vehicle::FixedBody wall) {
     const Vec3 before = v.velocity();
@@ -85,4 +86,22 @@ NFSU_TEST_DATA(wall_slide_turns_less) {
     const float slow = turned(29.0f), fast = turned(31.0f);
     check(slow > 0.1f && fast < 0.4f * slow,
           "turned by the wall: " + std::to_string(slow) + " rad/s at 29 m/s, " + std::to_string(fast) + " at 31 m/s");
+}
+
+// The oddity of the original: the inverse inertia is not turned with the car for the size of an impulse (0x46ba50).
+// Reference: 0x46bae0 run in a CPU emulator with this car, 35.95 along x and 25.89 along y.
+NFSU_TEST_DATA(contact_impulse_inertia_not_turned) {
+    const FlatGround ground;
+    const CarInfo rx7 = load_rx7(game_dir);
+    const auto head_on = [&](float heading, Vec3 forward, Vehicle::FixedBody wall) {
+        Vehicle v(rx7, ground);
+        v.glide({0, 0, 0}, heading, 20.0f);
+        const Vec3 arm = forward * 1.8f + Vec3{0, 0, 0.6f};
+        return v.resolve_contact(forward * -1.0f, 0.01f, &arm, wall);
+    };
+    for (const Vehicle::FixedBody wall : {Vehicle::FixedBody{}, Vehicle::upright_wall()}) {
+        const float x = head_on(0, {1, 0, 0}, wall), y = head_on(kHalfPi, {0, 1, 0}, wall);
+        check(std::fabs(x / 35.951f - 1) < 0.02f && std::fabs(y / 25.886f - 1) < 0.02f,
+              "impulse along x " + std::to_string(x) + ", along y " + std::to_string(y));
+    }
 }
