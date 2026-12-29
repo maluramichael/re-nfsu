@@ -108,6 +108,7 @@ Die Paletten in `Cars/<AUTO>/VINYLS.BIN` (alle 17522 Texturen der 39 Autos sind 
 | Haubenaufkleber nur auf der Serienhaube, sonst "Remove Custom Hood Now ?" | 0x5101f0 **(V)** |
 | Marken: je Marke ein schwarzes und ein weißes Teil (Slot 58), Taste wechselt die Farbe; erster Eintrag "Remove Decal" | 0x511bf0, 0x512900 **(V)** |
 | The bar names the colour the key changes to, so "Black Decal" while the white one is on the car. It stands only in the bar at the bottom left (`DecalColor_text_01` white, `_02` black), the page hides its own `DecalColorText`. On "Remove Decal" the entry is gone and the key does nothing | 0x512690, 0x511b70 (white part), 0x4e68b5, 0x4e6913, 0x4e6950, 0x512900 **(V)** |
+| Every brand keeps its own colour while the page is open. The page opens on the brand last chosen with Accept, on any place, and every brand starts with white, also when its black decal is on the car | flag at +0xc of the entry: 0x511bf0, 0x512900; brand: 0x735754, 0x5122f1, 0x5129f8 **(V)** |
 | Angeboten: elf feste Marken, die Marke des Autoherstellers, gekaufte Marken ([Decals of the bought brands](#decals-of-the-bought-brands)), nach dem Finale alle | 0x511ff0, 0x51beb0 **(V)** |
 | Kostenlos | kein Aufruf einer Zahlfunktion **(V)** |
 

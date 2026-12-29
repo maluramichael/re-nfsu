@@ -164,22 +164,32 @@ const std::vector<DecalBrand>& GarageScreens::brands() const {
     return brands_;
 }
 
-const CarPart* GarageScreens::decal_at(size_t index) const {
+const DecalBrand* GarageScreens::brand_at(size_t index) const {
     const std::vector<DecalBrand>& all = brands();
-    if (index == 0 || index > all.size()) return nullptr;
-    const DecalBrand& b = all[index - 1];
-    const bool black = pages_.back().black;
-    return black && b.black ? b.black : b.white ? b.white : b.black;
+    return index == 0 || index > all.size() ? nullptr : &all[index - 1];
 }
 
-// Der Zeiger steht auf der Marke, die am Platz klebt, mit ihrer Farbe.
+const CarPart* GarageScreens::decal_at(size_t index) const {
+    const DecalBrand* b = brand_at(index);
+    if (!b) return nullptr;
+    const bool black = pages_.back().black_brands.count(b->brand) != 0;
+    return black && b->black ? b->black : b->white ? b->white : b->black;
+}
+
+DecalColour GarageScreens::other_decal_colour() const {
+    if (kind() != Kind::DecalBrands) return DecalColour::Black;
+    const Page& p = pages_.back();
+    const DecalBrand* b = brand_at(p.index);
+    return b && p.black_brands.count(b->brand) != 0 ? DecalColour::White : DecalColour::Black;
+}
+
+// The page opens on the brand that was last chosen with Accept, on any place, and every brand starts with white. What
+// is on the car counts for neither (0x511ff0 at 0x5122f1, 0x511bf0).
 void GarageScreens::select_brand(Page& page) const {
-    const uint32_t there = part_choice(shop_->installed(), decal_texture_slot(page.zone, page.place));
+    page.index = 0;
     const std::vector<DecalBrand>& all = brands();
-    for (size_t i = 0; i < all.size(); ++i) {
-        if (all[i].white && all[i].white->part_hash == there) page.index = i + 1;
-        if (all[i].black && all[i].black->part_hash == there) page.index = i + 1, page.black = true;
-    }
+    for (size_t i = 0; i < all.size(); ++i)
+        if (all[i].brand == last_decal_brand_) page.index = i + 1;
 }
 
 GarageScreens::Result GarageScreens::accept_entry(const Entry& entry) {
@@ -292,8 +302,11 @@ GarageScreens::Result GarageScreens::accept_decal() {
     const uint32_t there = part_choice(shop_->installed(), decal_texture_slot(p.zone, p.place));
     if (decal && decal->part_hash == there)
         notice(refusal_text::kInstalled);
-    else if (decal || there)
+    else if (decal || there) {
+        if (decal)
+            last_decal_brand_ = decal->brand_hash;  // before the answer, "Remove Decal" does not count (0x512900)
         ask(Ask::Decal, Dialog{decal ? question_text::kInstallPart : kRemoveDecal, true});
+    }
     return Result::Stay;
 }
 
