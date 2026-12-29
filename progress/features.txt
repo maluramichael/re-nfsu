@@ -92,7 +92,7 @@ Career | Performance part shop, reward unlocks, tournament lock and safety races
 Career | Brands of the performance parts, the brand of the turbo picks its sound | part_packages,career_turbo_brand,brand_page,brand_page_autopilot
 Career | A performance level needs the one below it, with the messages of the shop | shop_level_order,shop_level_messages,shop_level_no_money,shop_level_old_save,shop_level_autopilot
 Career | A bought part opens the decals of its brands | decal_brands_save,decal_brands_of_packages,decal_brands_performance_shop,decal_brands_rims
-Career | Career logic runs from a new game to the finale, every stage loads and finishes | career_playthrough,career_playthrough_with_losses,career_all_stages_drive
+Career | Career logic runs from a new game to the finale, every stage loads and finishes | career_playthrough,career_playthrough_with_losses,career_all_stages_drive_1,career_all_stages_drive_2,career_all_stages_drive_3,career_all_stages_drive_4,career_all_stages_drive_5
 Career | Underground menu, race map and event briefing with host portrait | career_hub_buttons,frontend_career_flow
 Career | Reputation stars: style point factor and tournament requirement | reputation_formula,reputation_from_game_data,reputation_tournament_lock,reputation_screens
 Career | Unique parts and reward screens | reward_offers,reward_junkman_screen,reward_samantha_screen,reward_wide_body,reward_autopilot,reward_save_lines,car_trade_keeps_unique_parts

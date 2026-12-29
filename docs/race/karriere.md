@@ -55,7 +55,7 @@ Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben 
 
 ### Prüfen
 
-- Tests: `career_oracle_run`, `career_playthrough` (Karrierelogik von einer neuen Karriere bis zum Finale auf allen drei Schwierigkeiten, 112 Events, 138 Etappen; die Rennergebnisse sind vorgegeben), `career_playthrough_with_losses`, `career_all_stages_drive` (alle 66 Kombinationen aus Strecke, Richtung und Rennart einmal gefahren), dazu `career_tournament_*`, `career_post_race_screens`, `career_opponent_presets`, `career_rewards_and_unlocks`, `career_locks_and_safety_race`, `career_shop_and_dialog_screens`, `career_hub_buttons`.
+- Tests: `career_oracle_run`, `career_playthrough` (Karrierelogik von einer neuen Karriere bis zum Finale auf allen drei Schwierigkeiten, 112 Events, 138 Etappen; die Rennergebnisse sind vorgegeben), `career_playthrough_with_losses`, `career_all_stages_drive_1` bis `_5` (alle 66 Kombinationen aus Strecke, Richtung und Rennart einmal gefahren, jeder Fall jede fünfte), dazu `career_tournament_*`, `career_post_race_screens`, `career_opponent_presets`, `career_rewards_and_unlocks`, `career_locks_and_safety_race`, `career_shop_and_dialog_screens`, `career_hub_buttons`.
 - Im Programm: `-autopilot` spielt mit echten Eingaben durch Menüs und Rennen (`engine/autopilot`, `docs/durchspielen.md`). Den früheren gleitenden Prüfpiloten (`-testpilot`), `-autocareer` und die Wertung verlorener Etappen als Sieg gibt es seit dem 07.12.2026 (Karte 3542) nicht mehr.
 - Tests, die ein Rennen zu Ende fahren, nehmen den Fahrer des Autopiloten (`tests/pilot_drive.h`) oder die Renn-KI (`-autodrive`). `career_playthrough` ist ein reiner Logiktest mit vorgegebenen Ergebnissen.
 

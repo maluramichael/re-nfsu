@@ -280,8 +280,8 @@ raise SystemExit(CASES[name])
             self.assertEqual((case["failures"], case["skipped"]), (failures, skipped), output)
 
     def test_order_and_network_cases(self):
-        self.assertEqual(runner.longest_first(["new", "short", "career_all_stages_drive", "long"], {"short": 1, "long": 9}),
-                         ["career_all_stages_drive", "long", "short", "new"])
+        self.assertEqual(runner.longest_first(["new", "short", "career_all_stages_drive_1", "long"], {"short": 1, "long": 9}),
+                         ["career_all_stages_drive_1", "long", "short", "new"])
         for name, network in (("net_lan_search", True), ("lobby_pages", True), ("online_play_lan", True), ("lan_x", True),
                               ("find_lan_games", True), ("plan_route", False), ("magnet_a", False)):
             self.assertEqual(bool(runner.NETWORK.match(name)), network, name)
