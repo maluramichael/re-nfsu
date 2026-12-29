@@ -37,7 +37,7 @@ def main() -> int:
     key = secrets.randbits(64)
     body = struct.pack("<QBBBI", key, 1, 4, 0, 1) + bytes([5]) + b"probe"
     reg = ask(host_sock, target, packet(REGISTER, 1, body), REGISTERED)
-    session_id, refresh, seen_ip, seen_port = struct.unpack("<IHIH", reg)
+    session_id, refresh, seen_ip, seen_port = struct.unpack("<IHIH", reg[:12])  # later bytes are flags
     print(f"angemeldet: Sitzung {session_id}, Takt {refresh} s")
     try:
         listing = ask(player_sock, target, packet(LIST, 2, struct.pack("<H", 0), pad=128), LISTING)
