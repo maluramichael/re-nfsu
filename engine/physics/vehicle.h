@@ -387,7 +387,7 @@ private:
     bool drag_nitro_kick() const;
     void nitrous_update(bool press);
     void nitrous_stop();
-    int64_t ticks() const { return int64_t(time_ * 4000.0); }
+    int64_t ticks() const { return int64_t(time_ * 4000.0f); }  // float: the same on every system
     float hold_at(const PropBody& prop, const BodyTouch& touch);  // vehicle_props.cpp
     float collision_inv_mass() const;
     float collision_inertia_scale() const;
