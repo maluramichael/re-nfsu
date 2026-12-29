@@ -59,6 +59,13 @@ public:
         return false;
     }
 
+    pid_t pid() const { return pid_; }
+    bool running() const {
+        siginfo_t ended = {};
+        // WNOWAIT leaves the exit status for the destructor.
+        return pid_ > 0 && waitid(P_PID, id_t(pid_), &ended, WEXITED | WNOHANG | WNOWAIT) == 0 && ended.si_pid == 0;
+    }
+
     // What follows the text in every line of the log that has it, in order.
     std::vector<std::string> all_logged(const std::string& text) const {
         std::vector<std::string> found;

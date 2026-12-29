@@ -1,6 +1,8 @@
 // Text of the internal menu and of the autopilot display (platform/text_bitmap.h). The expected widths and line
-// heights were measured with GDI on Windows 11; the Mac has to place the text the same way.
+// heights were measured with GDI on Windows 11; the Mac has to place the text the same way. Linux draws another font on
+// the same lines (text_bitmap_linux.cpp), its widths only have to stay close: the menu is laid out for Arial.
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 #include "check.h"
@@ -16,10 +18,19 @@ struct Width {
     int pixels;
 };
 
-void check_widths(const TextBitmap& bitmap, std::initializer_list<Width> expected) {
+#if defined(_WIN32) || defined(__APPLE__)
+constexpr int kWidthTolerance = 0;
+constexpr int kOverlayLine = 36;  // Tahoma 30 bold
+#else
+constexpr int kWidthTolerance = 5;
+constexpr int kOverlayLine = 33;  // the line of Arial, for every font
+#endif
+
+// Tolerance 0: exactly the width of GDI.
+void check_widths(const TextBitmap& bitmap, std::initializer_list<Width> expected, int tolerance) {
     for (const Width& e : expected) {
         const int width = bitmap.text_width(e.text);
-        check(width == e.pixels,
+        check(std::abs(width - e.pixels) <= tolerance,
               std::string(e.text) + ": " + std::to_string(width) + " instead of " + std::to_string(e.pixels));
     }
 }
@@ -46,19 +57,26 @@ NFSU_TEST(text_bitmap_metrics) {
     const TextBitmap menu(64, 64, {"Arial", 15});
     check(menu.ok(), "menu font");
     check(menu.line_height() == 17, "Arial 15: line height 17");
-    check_widths(menu, {{"", 0},
-                        {"Interface", 56},
-                        {"Window mode", 94},
-                        {"1920 x 1080", 79},
-                        {"Save career now", 110},
-                        {"Zur\xC3\xBC"
-                         "ck",
-                         44},
-                        {"AVATAR To", 77}});
+    check_widths(menu,
+                 {{"", 0},
+                  {"Interface", 56},
+                  {"Window mode", 94},
+                  {"1920 x 1080", 79},
+                  {"Save career now", 110},
+                  {"Zur\xC3\xBC"
+                   "ck",
+                   44},
+                  {"AVATAR To", 77}},
+                 kWidthTolerance);
     const TextBitmap overlay(64, 64, {"Tahoma", 30, true});
     check(overlay.ok(), "overlay font");
-    check(overlay.line_height() == 36, "Tahoma 30 bold: line height 36");
-    check_widths(overlay, {{"Rennen 12/112, Hilfen: 1", 382}, {"Hauptmen\xC3\xBC", 176}, {"Circuit 1/3: Fahrt", 261}});
+    check(overlay.line_height() == kOverlayLine, "line height of the overlay");
+#if defined(_WIN32) || defined(__APPLE__)
+    check_widths(overlay, {{"Rennen 12/112, Hilfen: 1", 382}, {"Hauptmen\xC3\xBC", 176}, {"Circuit 1/3: Fahrt", 261}},
+                 kWidthTolerance);
+#else
+    check(overlay.text_width("Rennen 12/112, Hilfen: 1") <= 382, "no wider than Tahoma, so it fits its texture");
+#endif
 }
 
 NFSU_TEST(text_bitmap_draws) {

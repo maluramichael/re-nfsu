@@ -76,6 +76,8 @@ else()
   target_link_libraries(nfsu_engine PUBLIC anvil::core anvil::sdl anvil::mp3)
   if(APPLE)
     target_link_libraries(nfsu_engine PUBLIC "-framework CoreText" "-framework CoreGraphics" "-framework CoreFoundation")
+  else()
+    target_link_libraries(nfsu_engine PRIVATE anvil::launcher_ui)  # text_bitmap_linux.cpp: canvas and built-in fonts
   endif()
 endif()
 if(NOT WIN32)

@@ -85,7 +85,7 @@ void InternalMenu::log_selection() {
 }
 
 void InternalMenu::open() {
-    // Without a text backend (Linux) the menu would be a black square that stops the game.
+    // Without a bitmap for its text the menu would be a black square that stops the game.
     if (!TextBitmap(1, 1, {"Arial", 15}).ok()) return;
     menu_.load(settings_store(ctx_.settings));
     menu_.open();

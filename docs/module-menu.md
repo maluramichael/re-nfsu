@@ -8,7 +8,7 @@ Nach Playbook Abschnitt 37: ein Menü im laufenden Spiel, in dem man Einstellung
 - Hoch und runter wählen die Zeile, links und rechts ändern den Wert (gehaltene Taste wiederholt), Bild hoch und Bild runter oder Tab wechseln den Reiter, Enter aktiviert Aktionen und Tastenzeilen.
 - A key changes at most once per frame (`Window::pump_messages`), a second change waits for the next one. So a press shorter than a frame is not lost, in the menu and in the race.
 - Solange es offen ist, steht das Spiel still, Eingaben gehen nicht an den Modus (Tastenfreigaben und getippte Zeichen werden verworfen), Escape schließt nicht das Fenster, die Maus wird freigegeben.
-- Gezeichnet wird als eigene Textur über dem Spiel (GDI-Text wie die Anzeige des Autopiloten), mindestens 512 x 512 Pixel, bei großem Fenster größer.
+- It is drawn as a texture of its own over the game (text by `platform/text_bitmap.h`, like the display of the autopilot), at least 512 x 512 pixels, larger in a large window.
 
 ## Reiter
 
@@ -71,4 +71,4 @@ Im Hintergrundmodus, mit `-autopilot`, `-showcase`, `-turbo` und `-shot` (Playbo
 | `app/main.cpp` | `InternalMenu::frame` vor dem Modus (offen: Spiel steht), `draw` danach |
 | `app/teleporter.*`, `engine/frontend/teleport.*` | the jumps, the list of tracks and events, the copied career |
 | `tests/test_internal_menu.cpp` | Zeilen, Werte hin und zurück, Navigation, Tastenbelegung |
-| `tests/test_teleport.cpp`, `tests/test_teleport_keys.cpp` | rows, list, copied career; jumps in the real program with key messages (Windows) |
+| `tests/test_teleport.cpp`, `tests/test_teleport_keys.cpp` | rows, list, copied career; jumps in the real program with key events (Windows and Linux) |

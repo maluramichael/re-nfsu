@@ -1,18 +1,26 @@
 # Ein Testprogramm aus allen tests/test_*.cpp. Jede Datei registriert ihre Fälle mit NFSU_TEST (check.h).
 file(GLOB NFSU_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
-if(NOT WIN32)
-  # Fälle, die Win32 selbst prüfen (Fensternachrichten, Registry, Job Object, CreateProcess): auf macOS
-  # ersetzt durch die Hintergrundläufe der Engine (docs/macos.md).
-  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|installer|mem_limit|teleport_keys|validate_scenarios)\\.cpp$")
-  if(NOT APPLE)
-    # Linux hat noch keine TextBitmap-Plattform (engine/platform/text_bitmap_linux.cpp).
-    list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_text_bitmap\\.cpp$")
-  endif()
+if(WIN32)
+  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_(posix|linux)\\.cpp$")
 else()
-  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_posix\\.cpp$")
+  # Cases that check Win32 itself (window messages, registry, job object, CreateProcess); on macOS and Linux the
+  # background runs of the engine stand in for them (docs/macos.md).
+  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|installer|mem_limit|validate_scenarios)\\.cpp$")
+  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_win32\\.cpp$")
+  # The teleporter test sends keys to the window: window messages on Windows, X11 on Linux, nothing for macOS yet.
+  if(NOT APPLE)
+    find_package(X11)
+  endif()
+  if(NOT X11_FOUND)
+    message(STATUS "No X11: nfsu_test without the case teleport_keys_in_the_program")
+    list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/(test_teleport_keys|driven_game|driven_game_linux)\\.cpp$")
+  endif()
 endif()
 add_executable(nfsu_test ${NFSU_TEST_SOURCES})
 target_link_libraries(nfsu_test PRIVATE nfsu_engine nfsu_launcher_logic)
+if(X11_FOUND AND NOT WIN32 AND NOT APPLE)
+  target_link_libraries(nfsu_test PRIVATE X11::X11)
+endif()
 # test_movie_flow_posix.cpp, test_start_scene_posix.cpp and test_teleport_keys.cpp start the real program.
 add_dependencies(nfsu_test nfsu)
 target_compile_definitions(nfsu_test PRIVATE NFSU_APP_EXE="$<TARGET_FILE:nfsu>")

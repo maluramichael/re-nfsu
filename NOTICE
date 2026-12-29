@@ -22,8 +22,8 @@ this license. This project is not affiliated with or endorsed by Electronic
 Arts. Need for Speed is a trademark of Electronic Arts Inc. This repository
 ships no game files.
 
-The launcher (look and controls from anvil) sets its text in the Archivo fonts,
-built into re-nfsu-launcher.exe, under the SIL Open Font License 1.1:
+The launcher (look and controls from anvil) and, on Linux, the internal menu of
+the game set their text in the Archivo fonts, built into the programs, under the SIL Open Font License 1.1:
 
 Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
 
