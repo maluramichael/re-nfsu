@@ -50,7 +50,7 @@ At the foot of the slope into the canal (about -62..-14, 49..97, 29..31) the roa
 - The hard edge is the edge of that group.
 - The black part is where only the sky would be mirrored. The sky is not in view 4, and the target is cleared to black.
 - The wall that seems to go on below the ground is its mirrored model `TRSCDE_VIADUCTWALL_Z` (detail level 4).
-- The coarse steps are the 320 x 240 target, read with a linear filter. One of its pixels covers 12 x 9 pixels at 3840 x 2160. The enhanced look has 1280 x 960 ([enhanced-look.md](enhanced-look.md)).
+- The coarse steps are the 320 x 240 target, read with a linear filter: one of its pixels covers 12 x 9 pixels at 3840 x 2160. By default the target now grows with the screen, 1920 x 1080 there. `-reflections original` brings the steps back ([enhanced-look.md](enhanced-look.md#size-of-the-reflections)).
 
 Recordings of the original on PC show the same puddle with the bridge, the black part and the red kerb: [FJqmpKciax4 at 0:43](https://www.youtube.com/watch?v=FJqmpKciax4&t=43s), [Nyare6j9-yA at 1:29](https://www.youtube.com/watch?v=Nyare6j9-yA&t=89s). Where nothing is mirrored at all it is plain black, as in [dNIJYesjywc at 1:17](https://www.youtube.com/watch?v=dNIJYesjywc&t=77s). Direct3D 9 and OpenGL draw it alike (at most 0.04 % of the pixels differ, Windows). Test: `road_puddle_1005`.
 

@@ -7,6 +7,7 @@
 
 #include "core/math.h"
 #include "gfx/gfx_device.h"
+#include "gfx/offscreen_picture.h"
 #include "gfx/sprite.h"
 #include "gfx/viewport.h"
 #include "render/device.h"
@@ -37,32 +38,27 @@ constexpr uint32_t kFrameHash = 0x0000dbd4;  // string_hash("RVM"), 0x408610
 constexpr uint32_t kMaskHash = 0xcf29d0df;   // string_hash("RVM_MASK")
 // HUD pass 0x409eff..0x409f6a, 640 x 480: x 440 is the left edge of the target (u = 0), so the picture is mirrored.
 constexpr float kLeft = 200, kTop = 15, kRight = 440, kBottom = 95;
-constexpr int kRearViewWidth = 256, kRearViewHeight = 64;  // target 0x71aaa0, original look
+constexpr int kRearViewWidth = render::kRearViewSize.width, kRearViewHeight = render::kRearViewSize.height;
 
 class RearViewMirror {
 public:
-    // Binds the mirror target and clears it black. false if it cannot be created (then there is no mirror).
+    // Binds the mirror target, as large as the screen asks for, and clears it black. false if it cannot be created
+    // (then there is no mirror).
     bool begin(GfxDevice* device);
     // Lays frame and mask over the picture and binds the old target again. textures needs INGAMEB.BUN.
     void finish(GfxDevice* device, const TextureCache& textures);
     // Draws the mirror onto the 640 x 480 screen at ui.
     void composite(GfxDevice* device, const ScreenRect& ui) const;
-    GfxTexture* texture() const { return texture_.get(); }
-    int width() const { return target_ ? target_->width() : kRearViewWidth; }
+    GfxTexture* texture() const { return picture_.texture(); }
+    int width() const { return picture_.target() ? picture_.target()->width() : kRearViewWidth; }
 
 private:
-    bool ensure_target(GfxDevice* device);
-    void release_target();
-
-    std::unique_ptr<render::Texture> texture_;
-    std::unique_ptr<render::Texture> depth_;
-    std::unique_ptr<render::RenderTarget> target_;
+    gfx::OffscreenPicture picture_;
     mutable std::unique_ptr<gfx::SpriteRenderer> frame_sprite_;
     mutable std::unique_ptr<gfx::SpriteRenderer> mask_sprite_;
     mutable std::unique_ptr<gfx::SpriteRenderer> composite_sprite_;
     render::StateSnapshot saved_{};
     bool saved_valid_ = false;
-    bool failed_ = false;
 };
 
 }  // namespace nfsu

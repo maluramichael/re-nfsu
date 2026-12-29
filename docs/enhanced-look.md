@@ -9,13 +9,29 @@ Switch it on in the launcher (Picture, Look), with `look = enhanced` in `nfsu.in
 | Edges | hard steps | four samples per pixel | `engine/gfx/multisample.*`, `engine/fx/post_process.*` |
 | Trees, fences | a pixel is there or not | OpenGL: soft edges. Direct3D 9: as in the original | `shaders/gl/prelude.ps.glsl` |
 | Textures at a flat angle (road) | blurred | sharp far ahead, up to 16 samples along the slope | samplers of the backends |
-| Road reflection, car reflection, rear view mirror | 320 x 240, 128, 256 pixels wide | four times as many in each direction | `render::picture_scale` |
+| Car reflection | 128 x 128 per side | 512 x 512 | `render::picture_scale` |
+| Road reflection | 320 x 240, [grows with the screen](#size-of-the-reflections) | at least 1280 x 960 | `render::road_reflection_size` |
+| Rear view mirror | 256 x 64, grows with the screen | at least 1024 x 256 | `render::rear_view_size` |
 | Reflections on glass and curved metal | single points flicker | smaller versions of the picture where it is squeezed together | `CubeTexture::build_levels` |
 | Paint | light at the corners of the triangles | light for every pixel, highlights may be brighter than white | `shaders/carsmooth.*` |
 | Bright places (neon, lamps, headlights) | cut off at white | 16 bits per channel, they glow into their surroundings | `engine/fx/glow.*` |
 | Headlights of the player's car | shine through everything | cars, walls, posts and fences throw shadows | `engine/gfx/lamp_shadow.*` |
 
 Not from the original, chosen by eye: the strength of the glow (constants in `glow.cpp`), the smooth edges of the shadows and how far off a surface a shadow starts (`shaders/lampshadow.hlsli`).
+
+## Size of the reflections
+
+The original draws the wet road and the rear view mirror into pictures of a fixed size, made for a screen of 640 x 480. On a large screen they show coarse steps. So both grow with the screen, in both looks, and stay as fine against the rest of the picture as at 640 x 480:
+
+| Screen | Road, original look | Mirror, original look | Road, enhanced look | Mirror, enhanced look |
+|---|---|---|---|---|
+| 640 x 480 and smaller | 320 x 240 | 256 x 64 | 1280 x 960 | 1024 x 256 |
+| 1920 x 1080 | 960 x 540 | 576 x 144 | 1280 x 960 | 1024 x 256 |
+| 3840 x 2160 | 1920 x 1080 | 1152 x 288 | 1920 x 1080 | 1152 x 288 |
+
+The road gets half the screen in each direction, the mirror 64 lines for every 480 of the screen. The wet road of the menu grows too. In split screen the size comes from the whole screen.
+
+`reflections = original` in `nfsu.ini`, `-reflections original` or the launcher (Picture, Reflections in water and mirror) keeps the sizes of the first row. If the graphics card refuses the large picture, the game takes the size of the first row and says so in `nfsu.log` (`engine/gfx/offscreen_picture.*`).
 
 ## Renderers
 
@@ -38,4 +54,4 @@ Measured on Windows 11 with an RTX 3090 and OpenGL, track 1003 at 1920 x 1080, h
 ## Checks
 
 - `render_multisampling` and `render_headlight_shadow` run against every backend and need no game data.
-- With `look = original` no pixel may change: take a picture with `-shot` and `-fixed-dt 0.0333` before and after a change and compare the files.
+- With `look = original` no pixel may change: take a picture with `-shot` and `-fixed-dt 0.0333` before and after a change and compare the files. Above 640 x 480 pass `-reflections original` to compare with versions before the reflections grew.

@@ -4,12 +4,12 @@
 // checks what a backend has to keep to.
 #include <cstdint>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "render/backend.h"
 #include "render/look.h"
+#include "render/no_device_error.h"
 #include "render/types.h"
 
 namespace nfsu::render {
@@ -130,6 +130,7 @@ public:
     virtual int width() const = 0;
     virtual int height() const = 0;
     virtual Texture* color_texture() const = 0;
+    virtual bool complete() const { return true; }  // false: the card cannot draw into it
 };
 
 class Query {
@@ -165,12 +166,6 @@ struct StateSnapshot {
     float blend_color[4] = {0, 0, 0, 0};
 };
 
-// The system gives no graphics device just now (screen asleep or locked, no graphics card, no OpenGL). Tests and
-// nfsu_validate then report "skipped" (re-playbook HANDBUCH.md section 22), every other error stays an error.
-struct NoDeviceError : std::runtime_error {
-    using std::runtime_error::runtime_error;
-};
-
 class Device {
 public:
     Device() = default;
@@ -183,6 +178,7 @@ public:
     virtual uint64_t serial() const = 0;
     virtual Backend backend() const = 0;  // the one that draws, never Auto
     virtual Look look() const = 0;
+    virtual Reflections reflections() const = 0;
     // The most samples per pixel, up to 8, a target of this colour format with depth can have. 1: no multisampling,
     // 0: no target of this format that can be blended into and read with a filter.
     virtual uint32_t max_samples(Format color) const = 0;
@@ -289,6 +285,7 @@ struct DeviceDesc {
         Backend::Auto;        // Auto: Direct3D 9 on Windows, else OpenGL. One that cannot start gives way to Auto.
     bool allow_null = false;  // without a graphics device take one that draws nothing (unattended runs)
     Look look = Look::Original;
+    Reflections reflections = Reflections::Screen;
 };
 
 // Throws NoDeviceError if there is no graphics device.

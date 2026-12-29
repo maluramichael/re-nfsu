@@ -55,6 +55,7 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | Picture | Whole-number scaling, Borders around menu | `integer` (`-integer`), `borders` (`-borders`) |
 | Picture | Renderer: Automatic, Direct3D 9, OpenGL | `renderer` (`-renderer`), see [render-backends.md](render-backends.md) |
 | Picture | Look: As in the original, Enhanced | `look` (`-look`), see [enhanced-look.md](enhanced-look.md) |
+| Picture | Reflections in water and mirror: Grow with the screen, Original size | `reflections` (`-reflections`), see [enhanced-look.md](enhanced-look.md#size-of-the-reflections) |
 | Picture | Gamma: Original, Console | `gamma` (`-gamma`), see [console-gamma.md](console-gamma.md) |
 | Picture | Performance display: Off, Small, Detailed, and its corner | `performance_display`, `performance_corner`, see [module-menu.md](module-menu.md#performance-display) |
 | Sound | six volumes, 0 to 10; own MP3s instead of the songs of the game ([module-audio.md](module-audio.md#music-folder)); EA Trax play mode and songs (easier in the game) | `volume_master`, `volume_speech`, `volume_music`, `volume_sfx`, `volume_car`, `volume_tire`, `music_folder` (`-music-folder`), `own_songs`, `trax_play`, `trax_songs` |

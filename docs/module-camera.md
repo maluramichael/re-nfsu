@@ -100,7 +100,7 @@ In views 2 and 3 the mover writes the followed car into `camera+0x280` (`0x48bcb
 |---|---|---|
 | Camera | eye 0.5 m above the car origin, looking straight back, up = car up | `RearViewMirrorCameraMover::Update 0x485300` |
 | Projection | field of view `0x4e20`, target aspect 0.25, near 0.75, far 192, none of the 1.1 and 1.21 factors | `0x40dd00`, view 3 |
-| Target | 256 x 64, cleared to opaque black, no sky | `0x71aaa0`, `0x409580` |
+| Target | 256 x 64, cleared to opaque black, no sky. Here it grows with the screen ([enhanced-look.md](enhanced-look.md#size-of-the-reflections)) | `0x71aaa0`, `0x409580` |
 | Contents | world with view flags `0x1038` (reverse `0x1034`, detail level 5 only), every car but the player's, particles, light glows, lamp flares | `0x409768`, `0x53e290`, `0x5710a4` |
 | Frame | texture `RVM` over the picture, then `RVM_MASK` into the alpha channel only (both from `Global/INGAMEB.BUN`). Both are drawn by world.efx, which doubles colour and alpha: that makes the thin blue frame visible | `0x409800`, `0x409180` |
 | On screen | (200, 15) to (440, 95) of 640 x 480, mirrored left to right, before the HUD | `0x409eff` |

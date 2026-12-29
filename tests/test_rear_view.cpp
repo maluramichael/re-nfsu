@@ -84,7 +84,7 @@ struct Stage {
             view.view = rear_view_matrix(player);
             view.forward = {view.view.m[0][2], view.view.m[1][2], view.view.m[2][2]};
             view.projection = rear_view_projection();
-            view.viewport_width = float(kRearViewWidth);
+            view.viewport_width = float(mirror.width());
             view.flags = mirror_view_flags(false);
             view.sky = false;
             view.options.road_reflection = 0;

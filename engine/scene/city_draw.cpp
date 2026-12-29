@@ -160,14 +160,16 @@ void City::draw_lamp_shadow(GfxDevice* device, const CityView& view, const Frame
 void City::draw_renderer(GfxDevice* device, const CityView& view, FrameState& f, const Frustum& frustum,
                          const std::vector<int16_t>& ids, int boundary, float focal) {
     const int b = boundary;
+    // Before save_state: a new size of the screen frees the old picture, which may still be bound.
+    const bool wet_road = view.options.road_reflection && has_track_ && shaders_->ensure_reflection_target(device);
     const render::StateSnapshot saved = device->save_state();
     if (f.headlight && shaders_->lamp_shadow()) {
         draw_lamp_shadow(device, view, f, ids);
         device->set_render_target(saved.target);
         device->set_viewport(saved.viewport);
     }
-    // 1. Straßenspiegelung (0x409580 Anfang): Ziel 320 x 240 (enhanced look: larger) wählen und schwarz löschen.
-    if (view.options.road_reflection && has_track_ && shaders_->ensure_reflection_target(device)) {
+    // 1. Road reflection (start of 0x409580): bind its target, 320 x 240 in the original, and clear it black.
+    if (wet_road) {
         device->set_render_target(shaders_->reflection_target());
         device->clear(render::ClearPlanes::All, 0xff000000);
 

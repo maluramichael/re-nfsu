@@ -46,7 +46,10 @@ bool no_device(HRESULT hr) {
 class D3d9Device final : public Device, private ResourceObserver {
 public:
     explicit D3d9Device(const DeviceDesc& desc)
-        : serial_(next_device_serial()), look_(desc.look), context_(std::make_shared<Context>()) {
+        : serial_(next_device_serial()),
+          look_(desc.look),
+          reflections_(desc.reflections),
+          context_(std::make_shared<Context>()) {
         d3d_ = ComPtr<IDirect3D9>(create_d3d9());
         if (!d3d_) throw std::runtime_error("Direct3DCreate9 failed (is DirectX 9.0c installed?)");
         D3DADAPTER_IDENTIFIER9 id = {};
@@ -84,6 +87,7 @@ public:
     uint64_t serial() const override { return serial_; }
     Backend backend() const override { return Backend::Direct3D9; }
     Look look() const override { return look_; }
+    Reflections reflections() const override { return reflections_; }
     uint32_t max_samples(Format color) const override {
         return color == Format::RGBA16F ? max_float_samples_ : max_samples_;
     }
@@ -740,6 +744,7 @@ private:
 
     uint64_t serial_ = 0;
     Look look_ = Look::Original;
+    Reflections reflections_ = Reflections::Screen;
     uint32_t max_samples_ = 1;
     uint32_t max_float_samples_ = 0;
     DWORD max_anisotropy_ = 1;

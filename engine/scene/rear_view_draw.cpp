@@ -24,32 +24,13 @@ void draw_quad(gfx::SpriteRenderer& sprite, render::Texture* texture, const Quad
 
 }  // namespace
 
-bool RearViewMirror::ensure_target(GfxDevice* d) {
-    if (texture_) return true;
-    if (failed_) return false;
-    const int scale = render::picture_scale(d->look());
-    const int width = kRearViewWidth * scale, height = kRearViewHeight * scale;
-    texture_ = d->create_texture(render::target_desc(width, height, render::Format::BGRA8));
-    depth_ = d->create_texture(render::target_desc(width, height, render::Format::Depth24Stencil8));
-    if (!texture_ || !depth_) {
-        failed_ = true;
-        release_target();
-        return false;
-    }
-    target_ = d->create_render_target(texture_.get(), 0, depth_.get());
-    if (!target_) {
-        failed_ = true;
-        release_target();
-        return false;
-    }
-    return true;
-}
-
 bool RearViewMirror::begin(GfxDevice* d) {
-    if (!ensure_target(d)) return false;
+    const render::PictureSize size = render::rear_view_size(d->look(), d->reflections(), {d->width(), d->height()});
+    if (!picture_.ensure(*d, size, render::look_size(render::kRearViewSize, d->look()), "Rear view mirror"))
+        return false;
     saved_ = d->save_state();
     saved_valid_ = true;
-    d->set_render_target(target_.get());
+    d->set_render_target(picture_.target());
     d->clear(render::ClearPlanes::All, 0xff000000);
     return true;
 }
@@ -59,7 +40,8 @@ void RearViewMirror::finish(GfxDevice* d, const TextureCache& textures) {
     if (!mask_sprite_)
         mask_sprite_ = std::make_unique<gfx::SpriteRenderer>(*d, false, gfx::SpriteMode::Modulate2x,
                                                              render::ColorMask{false, false, false, true});
-    const Quad whole = {0, 0, float(target_->width()), float(target_->height()), 0xffffffffu, false};
+    const Quad whole = {0,           0,    float(picture_.target()->width()), float(picture_.target()->height()),
+                        0xffffffffu, false};
     if (textures.contains(kFrameHash)) draw_quad(*frame_sprite_, textures.find(kFrameHash), whole);
     if (textures.contains(kMaskHash)) draw_quad(*mask_sprite_, textures.find(kMaskHash), whole);
     if (saved_valid_) d->restore_state(saved_);
@@ -67,25 +49,15 @@ void RearViewMirror::finish(GfxDevice* d, const TextureCache& textures) {
 }
 
 void RearViewMirror::composite(GfxDevice* d, const ScreenRect& ui) const {
-    if (!texture_) return;
+    if (!picture_.texture()) return;
     if (!composite_sprite_)
         composite_sprite_ = std::make_unique<gfx::SpriteRenderer>(*d, true, gfx::SpriteMode::Modulate2x);
     const float sx = ui.w / kVirtualWidth, sy = ui.h / kVirtualHeight;
     const render::StateSnapshot saved = d->save_state();
-    draw_quad(*composite_sprite_, texture_.get(),
+    draw_quad(*composite_sprite_, picture_.texture(),
               {ui.x + kLeft * sx - 0.5f, ui.y + kTop * sy - 0.5f, ui.x + kRight * sx - 0.5f, ui.y + kBottom * sy - 0.5f,
                0x80808080u, true});
     d->restore_state(saved);
-}
-
-void RearViewMirror::release_target() {
-    target_.reset();
-    depth_.reset();
-    texture_.reset();
-    frame_sprite_.reset();
-    mask_sprite_.reset();
-    composite_sprite_.reset();
-    saved_valid_ = false;
 }
 
 }  // namespace nfsu

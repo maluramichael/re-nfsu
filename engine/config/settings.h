@@ -11,6 +11,8 @@
 //   borders    = blur | black                        Ränder um das Menü
 //   renderer   = auto | d3d9 | opengl                what draws (default auto: d3d9 on Windows, else opengl)
 //   look       = original | enhanced                 the picture of the original or a richer one (default original)
+//   reflections = screen | original                 wet road and mirror grow with the screen or keep their size
+//                                                   (default screen)
 //   gamma      = original | console                 colours as drawn or as the Xbox 360 shows them (default original)
 //   performance_display = off | small | detailed     frames per second and latency, Ctrl+F11 in the game
 //   performance_corner  = top_left | top_right | bottom_left | bottom_right   (default top_right)
@@ -46,6 +48,7 @@ struct DisplaySettings {
     bool blur_borders = true;
     render::Backend renderer = render::Backend::Auto;
     render::Look look = render::Look::Original;
+    render::Reflections reflections = render::Reflections::Screen;
     render::Gamma gamma = render::Gamma::Original;
 };
 

@@ -19,10 +19,11 @@ std::string trim(const std::string& s) {
 
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
-           k == "renderer" || k == "look" || k == "gamma" || k == "skip_intro" || k == "traffic" ||
-           k == "street_props" || k == "start_scene" || k == "cheats" || k == "language" || k == kSongsKey ||
-           k == kOwnSongsKey || k == kMusicFolderKey || k == "multi_track" || k == "lobby" || k == "match_report" ||
-           k == re::perf::kLevelKey || k == re::perf::kCornerKey || find_option_field(k) != nullptr;
+           k == "renderer" || k == "look" || k == "reflections" || k == "gamma" || k == "skip_intro" ||
+           k == "traffic" || k == "street_props" || k == "start_scene" || k == "cheats" || k == "language" ||
+           k == kSongsKey || k == kOwnSongsKey || k == kMusicFolderKey || k == "multi_track" || k == "lobby" ||
+           k == "match_report" || k == re::perf::kLevelKey || k == re::perf::kCornerKey ||
+           find_option_field(k) != nullptr;
 }
 
 std::string read_text(const std::string& path, bool& found) {
@@ -51,6 +52,8 @@ bool set_display(DisplaySettings& d, const std::string& key, const std::string& 
         d.renderer = render::parse_backend(value).value_or(d.renderer);
     else if (key == "look")
         d.look = render::parse_look(value).value_or(d.look);
+    else if (key == "reflections")
+        d.reflections = render::parse_reflections(value).value_or(d.reflections);
     else if (key == "gamma")
         d.gamma = render::parse_gamma(value).value_or(d.gamma);
     else
@@ -139,13 +142,13 @@ std::string format_settings(const Settings& s, const std::string& previous) {
     std::snprintf(buf, sizeof(buf),
                   "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
                   "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nrenderer = "
-                  "%s\nlook = %s\ngamma = %s\nskip_intro = %d\n"
+                  "%s\nlook = %s\nreflections = %s\ngamma = %s\nskip_intro = %d\n"
                   "traffic = %s\nstreet_props = %s\nstart_scene = %d\nmulti_track = %d\ncheats = %d\nlanguage = %s\n",
                   window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
                   d.blur_borders ? "blur" : "black", render::backend_name(d.renderer), render::look_name(d.look),
-                  render::gamma_name(d.gamma), s.skip_intro ? 1 : 0, s.traffic ? "original" : "off",
-                  street_props_name(s.street_props), s.start_scene ? 1 : 0, s.multi_track ? 1 : 0, s.cheats ? 1 : 0,
-                  s.language.c_str());
+                  render::reflections_name(d.reflections), render::gamma_name(d.gamma), s.skip_intro ? 1 : 0,
+                  s.traffic ? "original" : "off", street_props_name(s.street_props), s.start_scene ? 1 : 0,
+                  s.multi_track ? 1 : 0, s.cheats ? 1 : 0, s.language.c_str());
     std::string out = buf;
     out += "lobby = " + s.lobby + "\n";
     out += std::string("match_report = ") + (s.match_report ? "1" : "0") + "\n";

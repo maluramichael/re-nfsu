@@ -30,6 +30,9 @@ NFSU_TEST(settings_ini) {
     check(!s.skip_intro, "ungültiger Wert ändert nichts");
     parse_settings("renderer = opengl\nrenderer = glide\nlook = enhanced\nlook = shiny\ngamma = console\ngamma = 2.2\n",
                    s);
+    check(s.display.reflections == render::Reflections::Screen, "reflections grow with the screen by default");
+    parse_settings("reflections = original\nreflections = huge\n", s);
+    check(s.display.reflections == render::Reflections::Original, "reflections: an unknown name changes nothing");
     check(s.display.renderer == render::Backend::OpenGl, "renderer: an unknown name changes nothing");
     check(s.display.look == render::Look::Enhanced, "look: an unknown name changes nothing");
     check(s.display.gamma == render::Gamma::Console, "gamma: an unknown name changes nothing");
@@ -39,6 +42,7 @@ NFSU_TEST(settings_ini) {
     parse_settings(text, back);
     check(back.display.renderer == render::Backend::OpenGl, "renderer is written and read again");
     check(back.display.look == render::Look::Enhanced, "look is written and read again");
+    check(back.display.reflections == render::Reflections::Original, "reflections is written and read again");
     check(back.display.gamma == render::Gamma::Console, "gamma is written and read again");
     check(!back.skip_intro && back.display.mode == WindowMode::Windowed,
           "bekannte Werte kommen aus s, nicht aus der alten Datei");

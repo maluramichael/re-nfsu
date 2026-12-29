@@ -306,6 +306,11 @@ void declare_picture(re::launcher::Model& model) {
         .with_help("Enhanced: smooth edges, sharper roads and reflections. For newer graphics cards.")
         .as_switch("-look")
         .passed_when(as_switches);
+    preset(game_key(model.add("picture", Kind::Choice, "reflections", "Reflections in water and mirror"))
+               .with_choices({{"screen", "Grow with the screen"}, {"original", "Original size"}}))
+        .with_help("Grow with the screen: as fine on a large screen as the original at 640 x 480.")
+        .as_switch("-reflections")
+        .passed_when(as_switches);
     preset(game_key(model.add("picture", Kind::Choice, "gamma", "Gamma"))
                .with_choices({{"original", "Original"}, {"console", "Console"}}))
         .with_help("Console: darker shadows, as the Xbox 360 shows its picture.")
