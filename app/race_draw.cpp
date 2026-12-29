@@ -33,7 +33,7 @@ namespace {
 
 // From the middle of a model to its corners, rounded up from the model files.
 constexpr float kTrainPartReach = 9, kPlaneReach = 26;  // m
-constexpr float kSplitShift = 0.5f;  // of half a split view, see city_view_of
+constexpr float kSplitShift = 0.5f;                     // of half a split view, see city_view_of
 
 render::Viewport viewport_of(const ScreenRect& r) {
     return {int(r.x), int(r.y), int(r.w), int(r.h)};

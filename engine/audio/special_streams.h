@@ -1,7 +1,7 @@
 #pragma once
 // The recordings of STRM_SpecialStream_MB: the player's engine blows up or their car is totaled in a drag race, and the
-// freight train of track 1201 and the plane of 1004. Speed.exe 1.4: when 0x5381b0, which voice 0x538090. docs/module-audio.md, "Special
-// streams".
+// freight train of track 1201 and the plane of 1004. Speed.exe 1.4: when 0x5381b0, which voice 0x538090.
+// docs/module-audio.md, "Special streams".
 #include <array>
 #include <cstddef>
 #include <cstdint>
