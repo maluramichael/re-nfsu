@@ -28,6 +28,8 @@ public:
     Game(const TempFolder& folder, const std::string& arguments, Cheats cheats) : log_(folder.file("nfsu.log")) {
         const std::string exe = folder.file("nfsu.exe");
         CopyFileA(NFSU_APP_EXE, exe.c_str(), FALSE);
+        // The log of an earlier game in this folder would answer the first waits before this one has a window.
+        DeleteFileA(log_.c_str());
         std::string line = "\"" + exe + "\" " + arguments;
         STARTUPINFOA si = {sizeof(si)};
         SetEnvironmentVariableA("NFSU_MENU_TEST", cheats == Cheats::On ? "cheats" : "1");
