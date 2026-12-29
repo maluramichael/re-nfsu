@@ -14,12 +14,9 @@
 #include <utility>
 #include <vector>
 
-namespace nfsu::test {
+#include "wait_limits.h"
 
-// A busy machine makes the games slow, but not silent. So a wait has no tight limit of its own: it ends when a game
-// writes nothing at all any more. kLongestWait is the backstop, also for -quit of the games.
-constexpr std::chrono::seconds kQuietLimit{60};
-constexpr std::chrono::seconds kLongestWait{600};
+namespace nfsu::test {
 
 // The program in a folder of its own, because it writes its log next to itself. Ends it in the destructor.
 class HiddenGame {
