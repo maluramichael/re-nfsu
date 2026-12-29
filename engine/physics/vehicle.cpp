@@ -57,6 +57,7 @@ constexpr float kPedalCleanup = 0.5f;                       // 0x6cc7dc
 constexpr float kBurnoutThrottle = 0.8f;                    // 0x6cc95c
 constexpr float kBurnoutSpeedMph = 10.0f;                   // 0x6cca94
 constexpr float kBurnoutBrake = 0.05f;                      // 0x6cc964
+constexpr float kResetExtraSpeed = 0.1f;                    // 0x6cc7b8 (0x427cd5)
 constexpr float kWheelInertia = 0.01f;                      // 0x6f076c
 constexpr float kRestThrottle = 0.3f;                       // 0x6cc7b4 (0x47773d)
 constexpr float kRestPitch = 0.15f;                         // 0x6b711c (0x47775b)
@@ -410,7 +411,7 @@ void Vehicle::rate_shift(float rpm) {
 
 // Setzt das Auto auf den Boden. Entspricht ChildBody::SetPlacement 0x584b80 und PhysicsMover::InitWheelParams
 // 0x4782c0 mit ruhendem CarState (Federn bei 0, Räder stehen, Motor im Leerlauf, 1. Gang).
-void Vehicle::reset(Vec3 position, float heading) {
+void Vehicle::reset(Vec3 position, float heading, float speed) {
     const float c = sim::cos(heading), s = sim::sin(heading);
     body_.axis[0] = {c, s, 0};
     body_.axis[1] = {-s, c, 0};
@@ -427,9 +428,14 @@ void Vehicle::reset(Vec3 position, float heading) {
     body_.pos = origin + cg;
     body_.momentum = body_.ang_momentum = body_.vel = body_.omega = body_.force = body_.torque = Vec3{};
     body_.rest = 0;
+    if (speed > 0) {
+        body_.vel = body_.axis[0] * (speed + kResetExtraSpeed);
+        body_.momentum = body_.vel * body_.mass;
+    }
     for (size_t i = 0; i < 4; ++i) {
         Wheel& w = w_[i];
-        w.angle = w.omega = w.torque = w.avg_torque = w.fx = w.fy = w.slip = w.slip_hold = 0;
+        w.angle = w.torque = w.avg_torque = w.fx = w.fy = w.slip = w.slip_hold = 0;
+        w.omega = speed / w.radius;
         w.x = w.x_rate = w.spring_force = 0;
         w.locked = 0;
         w.direction = 1;
@@ -475,7 +481,7 @@ void Vehicle::reset(Vec3 position, float heading) {
                 : static_cast<int32_t>(info_.nitrous_seconds / float(info_.nitrous_shots) * 4000.0f + 0.5f);
     }
     nitro_.start = 0;
-    vel_prev_ = {};
+    vel_prev_ = body_.vel;
     forward_accel_ = 0;
     handbrake_ramp_ = 1;
     steering_ = Steering{};

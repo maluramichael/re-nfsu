@@ -63,7 +63,9 @@ public:
 
     // Setzt das Auto stehend auf den Boden unter position (Modellursprung), Blickrichtung heading
     // (rad, 0 = +x, gegen den Uhrzeiger), und lässt die Federn einschwingen.
-    void reset(Vec3 position, float heading);
+    // speed (m/s, above 0): the car rolls ahead in neutral with turning wheels, as after a reset in the race
+    // (0x427c50).
+    void reset(Vec3 position, float heading, float speed = 0);
     // Prüfhilfe Test-Pilot (game/race_simulation.h): wie reset, dazu Geschwindigkeit speed (m/s) in Blickrichtung,
     // damit Tacho, Kamera und Rennlogik ein fahrendes Auto sehen. Keine Fahrphysik.
     // in_gear: dazu passender Gang, Motordrehzahl und drehende Räder statt Leerlauf (ohne bleibt es beim Stand von

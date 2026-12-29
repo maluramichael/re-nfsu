@@ -7,6 +7,7 @@
 #include "assets/chunk.h"
 #include "core/file.h"
 #include "game/ai_line.h"
+#include "game/road_reset.h"
 #include "physics/ride_rating.h"
 #include "physics/slipstream.h"
 
@@ -601,7 +602,12 @@ void RaceSimulation::handle_events() {
                 // Rücksetzzone Typ 2 (0x427f53 setzt nur car+0x87c, 0x4314a0 setzt um): wie reset_racer auf die Linie.
                 r.ai->line_pose(race_->racer(size_t(e.racer)).sample.distance, e.pose.position, e.pose.heading);
             }
-            r.vehicle->reset(e.pose.position, e.pose.heading);
+            // A zone of type 3 always gives the full speed (0x427f24).
+            const float speed =
+                e.value == ZoneResetToTarget
+                    ? kMostResetSpeed
+                    : reset_speed(state_of(size_t(e.racer)), race_->racer(size_t(e.racer)).sample.tangent);
+            r.vehicle->reset(e.pose.position, e.pose.heading, speed);
             if (e.racer == 0) style_->car_reset();
             // Eigene Regeln mit Verkehr: kein Verkehrsauto an der Stelle, auf die zurückgesetzt wird, und mitzählen,
             // wie oft es hintereinander dieselbe Stelle ist.

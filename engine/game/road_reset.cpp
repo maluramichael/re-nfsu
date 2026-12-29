@@ -1,5 +1,6 @@
 #include "game/road_reset.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -15,6 +16,12 @@ struct Closest {
 };
 
 }  // namespace
+
+float reset_speed(const VehicleState& car, Vec3 route_tangent) {
+    const float ahead = std::max(car.forward_speed(), 0.0f);
+    const float along = std::max(car.forward.x * route_tangent.x + car.forward.y * route_tangent.y, 0.0f);
+    return std::min(ahead * along, kMostResetSpeed);
+}
 
 const RoadNode* road_reset_node(const RoadNetwork& roads, const Route& route, const RoutePlace& car,
                                 const std::function<bool(const RoadNode&)>& usable) {

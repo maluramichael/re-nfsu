@@ -10,8 +10,16 @@
 #include "assets/road_network.h"
 #include "core/math.h"
 #include "game/route.h"
+#include "game/vehicle_state.h"
 
 namespace nfsu {
+
+constexpr float kMostResetSpeed = 8.0f;  // m/s, 0x700d58
+
+// Speed (m/s) at which a car rolls on after a reset (0x4314e7 to 0x431551, the same in 0x4265ad for the computer's cars
+// and in drag races): its forward speed as far as it went along the route, between 0 and kMostResetSpeed.
+// route_tangent: direction of the race at the car, flat, length 1.
+float reset_speed(const VehicleState& car, Vec3 route_tangent);
 
 // A car on the route: its position and its distance along the route (RouteSample::distance).
 struct RoutePlace {

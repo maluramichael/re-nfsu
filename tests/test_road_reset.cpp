@@ -1,5 +1,5 @@
 // Resets onto the road network (engine/game/road_reset.h, Race::reset_pose): a car stays on its level where the track
-// runs over itself.
+// runs over itself, and it rolls on along the route.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,6 +14,8 @@
 #include "game/ai_driver.h"
 #include "game/ai_line.h"
 #include "game/race.h"
+#include "game/race_simulation.h"
+#include "game/road_reset.h"
 #include "physics/track_collision.h"
 
 using namespace nfsu;
@@ -125,4 +127,96 @@ NFSU_TEST_DATA(road_reset_keeps_level_drift_tracks) {
             check(wrong_level == 0 && farthest < 40.0f, text);
         }
     }
+}
+
+NFSU_TEST(road_reset_speed) {
+    const Vec3 route{0, 1, 0};
+    const auto speed = [&](Vec3 forward, Vec3 velocity) {
+        VehicleState car;
+        car.forward = forward;
+        car.velocity = velocity;
+        return reset_speed(car, route);
+    };
+    const Vec3 along{0, 1, 0}, against{0, -1, 0}, aslant{0.8f, 0.6f, 0};
+    check(speed(along, along * 30.0f) == kMostResetSpeed, "fast along the route: the most it can be");
+    check(std::fabs(speed(along, along * 5.0f) - 5.0f) < 1e-4f, "slow along the route: its own speed");
+    check(std::fabs(speed(aslant, aslant * 10.0f) - 6.0f) < 1e-4f, "aslant: the part along the route");
+    check(speed(against, against * 30.0f) == 0, "against the route: stands");
+    check(speed(along, along * -10.0f) == 0, "backwards: stands");
+}
+
+namespace {
+
+struct Rolling {
+    bool reset = false;
+    float speed = 0;   // m/s right after the reset
+    float wheels = 0;  // m/s
+    float later = 0;   // m/s, half a second later without throttle
+};
+
+// The player drives at 30 m/s, turned by `turn` (rad) against the route, and asks for a reset.
+Rolling reset_at_speed(const std::string& game_dir, Way way, float turn) {
+    constexpr float kFast = 30.0f;  // m/s
+    constexpr bool kInGear = true;
+    RaceSetup setup;
+    setup.track_id = 1001;
+    setup.reverse = way == Way::Reverse;
+    RaceSimulation sim(game_dir, setup);
+    while (sim.race().state() != RaceState::Running) sim.update(RaceSimulation::kStep);
+    Vehicle& car = *sim.racer(0).vehicle;
+    const Vec3 route = sim.race().racer(0).sample.tangent;
+    car.glide(car.position(), std::atan2(route.y, route.x) + turn, kFast, kInGear);
+    sim.take_events();
+    sim.request_player_reset(0);
+    sim.update(RaceSimulation::kStep);
+    const std::vector<RaceEvent> events = sim.take_events();
+    Rolling r;
+    r.reset =
+        std::any_of(events.begin(), events.end(), [](const RaceEvent& e) { return e.type == RaceEventType::Reset; });
+    r.speed = car.forward_speed();
+    r.wheels = car.wheel(2).spin_rate * car.info().wheels[2].radius;
+    for (int i = 0; i < 30; ++i) sim.update(RaceSimulation::kStep);
+    r.later = car.forward_speed();
+    return r;
+}
+
+std::string describe(Way way, const char* direction, const Rolling& r) {
+    char text[160];
+    std::snprintf(text, sizeof text, "%s%s: %.2f m/s, wheels %.2f m/s, half a second later %.2f m/s",
+                  way == Way::Reverse ? "reverse, " : "", direction, r.speed, r.wheels, r.later);
+    return text;
+}
+
+}  // namespace
+
+NFSU_TEST_DATA(road_reset_rolls_on) {
+    constexpr float kHalfTurn = 3.14159265f;
+    for (const Way way : {Way::Forward, Way::Reverse}) {
+        const Rolling along = reset_at_speed(game_dir, way, 0);
+        // Without throttle the engine brakes the car as soon as the first gear is in.
+        check(along.reset && std::fabs(along.speed - kMostResetSpeed) < 0.2f &&
+                  std::fabs(along.wheels - kMostResetSpeed) < 0.2f && along.later > kMostResetSpeed / 2 &&
+                  along.later < kMostResetSpeed,
+              describe(way, "along the route", along));
+        const Rolling against = reset_at_speed(game_dir, way, kHalfTurn);
+        check(against.reset && std::fabs(against.speed) < 0.1f && std::fabs(against.wheels) < 0.1f &&
+                  std::fabs(against.later) < 0.1f,
+              describe(way, "against the route", against));
+    }
+}
+
+// The opponents drive with the simple physics, the change to it comes in the step after the reset.
+NFSU_TEST_DATA(road_reset_rolls_on_simple_physics) {
+    RaceSetup setup;
+    setup.track_id = 1001;
+    const RaceSimulation sim(game_dir, setup);
+    Vehicle& car = *sim.racer(0).vehicle;
+    car.reset(car.position(), car.heading(), kMostResetSpeed);
+    car.set_mover(Mover::Mellow);
+    car.step(VehicleControls{}, RaceSimulation::kStep);
+    const float first = car.forward_speed();
+    for (int i = 0; i < 30; ++i) car.step(VehicleControls{}, RaceSimulation::kStep);
+    char text[96];
+    std::snprintf(text, sizeof text, "%.2f m/s, half a second later %.2f m/s", first, car.forward_speed());
+    check(std::fabs(first - kMostResetSpeed) < 0.5f && car.forward_speed() > kMostResetSpeed / 2, text);
 }
