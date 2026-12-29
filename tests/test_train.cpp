@@ -129,7 +129,7 @@ NFSU_TEST_DATA(train_waits_for_player) {
 NFSU_TEST_DATA(train_pushes_car_outside_drag) {
     const Fpu24 fpu;
     // 0x4663d0: a hit is a crash in every kind of race, only the drag race takes the car out.
-    RaceSimulation sim(game_dir, train_setup());
+    const RaceSimulation sim(game_dir, train_setup());
     Train train = *sim.train();
     Vehicle car = *sim.racer(0).vehicle;
     const RouteSample on_rails = sim.race().route().at(1668, -6);

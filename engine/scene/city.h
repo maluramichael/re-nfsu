@@ -190,6 +190,7 @@ private:
     void build_group_cache(const TextureCache& textures);
     bool section_wanted(int16_t id) const;
     void load_lamps(const ChunkFile& trackb);
+    int choose_sections(Vec3 eye, std::vector<int16_t>& ids);
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
                  const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
                  size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;

@@ -60,7 +60,7 @@ private:
     Field field_ahead(const LaneUser& me, size_t rows) const;
     static void add_traffic(Field& field, const LaneUser& me, const std::vector<ObstacleForecast>& traffic);
     static void add_train_lanes(Field& field);
-    static void add_obstacle(Field& field, size_t row, float along, const RoadObstacle& o, bool train);
+    static void add_obstacle(Cell* row, float along, const RoadObstacle& o, bool train);
     static void add_rivals(Field& field, const LaneUser& me, const std::vector<LaneUser>& rivals);
 
     // Places the cheapest way passes, in metres across, one per move of the search.

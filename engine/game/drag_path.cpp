@@ -158,7 +158,7 @@ void DragPath::add_traffic(Field& field, const LaneUser& me, const std::vector<O
             const RoadObstacle o = forecast.after(t);
             const float along =
                 std::fabs(o.distance - me.distance - ahead) - (me.half_length + o.half_length + kTrafficGap);
-            if (along <= kDoubt) add_obstacle(field, row, along, o, forecast.train);
+            if (along <= kDoubt) add_obstacle(&field[at(row, 0)], along, o, forecast.train);
         }
     }
 }
@@ -175,12 +175,12 @@ void DragPath::add_train_lanes(Field& field) {
     }
 }
 
-// along: m of road between the car in this row and the obstacle, negative side by side.
-void DragPath::add_obstacle(Field& field, size_t row, float along, const RoadObstacle& o, bool train) {
+// row: its first cell. along: m of road between the car in this row and the obstacle, negative side by side.
+void DragPath::add_obstacle(Cell* row, float along, const RoadObstacle& o, bool train) {
     const float reach = o.half_width + kCarRadius + kTrafficMargin;
     for (int cell = 0; cell < kCells; ++cell) {
         const float gap = std::fabs(lateral_of(cell) - o.lateral) - reach;
-        Cell& c = field[at(row, cell)];
+        Cell& c = row[cell];
         if (gap < 0 && along < 0)
             c.hit = true, c.train = c.train || train, c.cost += kHitCost;
         else if (gap < kDoubt)

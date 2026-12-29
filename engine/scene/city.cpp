@@ -437,6 +437,20 @@ size_t City::draw_lamp_flares(GfxDevice* device, const FrameState& f, int bounda
     return textures.size();
 }
 
+// Choice of the sections (0x446400), without track data all that is loaded. Returns the boundary or -1.
+int City::choose_sections(Vec3 eye, std::vector<int16_t>& ids) {
+    if (!has_track_) {
+        ids = section_ids_;
+        return -1;
+    }
+    int b = last_boundary_;
+    if (b < 0 || !stream_.boundaries[size_t(b)].contains(eye.x, eye.y)) b = stream_.find_boundary(eye.x, eye.y);
+    if (b >= 0) last_boundary_ = b;
+    stats_.boundary_id = b >= 0 ? stream_.boundaries[size_t(b)].id : -1;
+    ids = select_sections(stream_, b, section_ids_, [&](int16_t id) { return sections_.count(id) != 0; });
+    return b;
+}
+
 void City::draw(GfxDevice* device, const TextureCache& textures, const CityView& view) {
     stats_ = CityDrawStats{};
 
@@ -471,20 +485,8 @@ void City::draw(GfxDevice* device, const TextureCache& textures, const CityView&
         headlight_frustum = std::make_unique<Frustum>(projector.view_projection);
     }
 
-    // Sektionswahl (0x446400). Ohne Streckendaten: alles Geladene.
     std::vector<int16_t> ids;
-    int b = -1;
-    if (has_track_) {
-        if (last_boundary_ >= 0 && stream_.boundaries[size_t(last_boundary_)].contains(view.eye.x, view.eye.y))
-            b = last_boundary_;
-        else
-            b = stream_.find_boundary(view.eye.x, view.eye.y);
-        if (b >= 0) last_boundary_ = b;
-        stats_.boundary_id = b >= 0 ? stream_.boundaries[size_t(b)].id : -1;
-        ids = select_sections(stream_, b, section_ids_, [&](int16_t id) { return sections_.count(id) != 0; });
-    } else {
-        ids = section_ids_;
-    }
+    const int b = choose_sections(view.eye, ids);
     stats_.sections = ids.size();
 
     const Frustum frustum(f.view_projection);
