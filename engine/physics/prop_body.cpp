@@ -15,6 +15,7 @@ constexpr float kNoShapeHalfSize = 1.5f;                  // box of a class with
 constexpr float kLiftGap = 0.05f, kLiftFall = 0.2f;       // 0x6ef290: m/s
 constexpr float kSlowSpeed = 2.0f, kSlowDamping = 0.95f;  // 0x597ea0
 constexpr float kStillSpeed = 0.8f, kStillDelay = 0.1f;
+constexpr double kRestContactAge = 0.025;            // s, 0x6b5a78
 constexpr float kDrag = 0.01f, kMaxForce = 1200.0f;  // 0x6ef288, 0x6b5b44
 constexpr float kLostDepth = 100.0f;  // own: ends a fall beside the track, the original has no end for it
 
@@ -146,6 +147,7 @@ void PropBody::apply_impulse(Vec3 r, Vec3 impulse) {
     state_ = PropState::Loose;
     release_limit_ = 0;
     at_rest_ = 0;
+    still_ = false;
 }
 
 // 0x597980. The foot holds against the hit until it breaks: the share acts at the foot against the impulse (0x597a89).
@@ -172,18 +174,28 @@ bool PropBody::out_of_world(const TrackCollision& collision) const {
 }
 
 void PropBody::step(float dt, const TrackCollision& collision) {
-    for (double* time : {&since_release_, &since_car_, &since_wall_}) *time += double(dt);
+    for (double* time : {&since_release_, &since_car_, &since_wall_, &since_touch_, &touch_age_}) *time += double(dt);
     if (state_ == PropState::Resting) at_rest_ += double(dt);
     if (state_ != PropState::Loose) return;
-    lift_ = std::max(lift_ - kLiftFall * dt, 0.0f);
 
     lost_ = out_of_world(collision);
     if (lost_) return;
 
     find_ground(dt, collision);
-    const int count = static_cast<int>(dt / kSubstep) + 1;
-    for (int i = 0; i < count && state_ == PropState::Loose; ++i) substep(dt / static_cast<float>(count));
-    on_prop_ = false;
+    advance(dt);
+    meet_ground();
+}
+
+void PropBody::advance(float t) {
+    start_ = {position_, {axis_[0], axis_[1], axis_[2]}, velocity_};
+    last_step_ = t;
+    const int count = static_cast<int>(t / kSubstep) + 1;
+    for (int i = 0; i < count; ++i) substep(t / static_cast<float>(count));
+    lift_ = std::max(lift_ - kLiftFall * t, 0.0f);
+    if (still_ && touching() && touch_age_ > kRestContactAge) {  // 0x597b80
+        state_ = PropState::Resting;
+        at_rest_ = 0;
+    }
 }
 
 // PhysicsSystem::IntegrateStep 0x46aa40 with RigidBody::GetDerivative 0x585410.
@@ -199,32 +211,29 @@ void PropBody::substep(float h) {
     const Vec3 torque = angular_momentum_ * -(dyn::kSpinDamp(spin) + kRestDampAngular * rest_);
 
     position_ = position_ + velocity_ * h;
-    Vec3 turned[3];
-    for (int k = 0; k < 3; ++k) turned[k] = axis_[k] + cross(omega_, axis_[k]) * h;
-    axis_[0] = normalize(turned[0]);
-    axis_[1] = normalize(cross(turned[2], axis_[0]));
-    axis_[2] = cross(axis_[0], axis_[1]);
+    for (Vec3& axis : axis_) axis = axis + cross(omega_, axis) * h;
     momentum_ = momentum_ + force * h;
     angular_momentum_ = angular_momentum_ + torque * h;
     rest_ = std::max(rest_ + rest_rate * h, 0.0f);
-    refresh();
-
-    touch_track(h);
     settle();
+    // 0x40bd40, only after the new spin was taken from the turned axes.
+    axis_[0] = normalize(axis_[0]);
+    axis_[2] = normalize(cross(axis_[0], axis_[1]));
+    axis_[1] = cross(axis_[2], axis_[0]);
 }
 
-// 0x597fa0 and 0x597ea0: a slow prop that touches something loses speed, a very slow one stops (0x597b80).
+// 0x597fa0 and 0x597ea0: a slow prop that touches something loses speed, a very slow one stops. The original does it
+// whenever it renews the velocity: after every substep and before and after every contact.
 void PropBody::settle() {
-    if (!on_ground_ && !on_prop_) return;
+    refresh();
     const float v = length(velocity_), w = length(omega_);
-    if (v > kSlowSpeed || w > kSlowSpeed) return;
-    momentum_ = momentum_ * kSlowDamping;
-    angular_momentum_ = angular_momentum_ * kSlowDamping;
-    if (v <= kStillSpeed && w <= kStillSpeed && since_car_ >= double(kStillDelay)) {
-        momentum_ = angular_momentum_ = Vec3{};
-        state_ = PropState::Resting;
-        at_rest_ = 0;
-    }
+    const bool slow = v <= kSlowSpeed && w <= kSlowSpeed && (touching() || still_);
+    // While its contact with a car lives, the car still counts as touching (0x5980d0).
+    const bool car_gone = since_car_ >= kContactTime + double(kStillDelay);
+    still_ = slow && v <= kStillSpeed && w <= kStillSpeed && car_gone;
+    if (!slow) return;
+    momentum_ = still_ ? Vec3{} : momentum_ * kSlowDamping;
+    angular_momentum_ = still_ ? Vec3{} : angular_momentum_ * kSlowDamping;
     refresh();
 }
 
