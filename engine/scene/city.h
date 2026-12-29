@@ -193,6 +193,9 @@ private:
     void collect(const CityView& view, const std::vector<int16_t>& ids, uint32_t flags, bool reflected,
                  const Frustum& frustum, const Frustum* headlight, float focal, std::vector<DrawItem>& out,
                  size_t* culled_mask, size_t* culled_lod, size_t* culled_frustum) const;
+    // city_props.cpp
+    void collect_moving(const CityView& view, const Frustum& frustum, const Frustum* headlight,
+                        std::vector<DrawItem>& out) const;
     // city_figures.cpp
     void collect_figures(const CityView& view, bool reflected, const Frustum& frustum);
     uint32_t figure_params(const FrameState& f, const DrawCommand& command);

@@ -33,6 +33,7 @@ void RaceSession::draw_mirror(GfxDevice* d3d, const CarScene& scene) {
     view.flags = mirror_view_flags(reverse_);
     view.time = clock_;
     if (crowd_) view.figures = &crowd_->figures();
+    view.moving_models = &moving_models_;
     view.sky = false;
     view.options.road_reflection = 0;
     view.options.headlights = 0;
