@@ -30,7 +30,7 @@ The starting knowledge about formats, names and behaviour comes from the browser
 - Before it compiles, `tools/check_names.py` refuses two types with the same name in `engine/`, and names of Direct3D or OpenGL outside the backends of the renderer ([docs/render-backends.md](docs/render-backends.md)).
 - The test program puts itself into a job object with 4 GB per process (`NFSU_TEST_MEM_MB`, 0 turns it off). Unattended agent runs take at most 1 GB (`NFSU_TEST_MEM_MB=1024`).
 - Game data lie in `.local/game/`, a copy of your user's installation. Work trees use the one of the main work tree (`git rev-parse --git-common-dir`).
-- Tests that need game data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data drives whole races and careers: about 3 minutes with `tools/test.py` on a Mac and 6 on Windows, in one process three to five times as long. Run the tests of your module first, one run per work tree at a time.
+- Tests that need game data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data drives whole races and careers: about 3 minutes with `tools/test.py` on a Mac or a Windows PC, in one process several times as long. Run the tests of your module first, one run per work tree at a time.
 - Tests and starts run in the background and without sound: `NFSU_BACKGROUND=1`, on macOS also `SDL_AUDIODRIVER=dummy` and `-background -mute`.
 
 See a change without opening a window (needs game data):
