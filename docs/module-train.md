@@ -1,6 +1,6 @@
 # The train on 14th and Vine Construction
 
-A freight train crosses the drag strip of track 1201 shortly before the finish, timed to meet the player. This page says how the original does it. Addresses are those of `Speed.exe` 1.4, read in the disassembly and in Caliko06's decompilation (read only), numbers are measured in the game files. In the engine: `engine/assets/train` (reader), `engine/game/train` (start, way, contact, forecast), `race_simulation_train.cpp`, `City::collect_moving` (picture), `engine/audio/special_streams`.
+A freight train crosses the drag strip of track 1201 shortly before the finish, timed to meet the player. This page says how the original does it. Addresses are those of `Speed.exe` 1.4, read in the disassembly and in Caliko06's decompilation (read only), numbers are measured in the game files. In the engine: `engine/assets/train` (reader, on top of `engine/assets/moving_object`, which [the plane](module-plane.md) shares), `engine/game/train` (start, way, contact, forecast), `race_simulation_train.cpp`, `City::collect_moving` (picture), `engine/audio/special_streams`.
 
 ## Which tracks
 

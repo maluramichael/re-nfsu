@@ -53,21 +53,21 @@ Train::Train(TrainData data, const ChunkFile& trackb, const Route& route) {
     for (const TrainPart& part : data.parts) {
         hulls.push_back(ConvexHull::from_mesh(part.shape.points, part.shape.neighbours));
         sizes.push_back(size_of(part.shape));
-        parts_.push_back({part.model, data.place(part.first_frame), {}});
+        parts_.push_back({part.model, data.way.place(part.first_frame), {}});
     }
-    const float crossing = route.project(row(data.place(kMeetFrame), 3)).distance;
+    const float crossing = route.project(row(data.way.place(kMeetFrame), 3)).distance;
     track_ = std::make_shared<const Track>(
         Track{std::move(data), std::move(hulls), std::move(sizes), DragLanes(trackb, route), route, crossing});
 }
 
 double Train::duration() const {
-    return double(track_->data.way.frames - 1) / track_->data.frames_per_second;
+    return track_->data.way.last_frame() / track_->data.way.frames_per_second;
 }
 
 double Train::frame_after(size_t part, double seconds) const {
     const TrainData& data = track_->data;
-    return (std::min)(data.parts[part].first_frame + (std::max)(seconds, 0.0) * data.frames_per_second,
-                      double(data.way.frames - 1));
+    return (std::min)(data.parts[part].first_frame + (std::max)(seconds, 0.0) * data.way.frames_per_second,
+                      data.way.last_frame());
 }
 
 float Train::lead(const RouteSample& car) const {
@@ -77,10 +77,8 @@ float Train::lead(const RouteSample& car) const {
 
 void Train::watch(const Vehicle& car) {
     if (started_) return;
-    const uint32_t direction = track_->route.reverse() ? 2 : 1;
     const bool near = std::any_of(track_->data.triggers.begin(), track_->data.triggers.end(), [&](const auto& t) {
-        const Vec3 way = car.position() - t.centre;
-        return (t.directions & direction) != 0 && dot(way, way) < t.radius * t.radius;
+        return t.holds(car.position(), track_->route.reverse());
     });
     if (!near) return;
     const RouteSample here = track_->route.project(car.position());
@@ -102,7 +100,7 @@ void Train::step(double dt) {
 void Train::place_parts(double dt) {
     for (size_t i = 0; i < parts_.size(); ++i) {
         const Vec3 before = row(parts_[i].frame, 3);
-        parts_[i].frame = track_->data.place(frame_after(i, elapsed_));
+        parts_[i].frame = track_->data.way.place(frame_after(i, elapsed_));
         parts_[i].velocity = (row(parts_[i].frame, 3) - before) * float(1 / dt);
     }
 }
@@ -126,7 +124,7 @@ void Train::forecast_part(size_t part, double start, std::vector<ObstacleForecas
     bool near = false;
     for (size_t k = 0; k < size_t(ObstacleForecast::kCount); ++k) {
         const double seconds = double(ObstacleForecast::kEvery) * double(k) - start;
-        const Mat4 frame = track_->data.place(frame_after(part, seconds));
+        const Mat4 frame = track_->data.way.place(frame_after(part, seconds));
         for (size_t p = 0; p < kPieces; ++p) {
             const float along = size.x * (float(p) - float(kPieces - 1) / 2);
             const Vec3 middle = row(frame, 3) + row(frame, 1) * along;
