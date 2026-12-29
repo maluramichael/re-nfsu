@@ -77,6 +77,7 @@ The repository holds no game files. Rules and data are read from the installatio
 | EA Trax titles and artists | 0x6f4d08 | `audio/song_titles.cpp` |
 | Menu situation to speech event (NFS-5784) | 0x6f6bc8, 0x6fa5d0, 0x6fa738, 0x6fa7f0 | `audio/speech_data.cpp` |
 | Part of the city to ambience (NFS-6433) | 0x6f4f78 to 0x6f6ec8, 0x704e50 | `audio/ambience_data.cpp` |
+| Online reputation bonus per track (NFS-6683) | 0x438b60 | `game/online_reputation.cpp` |
 
 Each has its address in a comment and a test. Only the columns the engine uses are kept.
 

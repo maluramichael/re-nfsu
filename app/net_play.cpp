@@ -252,7 +252,9 @@ int NetPlay::reputation_after(int laps) const {
         if (i == game_.number()) own = entries.size();
         entries.push_back({static_cast<int>(p->car.reputation), r->place, r->ending == netrace::Ending::Finished});
     }
-    return entries.empty() ? static_cast<int>(setup_.car.reputation) : reputation_after_race(entries, own, laps);
+    const std::optional<netrace::RacePlan>& plan = game_.plan();
+    if (entries.empty() || !plan) return static_cast<int>(setup_.car.reputation);
+    return reputation_after_race(entries, own, laps, plan->track);
 }
 
 const netrace::CarDescription& NetPlay::car_of_racer(size_t k) const {

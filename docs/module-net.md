@@ -73,12 +73,12 @@ Assumptions: every track is open online, the limits of the latency bars are ours
 
 The rule of the original needs no server, only the reputation and the place of every player (`Speed.exe` 1.4, 0x438b60, called from 0x43d8c0, sum of the others 0x43da30). `engine/game/online_reputation.*` has it, the player tells the own reputation with the car.
 
-- **The winner** gets a tenth of what the others have together, at most 10,000, times a factor for the laps. Only who reached the finish wins points.
+- **The winner** gets a tenth of what the others have together, at most 10,000, times a factor for the laps, to which 19 tracks add 0.1 to 0.4 (table in the program). Only who reached the finish wins points.
 - **The others** lose by their place, but only if somebody else has finished.
 - The value stays between 100 and 99,999,999. It is part of the profile (`onlinereputation` in the save) and booked when the player leaves the results, which have a page for it (0x497aaf to 0x497b58); in drag it is on the page with the own statistics.
 - **Magazines** `MAGAZINE_TASK_13` to `16` come at 500, 1,000, 2,500 and 5,000 points (0x51b720, called from 0x4aba58).
 
-Different from the original: the bonus for 19 of the tracks (+0.1 to +0.4 on the factor) is missing, because its table is only in the program. Assumptions: a new profile starts at 100, and who leaves during the race keeps the points. Every game books its own points, so a player can cheat with them.
+Assumptions: a new profile starts at 100, and who leaves during the race keeps the points. Every game books its own points, so a player can cheat with them.
 
 ## The race
 

@@ -14,8 +14,10 @@ namespace {
 
 constexpr bool kHome = true, kOut = false;
 
-int after(const std::vector<ReputationEntry>& players, int laps = 1) {
-    return reputation_after_race(players, 0, laps);
+constexpr int kNoBonus = 1008, kBonusTrack = 1107;  // 1107 adds 0.4 to the factor
+
+int after(const std::vector<ReputationEntry>& players, int laps = 1, int track = kNoBonus) {
+    return reputation_after_race(players, 0, laps, track);
 }
 
 bool has_online_magazine(const Career& career, int number) {
@@ -28,6 +30,9 @@ NFSU_TEST(online_reputation_rule) {
     check(after({{1000, 1, kHome}, {2000, 2, kHome}}) == 1200, "the winner gets a tenth of what the others have");
     check(after({{1000, 1, kHome}, {2000, 2, kHome}}, 3) == 1220, "three laps count a tenth more");
     check(after({{1000, 1, kHome}, {2000, 2, kHome}}, 5) == 1340, "five laps 1.7 times");
+    check(after({{1000, 1, kHome}, {2000, 2, kHome}}, 1, kBonusTrack) == 1280, "a bonus track pays more");
+    check(after({{1000, 1, kHome}, {2000, 2, kHome}}, 3, kBonusTrack) == 1300, "added to the factor of the laps");
+    check(after({{1000, 2, kHome}, {2000, 1, kHome}}, 1, kBonusTrack) == 900, "it does not change what a loser pays");
     check(after({{1000, 1, kHome}, {900000, 2, kHome}}) == 11000, "but at most 10000 points");
     check(after({{1000, 1, kHome}, {2000, 2, kOut}}) == 1200, "also when the others gave up");
     check(after({{1000, 1, kOut}, {2000, 2, kOut}}) == 1000, "nothing without reaching the finish");

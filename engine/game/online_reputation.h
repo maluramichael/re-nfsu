@@ -16,9 +16,9 @@ struct ReputationEntry {
     bool finished = false;
 };
 
-// Points of the player `own` after the race. laps: 1 for a sprint and a drag race.
-// Not in it: 19 tracks pay up to 40 % more in the original, their list is only in the program.
-[[nodiscard]] int reputation_after_race(const std::vector<ReputationEntry>& players, size_t own, int laps);
+// Points of the player `own` after the race. laps: 1 for a sprint and a drag race. track: its number (1001...), some
+// pay the winner more.
+[[nodiscard]] int reputation_after_race(const std::vector<ReputationEntry>& players, size_t own, int laps, int track);
 
 // MAGAZINE_TASK_13..16: as many of them as this reputation has earned (0x51b720).
 [[nodiscard]] int reputation_magazines(int reputation);

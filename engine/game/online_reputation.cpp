@@ -11,6 +11,26 @@ constexpr double kShareOfOthers = 0.1;  // the winner gets this much of what the
 constexpr double kMostWon = 10000;
 constexpr double kMostLost = 20000;
 
+struct TrackBonus {
+    int track;
+    double bonus;
+};
+
+// What the winner's factor gets on top, by track number (Speed.exe 1.4, the switch in 0x438b60, values at 0x6cc9c0 to
+// 0x6cc9e8). The original leaves it out in one race mode, by all signs drag (assumption), which has none of these
+// tracks.
+constexpr std::array<TrackBonus, 19> kTrackBonuses = {{
+    {1001, 0.3}, {1002, 0.3}, {1003, 0.1}, {1004, 0.2}, {1005, 0.2}, {1103, 0.1}, {1104, 0.2},
+    {1105, 0.2}, {1106, 0.2}, {1107, 0.4}, {1108, 0.1}, {1109, 0.1}, {1302, 0.1}, {1303, 0.1},
+    {1304, 0.2}, {1305, 0.3}, {1306, 0.4}, {1307, 0.3}, {1308, 0.3},
+}};
+
+double track_bonus(int track) {
+    const auto it =
+        std::find_if(kTrackBonuses.begin(), kTrackBonuses.end(), [&](const TrackBonus& b) { return b.track == track; });
+    return it == kTrackBonuses.end() ? 0.0 : it->bonus;
+}
+
 double lap_factor(int laps) {
     if (laps < 3) return 1.0;
     return laps == 3 ? 1.1 : 1.2 + (laps - 4) * 0.5;
@@ -25,7 +45,7 @@ double share_lost(int place, size_t players) {
 
 }  // namespace
 
-int reputation_after_race(const std::vector<ReputationEntry>& players, size_t own, int laps) {
+int reputation_after_race(const std::vector<ReputationEntry>& players, size_t own, int laps, int track) {
     const ReputationEntry& me = players.at(own);
     if (me.place < 1) return me.reputation;  // the host has not said anything yet
     double others = 0;
@@ -38,7 +58,7 @@ int reputation_after_race(const std::vector<ReputationEntry>& players, size_t ow
     double change = 0;
     if (me.place == 1) {
         if (!me.finished) return me.reputation;
-        change = std::min(others * kShareOfOthers, kMostWon) * lap_factor(laps);
+        change = std::min(others * kShareOfOthers, kMostWon) * (lap_factor(laps) + track_bonus(track));
     } else {
         if (!other_finished) return me.reputation;
         change = -std::min(share_lost(me.place, players.size()) * me.reputation, kMostLost);
