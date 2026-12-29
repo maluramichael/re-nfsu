@@ -850,16 +850,13 @@ void Vehicle::integrate(float h) {
     }
     engine_.omega += denginge * h;
     drivetrain_.clutch += dclutch * h;
-    // eOrthonormalizeMatrix 0x40bd40 nach jedem Teilschritt (Reihenfolge vorn, links, oben vermutet).
-    body_.axis[0] = normalize(body_.axis[0]);
-    body_.axis[1] = normalize(cross(body_.axis[2], body_.axis[0]));
-    body_.axis[2] = cross(body_.axis[0], body_.axis[1]);
 
-    // 3. Nachrechnen, Anschlagstöße.
+    // 3. Everything that follows from the new state, then the bump stops.
     aux_all();
     bottom_out();
-    // 4. Kräfte für den nächsten Teilschritt.
+    // 4. Forces for the next substep.
     post_step();
+    rigid::make_square(body_.axis);
 }
 
 // RigidBody::GetDerivative 0x585410. Die Höchstgeschwindigkeitsbremse (+0x1e4 != 0) entfällt: phys+0x290 ist

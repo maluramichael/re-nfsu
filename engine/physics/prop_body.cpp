@@ -216,10 +216,7 @@ void PropBody::substep(float h) {
     angular_momentum_ = angular_momentum_ + torque * h;
     rest_ = std::max(rest_ + rest_rate * h, 0.0f);
     settle();
-    // 0x40bd40, only after the new spin was taken from the turned axes.
-    axis_[0] = normalize(axis_[0]);
-    axis_[2] = normalize(cross(axis_[0], axis_[1]));
-    axis_[1] = cross(axis_[2], axis_[0]);
+    make_square(axis_);
 }
 
 // 0x597fa0 and 0x597ea0: a slow prop that touches something loses speed, a very slow one stops. The original does it

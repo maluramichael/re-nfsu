@@ -46,6 +46,11 @@ struct ContactMass {
 // Impulse along the normal n and against the sliding, for bodies that close in with `closing` (dot(closing, n) < 0).
 Vec3 contact_impulse(Vec3 n, Vec3 closing, ContactMass mass, ContactMaterial material);
 
+// Makes the axes of a body (forward, left, up) square again after a step: forward keeps its direction, left gives way
+// (eOrthonormalizeMatrix 0x40bd40). Cars (0x477dfe, 0x474c3a) and props (0x5974cd) do it last in the step, so the spin
+// and the forces still come from the axes as the step turned them.
+void make_square(Vec3 (&axis)[3]);
+
 // Inverse as 0x565060 (adjugate by determinant).
 void invert3(const float m[3][3], float out[3][3]);
 

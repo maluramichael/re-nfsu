@@ -9,6 +9,7 @@
 #include "core/sim_math.h"
 #include "physics/body_force.h"
 #include "physics/dynamics_tables.h"
+#include "physics/rigid_body.h"
 #include "physics/vehicle.h"
 
 namespace nfsu {
@@ -142,13 +143,11 @@ void Vehicle::Mellow::substep(float h) const {
     b.ang_momentum = b.ang_momentum + dl * h;
     b.rest += drest * h;
     for (size_t i = 0; i < 4; ++i) car.w_[i].omega += accel[i] * h;
-    b.axis[0] = normalize(b.axis[0]);
-    b.axis[1] = normalize(cross(b.axis[2], b.axis[0]));
-    b.axis[2] = cross(b.axis[0], b.axis[1]);
 
     update_parts();
     if (car.bottom_out_impulses()) update_parts();
     add_forces();
+    rigid::make_square(b.axis);
 }
 
 // Torque curve and engine brake at the speed of the engine, which the rubber band stretches.

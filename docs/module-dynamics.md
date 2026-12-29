@@ -19,9 +19,10 @@ Konstruktor 0x476840 baut eine Liste von Bauteilen; `Vehicle` hält sie als Stru
 Je Bild (0x4774a0): Pedale (RealDriver 0x461a60), Lenkung (0x460970), Pedale bereinigen, Getriebe 0x46e5b0, Masse und Vorspannung 0x477100, Bremse/Handbremse/Griff je Rad, dann `n = int(dt / 0.0044) + 1` Teilschritte (0x6ffe14). Je Teilschritt (0x46aa40):
 
 1. Ableitungen in Listenreihenfolge: Körper 0x585410, Rad 0x587170 (mit Glättung +0x114), Motor 0x46cf80, Antriebsstrang 0x46dfa0.
-2. Euler-Schritt auf alle Zustände, Achsen orthonormieren (0x40bd40).
+2. Euler-Schritt auf alle Zustände.
 3. Nachrechnen 0x46abd0: Körper 0x585810 (v = P/m, omega über die Inverse der Trägheit, Kräfte löschen, Schwerkraft), je Rad 0x586da0 und Feder 0x588580, Motor 0x46ca90, Antriebsstrang 0x46db60; Anschlagstoß 0x477300/0x588ab0.
 4. PostStep 0x4783c0: Luftkräfte 0x462f90, Radlast 0x586f10, Reifenrechnung 0x478570, Reifenkräfte am Aufstandspunkt an den Körper (0x584cd0), Luftdrehdämpfung 0x4791f0.
+5. The axes of the body are made square again (`0x40bd40`), after all of the above.
 
 Wanken, Nicken und Einfedern entstehen daraus: die Federn tragen den Körper an vier Punkten, die Reifenkräfte greifen am Aufstandspunkt an. Es gibt keine Lastverlagerungsformel und keine Schwerpunkthöhe als Parameter mehr.
 
@@ -206,7 +207,7 @@ Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120),
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Rundung `_ftol_nocw` | schneidet ab | Bruchteil wird in 0x583ea0 separat mit Float_Truncate gebildet |
-| Orthonormieren 0x40bd40 | vorn normieren, links = oben × vorn, oben = vorn × links | Reihenfolge nicht gelesen |
+| Square axes `0x40bd40` | forward = normalize(forward), up = normalize(forward × left), left = up × forward, as the last thing in the substep: spin, wheels, bump stops and forces still use the turned axes | read: called at `0x477dfe` (simple car `0x474c3a`, props `0x5974cd`) after the whole step `0x46aa40` |
 | Spielzustände | Rennen (`*DAT_0073619c == 4`) ab GO, davor Zustand 2/3 über `Vehicle::set_pre_race` (RaceSimulation im Countdown); Rennart über `Vehicle::set_mode` (Straße, Drag, Drift statt der Schalter [0x78a344]/[0x78a345]), CarState+0x3c0 from the option Stability Control (below), car+0x38 über `Vehicle::update_reset_state` (0x42a530; Zustand 1/2 schaltet body+0x130/+0x134/+0x138 und Aero ab), car+0x86c = 0 | Werte zur Laufzeit |
 | Zufall der Startfreigabe 0x564a80 | derselbe Xorshift, Zustand des Autos statt des globalen 0x6f227c | wiederholbare Läufe |
 | Countdown für KI und Prüffahrer | Handbremse 1, kein Gas (eigene Regel in `RaceSimulation`) | ob die KI im Original vor dem Start Gas gibt, ist nicht gelesen |
