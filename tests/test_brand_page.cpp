@@ -40,7 +40,7 @@ std::string text(const PackagePlayer& page, const LanguageTable& language, const
     const int o = find_named(page, name);
     if (o < 0) return {};
     const std::u16string s = object_text(page.package().objects[size_t(o)], page.state(size_t(o)), &language);
-    return std::string(s.begin(), s.end());
+    return to_utf8(s);
 }
 
 void press(FrontEndFlow& flow, const std::vector<MenuKey>& keys) {

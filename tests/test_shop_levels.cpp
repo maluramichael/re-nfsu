@@ -81,7 +81,7 @@ struct Shop {
         const int o = find_named(page, "message_blurb");
         const std::u16string s =
             object_text(page.package().objects[size_t(o)], page.state(size_t(o)), &flow.language());
-        return std::string(s.begin(), s.end());
+        return to_utf8(s);
     }
     // Accept on a level; the message it answers with is closed again.
     std::string refused(int level) {
