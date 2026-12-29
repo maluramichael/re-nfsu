@@ -21,6 +21,7 @@ LoopTone voice_tone(const PatchVoice& voice, Bank bank) {
     tone.volume = voice.on ? static_cast<float>(voice.volume) / static_cast<float>(kPatchFullVolume) : 0.0f;
     tone.pitch = static_cast<float>(voice.pitch) / static_cast<float>(kPatchPitchUnit);
     tone.pan = std::sin(static_cast<float>(voice.azimuth) / kAzimuthTurn * kTurn);
+    tone.once = voice.once;
     return tone;
 }
 

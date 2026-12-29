@@ -1,7 +1,7 @@
 #pragma once
 // Voices of the race sounds that a class steers while they play, as commands.
-// SoundLoop: one looped voice as commands for SfxPlayer: starts when it becomes audible, starts anew when the sample
-// changes and ends at silence. The caller owns the volume curve.
+// SoundLoop: one voice as commands for SfxPlayer, looped unless its tone says once: starts when it becomes audible,
+// starts anew when the sample changes and ends at silence. The caller owns the volume curve.
 #include <optional>
 #include <vector>
 
@@ -15,6 +15,7 @@ struct LoopTone {
     float pitch = 1;
     float pan = 0;
     std::optional<SoundClass> sound_class = std::nullopt;  // as in SoundCommand
+    bool once = false;                                     // a sample without a loop
 };
 
 class SoundLoop {

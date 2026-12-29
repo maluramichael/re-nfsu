@@ -48,8 +48,8 @@ struct RaceCarSound {
 // SKID_PAV bzw. SKIDS_DRIFT, ab Stufe 2 die "2"; Nitro 00 bis Stufe 1, sonst 01). Der Fahrtwind nimmt WIND_00
 // (wann das Spiel WIND_01 lädt, ist offen).
 BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car);
-// The programs in the banks of the wind, the hits, the tyres, the scraping and the turbo. One that cannot be read is
-// left out, with a line in the log.
+// The programs in the banks of the wind, the hits, the tyres, the scraping, the turbo and the road. One that cannot be
+// read is left out, with a line in the log.
 RaceSoundRules load_race_sound_rules(const BankPaths& paths);
 // Nur die Menütöne (FE_COMMON).
 BankPaths menu_sound_paths(const std::string& game_dir);

@@ -15,7 +15,8 @@ void SoundLoop::set(const LoopTone& tone, std::vector<SoundCommand>& out) {
         return;
     }
     const bool same = tone.sample.bank == sample_.bank && tone.sample.slot == sample_.slot;
-    const SoundOp op = on_ && same ? SoundOp::Set : SoundOp::Start;
+    const SoundOp begin = tone.once ? SoundOp::Once : SoundOp::Start;
+    const SoundOp op = on_ && same ? SoundOp::Set : begin;
     sample_ = tone.sample;
     on_ = true;
     out.push_back({op, channel_, sample_, tone.volume, tone.pitch, tone.pan, tone.sound_class});

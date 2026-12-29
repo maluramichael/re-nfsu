@@ -171,4 +171,20 @@ inline std::shared_ptr<const audio::SoundPatch> plain_scrape() {
     return m.patch();
 }
 
+// Plays one of the places as loud as the caller says, and ends when it is let go.
+inline std::shared_ptr<const audio::SoundPatch> plain_road(std::vector<uint8_t> places) {
+    using audio::RoadParam;
+    SoundModule m;
+    const uint32_t release = m.node(0, {0, 0, 0, 0, 0});
+    const uint32_t end = release + 5 * 4, params = end + 4 * 4 + 5 * 4, voice = params + 6 * 4;
+    m.store(end + 0xc);
+    m.node(4, {0, 0, 0, 0});
+    m.params(6);
+    const std::pair<RoadParam, uint32_t> wires[] = {
+        {RoadParam::Sample, 0x14}, {RoadParam::Pitch, 0x24}, {RoadParam::Volume, 0x30}, {RoadParam::Azimuth, 0x3c}};
+    for (const auto& [param, cell] : wires) m.wire(params + 4 * static_cast<uint32_t>(param), voice + cell);
+    m.voice(std::move(places));
+    return m.patch();
+}
+
 }  // namespace nfsu::test

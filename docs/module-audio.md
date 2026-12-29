@@ -36,6 +36,7 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/engine_sound.h` | `EngineSound` (one car, no device), `EngineSounds(mixer, game_dir, cars)`: `update(EngineFrame, dt)`; `engine_distance_volume`, `engine_doppler`, `choose_engine_banks` |
 | `audio/sound_commands.h` | What the race sounds take and give: `RaceSoundInput`, `SoundCommand`, `Bank`, `LoopChannel` |
 | `audio/tyre_sounds.h`, `voice_tone.h` | `TyreSounds::update(in, dt, commands)`: how strong the tyres of each side slip, mixed by the program of the bank; a voice of a program as a `LoopTone` |
+| `audio/car_side.h` | `SideWheels`, `side_place`: slip, grip and surface of both wheels of a side, and where its sounds come from |
 | `audio/road_noise.h`, `turbo_sound.h`, `exhaust_pops.h`, `traffic_sounds.h` | One class per sound, each `update(in, ..., commands)`; held by `RaceSounds` |
 | `audio/world_hit_sounds.h`, `impact_tone.h`, `hit_voices.h` | `WorldHitSounds::update(in, dt, commands)`: hits on walls and cars; how a hit sounds by the program of its bank; which of a few voices it gets |
 | `audio/ambience.h` | `Ambience(mixer, banks, table, track, seed)`: `update(in, dt)`; `AmbienceTable::parse`, `ambience_track` |
@@ -234,7 +235,7 @@ Folder and file names are UTF-8 inside the engine, so names outside the code pag
 
 Weg eines Tons: `RaceSimulation` -> `app/race_sound_input.cpp` füllt `RaceSoundInput` -> `RaceSounds::update` (Zeitschritt vom Modus) -> `SoundCommand` -> `SfxPlayer` -> `Mixer`. Menü: `FrontEndFlow::take_ui_sounds` -> `GameAudio::menu_sound`.
 
-Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind, the hits, the tyres, the scraping and the turbo.
+Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (`FX_SKID`, `FX_WIND`, `FX_NITROUS_01`, `FX_SHIFTING_01`, `IMPACT_WORLD`, `SCRAPE_WORLD`, `PlayCommonSample`). Welche Probe ein Modul bei welchen Werten spielt, steht in seinem Knotengraph; read so far for the engine banks, the wind, the hits, the tyres, the scraping, the turbo and the road.
 
 | Ton | Belegt | Annahme |
 |---|---|---|
@@ -267,9 +268,7 @@ What comes out of it, from the player's files (`audio_tyre_samples`): place 1 so
 
 A wheel only slips in these numbers while its tyre slides, as in the original, so there is no dead zone. Tyre level 2 and 3 are heard from a lower share of the grip on (0.29 instead of 0.55).
 
-Own value: the two sounds sit 0.8 m left and right of the middle of the car. The brake is taken from the pedal and the handbrake of the player.
-
-The bank `ROADNOISE_00` (`FX_ROADNOISE`, two programs of that name) can be read as well (`audio_patch_other_banks`), but our sounds do not use its programs yet.
+The two sounds sit 10 m left and right of the car's centre of mass (0x6f8154, 0x52db90), and so do those of the road. The brake is taken from the pedal and the handbrake of the player.
 
 Tests: `audio_tyres_*`, `audio_tyre_samples`, `audio_tyre_pitch` (`tests/test_tyre_sounds.cpp`), the nodes `audio_patch_*` (`tests/test_sound_modules.cpp`), damaged files `broken_engine_sounds`.
 
@@ -293,7 +292,7 @@ The module in front of the samples is a list of node calls with copies between t
 | List of the calls: count, offsets of the operands; the operand is an index into the node table 0x6e9ae8 | +0x30 |
 | List of all cells that hold an address in the module | +0x34 |
 
-A bank can hold one program per class. `IMPACT` has two: first `IMPACT_SMOKABLE` (street props), then `IMPACT_WORLD`. The program is therefore chosen by the name of the class.
+A bank can hold several programs. `IMPACT` has two: first `IMPACT_SMOKABLE` (street props), then `IMPACT_WORLD`. The program is therefore chosen by the name of the class. In `ROADNOISE_00` both programs listen to the same class: a call goes to every program of its class (0x64bb20), and a parameter decides which of them stays. `SoundPatch::load` takes the number of the program for that.
 
 Besides node calls and copies the programs of the tyres and the turbo have a few instructions of their own: a product of two cells, and the greater or the lesser of two values. The one jump in them only skips the copy that belongs to this comparison, so the program stays a list. Another instruction, only in `IMPACT`, sets the low byte of a cell to 0. The cell is 1 in a fresh instance and is the trigger of a random number. So it is a **start flag**: it holds for the first run of a sound, and the random pitch is drawn once.
 
@@ -303,9 +302,9 @@ Besides node calls and copies the programs of the tyres and the turbo have a few
 | 15 curve | 0x64cdd0 | reads a table with linear steps between its values |
 | 17 select, 25 quotient, 31 difference, 35 product | 0x64cf90, 0x64d120, 0x64db50, 0x64d0b0 | integer arithmetic |
 | 29 ramp | 0x64da70 | moves to its target within a given time (engine 150 ms, wind 200 ms) |
-| 27 voice | 0x64d860 | sample, on or off, pitch (0x1000 = as recorded), volume (0..0x7fff, linear), 0x64d160 and 0x64d1e0 |
-| 0 released | 0x64c650 | 1 once when the game lets go of the sound (0x64dbb0), else 0. Our sounds are held or cut, so it is always 0 here |
-| 4 end | 0x64c690 | ends the instance after the release, not built |
+| 27 voice | 0x64d860 | sample, on or off, pitch (0x1000 = as recorded), volume (0..0x7fff, linear), 0x64d160 and 0x64d1e0. Its sample is chosen when it starts. One without a loop ends by itself, then the node gives 0. If asked to, it tells how many ms are left and played (0x64d730) |
+| 0 released | 0x64c650 | 1 once when the game lets go of the sound (0x64dbb0), else 0 (`PatchState::release`, only used by the road noise so far, the others are held or cut) |
+| 4 end | 0x64c690 | ends the instance as soon as its input is not 0 (`PatchState::ended`, the owner drops the sound). The engine banks end when family and level are not theirs, which our engines never tell them |
 | 8 shuffle | 0x64ca80 | each trigger deals the next of a list of values in random order: none comes again before all have come, and never the same one twice in a row |
 | 11 timer | 0x64cbd0 | 1 once, a given time after its start flag was cleared |
 | 13 any of | 0x64cc60 | 1 if one of its inputs is not 0 |
@@ -360,8 +359,8 @@ NFS-6433. Addresses are from Speed.exe 1.4 (US). All of it goes the same way as 
 
 | Sound | Bank and places | Trigger | Address | Code |
 |---|---|---|---|---|
-| Road noise | `ROADNOISE_00`, 5 to 12 loops | a wheel of that side is on the ground; the surface picks the loop, left and right apart. Loudest near 100 mph, quieter from the hood camera | 0x52a890, 0x52cea0, volumes 0x6f4ea8, speed 0x705818 | `road_noise.*` |
-| Road transition | 1 and 2 onto and off surface 11 or 16, 3 and 4 onto surface 14 | the surface under a side changes | 0x52adf0, 0x52cf20 | `road_noise.*` |
+| Road noise | `ROADNOISE_00`, 5 to 12 loops, 13 to 16 stones on dirt | a wheel of that side is on the ground; the surface picks the loop, left and right apart, see [Road noise](#road-noise) | 0x52a890, 0x52cea0 | `road_noise.*` |
+| Road transition | `ROADNOISE_00`, 1 and 2 onto and off surface 11 or 16, 3 and 4 onto surface 14 | the surface under a side changes while one of its wheels is on the ground. Leaving 11 or 16 comes before what lies ahead | 0x52adf0, 0x52cf20, 0x52a9c8 | `road_noise.*` |
 | Turbo whistle | `TURBO_00` to `_02` by turbo level, 1 loop | boost pressure, only with a turbo curve above 0. One second at its limit, then it falls to 59 % within two | 0x46ccc0 (pressure), 0x528830, names 0x6f8090 | `turbo_sound.*` |
 | Blow-off | 2, above 75 % pressure 3 or 4 | the pressure falls by more than 0.2 per frame, mean of three frames | 0x528b60, 0x528470 | `turbo_sound.*` |
 | Exhaust pops | `Sparkchatter_00` for engine level 0 and 1, `_01` above, 1 to 5 in turn | throttle below 30 % and engine speed above 2000 of 10000: first after 0.25 to 1.7 s, then every 0.05 to 1.5 s, shorter at low speed. Silent below 3000 | 0x527480 | `exhaust_pops.*` |
@@ -387,11 +386,43 @@ What comes out of it, the same in all three banks (`audio_turbo_samples`): place
 
 Assumptions:
 
-- The first wheel on the ground decides for its side, the front one before the rear one.
 - The blow-off lasts one second before the whistle may start again; the original waits for the end of the sample.
 - The turbo banks have variants A to D (0x6f80a4 and on). What picks them is open, the plain one is used.
 - The horn uses the reach and Doppler effect of the opponents' engines, the passing sound keeps the direction it started with.
-- Own values: width of the road noise left and right, silence below 0.5 m/s.
+
+### Road noise
+
+NFS-6944. The surface of a side is the last one that both of its wheels stood on (0x52ce40). When it changes, the loop so far is let go and a new one starts.
+
+Both programs of `ROADNOISE_00` get every call. The first one plays single sounds and ends at once in mode 0, the second one plays loops and fades out within 150 ms in mode 1. We start only the one that stays.
+
+| Parameter | Value | Address |
+|---|---|---|
+| 0 sample | loops: 0 to 7, place 5 to 12. Transitions: 0 to 3, place 1 to 4 | 0x52b18d, 0x5247ad |
+| 1 volume | 0..0x7fff, see below | 0x52ab78, 0x5247c6 |
+| 2 pitch | 0..0x1fff, 0x1000 = as recorded | 0x52ab96, 0x5247e0 |
+| 3 direction | a point 10 m beside the car | 0x52abb6, 0x5247fa |
+| 4 mode | 0 a loop, 1 a single sound | 0x52b1a6, 0x52480f |
+| 5 dirt | 1 on surface 8 or 9, else 0 | 0x52adb4 |
+
+| What | Curve | Address |
+|---|---|---|
+| Volume of a loop | over speed: 0 at rest, 28000 at 60 mph, 32500 at 100, 24500 at 150, 18000 at 175 | 0x705818 |
+| | times 1 + 0.01 per m/s of slip of the side, at most 1.15 | 0x6b6490, 0x6b6498 |
+| | times 1 + 0.1 * mean share of the grip in use. Only on the left: on the right the original leaves the grip out and always takes 1.1 | 0x6b649c, 0x52d956 |
+| | at most 32000, times the volume of the loop, in the hood camera times 8000 / 32768 | 0x6ccc78, 0x6f4ea8, 0x52ab3d |
+| Pitch of a loop | from 1500 at rest to 4500 at 100 mph | 0x6b64b0, 0x6b64b4 |
+| | times 1 + 0.01 per m/s of slip, at most 1.2, times 1 + 0.15 * mean share of the grip in use, at most 6000 | 0x6b64a0 to 0x6b64ac, 0x6ccbfc |
+| Volume of a transition | 12000 for places 1 and 2, 24500 for 3 and 4, times 20000 / 32768 up to 12 mph, rising to full at 60 | 0x52ae60, 0x70589c |
+| Pitch of a transition | 3600 up to 12 mph, 4400 from 60 on | 0x7058b8 |
+
+What the second program does with it (`audio_road_samples`, `audio_road_dirt`): a loop fades in and out within 150 ms. The direction shifts its pitch a little, so that the same loop left and right does not sound like one. On dirt two more voices take turns with stones: a random one of places 13 to 16, a little higher or lower each time, and the next one begins before the last one is over. Surface 9 has no loop (0x52cea0), so only surface 8 has stones.
+
+If both sides are on the same asphalt, the second one to come onto it takes place 11 instead of 10.
+
+Assumptions: the transitions keep volume and direction from their start, where the original goes on to follow the distance to the car. A side that changes its surface twice within 150 ms cuts the older loop.
+
+Tests (`tests/test_road_noise.cpp`): `audio_road_*`, damaged files `broken_engine_sounds`.
 
 ## Street props
 
@@ -561,7 +592,7 @@ noise <district> <part> <4 groups>  <4 places x y z in m>
 
 Assumptions: the reach of the single noises is the one of the opponents' engines; the fades follow a quarter of a circle; the old background keeps its level until its time is over.
 
-Tests (`tests/test_road_sounds.cpp`, `audio_race_mix` in `tests/test_race_mix.cpp`): `audio_road_noise`, `audio_exhaust_pops`, `audio_traffic_rush`, `audio_traffic_horn`, `audio_ambience_table`, `audio_ambience_changes` (real banks, mixed offline), `audio_ambience_on_track` (parts along tracks 1001 and 1104). `audio_race_mix` names each of these sounds with its trigger and writes them all to `race_sounds.wav`. The turbo has `tests/test_turbo_sound.cpp`: `audio_turbo*`, `audio_engine_side`.
+Tests (`tests/test_road_sounds.cpp`, `audio_race_mix` in `tests/test_race_mix.cpp`): `audio_exhaust_pops`, `audio_traffic_rush`, `audio_traffic_horn`, `audio_ambience_table`, `audio_ambience_changes` (real banks, mixed offline), `audio_ambience_on_track` (parts along tracks 1001 and 1104). `audio_race_mix` names each of these sounds with its trigger and writes them all to `race_sounds.wav`. The turbo has `tests/test_turbo_sound.cpp`: `audio_turbo*`, `audio_engine_side`.
 
 ## Speech
 

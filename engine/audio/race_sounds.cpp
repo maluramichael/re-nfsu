@@ -27,7 +27,7 @@ std::vector<SampleRef> race_samples(bool drift) {
     // Je Bank die höchste benutzte Platznummer: alle Plätze ab 1.
     const std::pair<Bank, int> used[] = {
         {Bank::Shift, 2},   {Bank::Skid, drift ? 5 : 4}, {Bank::Wind, 3},  {Bank::Impact, 42},
-        {Bank::Scrape, 1},  {Bank::Nitrous, 3},          {Bank::Road, 12}, {Bank::Turbo, 4},
+        {Bank::Scrape, 1},  {Bank::Nitrous, 3},          {Bank::Road, 16}, {Bank::Turbo, 4},
         {Bank::Exhaust, 5}, {Bank::Street, 13}};
     for (const auto& [bank, last] : used)
         for (int slot = 1; slot <= last; ++slot) all.push_back({bank, static_cast<uint8_t>(slot)});
@@ -38,7 +38,7 @@ RaceSounds::RaceSounds(const RaceSoundCar& car, uint32_t seed, const std::vector
                        const RaceSoundRules& rules)
     : nitrous_volume_(static_cast<float>(car.nitrous_volume) / static_cast<float>(kPatchFullVolume)),
       tyres_({car.tyre_level, car.drift}, rules.tyres, seed + 9),
-      road_(seed),
+      road_(rules.road, seed),
       turbo_(car.turbo, rules.turbo, seed + 1),
       pops_(car.engine_level, seed + 2),
       street_(seed + 3),
@@ -114,7 +114,7 @@ std::vector<SoundCommand> RaceSounds::update(const RaceSoundInput& in, float dt)
     loop(LoopChannel::Nitrous, {Bank::Nitrous, 1}, in.nitrous ? nitrous_volume_ : 0.0f, 1.0f, dt, out);
 
     tyres_.update(in, dt, out);
-    road_.update(in, out);
+    road_.update(in, dt, out);
     turbo_.update(in, dt, out);
     pops_.update(in, dt, out);
     street_.update(in, dt, out);

@@ -64,16 +64,21 @@ BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car)
 }
 
 RaceSoundRules load_race_sound_rules(const BankPaths& paths) {
-    const auto load = [&](Bank bank, const char* sound_class) -> std::shared_ptr<const SoundPatch> {
+    const auto load = [&](Bank bank, const char* sound_class, size_t nth = 0) -> std::shared_ptr<const SoundPatch> {
         try {
-            return SoundPatch::load(paths[static_cast<size_t>(bank)], sound_class);
+            return SoundPatch::load(paths[static_cast<size_t>(bank)], sound_class, nth);
         } catch (const std::exception& e) {
             log_line("Race sounds: %s", e.what());
             return nullptr;
         }
     };
-    return {load(Bank::Wind, "FX_WIND"), load(Bank::Impact, "IMPACT_WORLD"), load(Bank::Impact, "IMPACT_SMOKABLE"),
-            load(Bank::Skid, "FX_SKID"), load(Bank::Scrape, "SCRAPE_WORLD"), load(Bank::Turbo, "FX_TURBO_01")};
+    return {load(Bank::Wind, "FX_WIND"),
+            load(Bank::Impact, "IMPACT_WORLD"),
+            load(Bank::Impact, "IMPACT_SMOKABLE"),
+            load(Bank::Skid, "FX_SKID"),
+            load(Bank::Scrape, "SCRAPE_WORLD"),
+            load(Bank::Turbo, "FX_TURBO_01"),
+            {load(Bank::Road, "FX_ROADNOISE", 0), load(Bank::Road, "FX_ROADNOISE", 1)}};
 }
 
 std::string music_bank_path(const std::string& game_dir) {

@@ -46,8 +46,18 @@ enum class LoopChannel : uint8_t {
     Scrape4,
     Scrape5,
     Nitrous,
-    RoadLeft,
-    RoadRight,
+    Road1,  // two sides, each with two loops of three voices (road_noise.h)
+    Road2,
+    Road3,
+    Road4,
+    Road5,
+    Road6,
+    Road7,
+    Road8,
+    Road9,
+    Road10,
+    Road11,
+    Road12,
     Turbo,
     Horn,
     Landing,
@@ -68,7 +78,7 @@ enum class LoopChannel : uint8_t {
     WorldHit4,
     WorldHit5,
 };
-constexpr int kLoopChannels = 43;
+constexpr int kLoopChannels = 53;
 
 enum class SoundOp : uint8_t {
     Shot,   // play sample once, without a channel

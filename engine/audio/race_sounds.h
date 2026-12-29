@@ -57,6 +57,7 @@ struct RaceSoundRules {
     std::shared_ptr<const SoundPatch> tyres;         // class FX_SKID
     std::shared_ptr<const SoundPatch> scrape;        // class SCRAPE_WORLD
     std::shared_ptr<const SoundPatch> turbo;         // class FX_TURBO_01
+    RoadRules road;                                  // class FX_ROADNOISE
 };
 
 class RaceSounds {

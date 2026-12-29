@@ -14,38 +14,21 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/race_simulation.h"
+#include "sound_input.h"
 
 using namespace nfsu;
 using namespace nfsu::audio;
 using nfsu::test::check;
+using nfsu::test::on_road;
 
 namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
 
-RaceSoundInput on_road(float speed, int left, int right) {
-    RaceSoundInput in;
-    in.speed = speed;
-    in.velocity = {speed, 0, 0};
-    for (size_t k = 0; k < in.wheels.size(); ++k) {
-        in.wheels[k].grounded = true;
-        in.wheels[k].left = k % 2 == 0;
-        in.wheels[k].front = k < 2;
-        in.wheels[k].surface = k % 2 == 0 ? left : right;
-    }
-    return in;
-}
-
 template <class Sound>
 std::vector<SoundCommand> run(Sound& sound, const RaceSoundInput& in, double seconds) {
     std::vector<SoundCommand> out;
     for (int k = 0; k < static_cast<int>(std::lround(seconds / kDt)); ++k) sound.update(in, kDt, out);
-    return out;
-}
-
-std::vector<SoundCommand> roll(RoadNoise& road, const RaceSoundInput& in) {
-    std::vector<SoundCommand> out;
-    road.update(in, out);
     return out;
 }
 
@@ -85,31 +68,6 @@ StreamBoundary square(int16_t id, float x) {
 }
 
 }  // namespace
-
-NFSU_TEST(audio_road_noise) {
-    RoadNoise road(1);
-    std::vector<SoundCommand> c = roll(road, on_road(30, 1, 1));
-    check(
-        count(c, SoundOp::Start, 10, 10) == 1 && count(c, SoundOp::Start, 11, 11) == 1 && c[0].pan < 0 && c[1].pan > 0,
-        "asphalt: one loop left, another right");
-    check(c[0].volume > 0.1f && c[0].volume < 0.3f, "asphalt: quiet");
-    RaceSoundInput hood = on_road(30, 1, 1);
-    hood.hood = true;
-    check(loudest(roll(road, hood)) < 0.3f * c[0].volume, "hood camera: quieter");
-
-    c = roll(road, on_road(30, 11, 1));
-    check(count(c, SoundOp::Shot, 1, 1) == 1 && count(c, SoundOp::Start, 7, 7) == 1, "left wheels onto a grate");
-    check(roll(road, on_road(30, 11, 1)).size() == 2, "the same surface: loops only");
-    c = roll(road, on_road(30, 1, 14));
-    check(count(c, SoundOp::Shot, 2, 2) == 1 && count(c, SoundOp::Shot, 3, 4) == 1, "off the grate, right onto 14");
-
-    RaceSoundInput air = on_road(30, 1, 1);
-    for (WheelSound& w : air.wheels) w.grounded = false;
-    check(count(roll(road, air), SoundOp::Stop, 1, 16) == 2, "in the air: silent");
-    check(loudest(roll(road, on_road(0, 1, 1))) == 0, "at rest: silent");
-    check(road_noise_level(26.8f) > road_noise_level(10) && road_noise_level(80) < road_noise_level(44.7f),
-          "loudest near 100 mph");
-}
 
 NFSU_TEST(audio_exhaust_pops) {
     ExhaustPops pops(0, 1);
