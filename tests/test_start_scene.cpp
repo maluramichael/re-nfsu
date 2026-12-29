@@ -85,6 +85,28 @@ CameraPath play_camera(StartScene& scene) {
     return path;
 }
 
+// Plays the scene to its end.
+void check_cars_end_on(const std::vector<StartPose>& grid, StartScene& scene, size_t cars, const std::string& name) {
+    // The clips end up to 1.2 m beside the grid of the track; the race then shows the cars on their places (0x47c9e0).
+    constexpr float kMostBeside = 1.25f, kMostTurned = 0.05f;
+    std::array<Vec3, StartScene::kMostCars> first{};
+    for (size_t i = 0; i < first.size(); ++i)
+        if (scene.car(i)) first[i] = scene.car(i)->position;
+    scene.update(scene.length());
+    for (size_t i = 0; i < cars; ++i) {
+        const StartScene::Car* car = scene.car(i);
+        check(car != nullptr, name + " moves car " + std::to_string(i + 1));
+        if (!car) continue;
+        const Vec3 place{grid[i].position.x, grid[i].position.y, car->position.z};
+        const float beside = distance(car->position, place);
+        const float turned = std::remainder(car->heading - grid[i].heading, 6.2831853f);
+        char got[160];
+        std::snprintf(got, sizeof(got), " car %zu rolls %.1f m, ends %.2f m and %.3f rad beside its place", i + 1,
+                      distance(first[i], car->position), beside, turned);
+        check(beside < kMostBeside && std::fabs(turned) < kMostTurned, name + got);
+    }
+}
+
 }  // namespace
 
 NFSU_TEST(start_scene_clip_packing) {
@@ -148,8 +170,6 @@ NFSU_TEST_DATA(start_scene_all_cameras) {
 }
 
 NFSU_TEST_DATA(start_scene_cars_reach_the_grid) {
-    // The clips end up to 1.2 m beside the grid of the track; the race then shows the cars on their places (0x47c9e0).
-    constexpr float kMostBeside = 1.25f;
     const ChunkFile ingameb = ChunkFile::load(path_join(game_dir, "Global/INGAMEB.BUN"));
     const RaceSceneLists lists = load_race_scene_lists(ingameb);
     for (const bool reverse : {false, true}) {
@@ -169,22 +189,7 @@ NFSU_TEST_DATA(start_scene_cars_reach_the_grid) {
             const auto scene =
                 StartScene::create(parts, start_scene_place(line->position, line->heading()), sim.collision());
             if (!scene) continue;
-            std::array<Vec3, StartScene::kMostCars> first{};
-            for (size_t i = 0; i < first.size(); ++i)
-                if (scene->car(i)) first[i] = scene->car(i)->position;
-            scene->update(scene->length());
-            for (size_t i = 0; i < most_cars(lists, id); ++i) {
-                const StartScene::Car* car = scene->car(i);
-                check(car != nullptr, std::to_string(id) + " moves car " + std::to_string(i + 1));
-                if (!car) continue;
-                const Vec3 off{car->position.x - grid[i].position.x, car->position.y - grid[i].position.y, 0};
-                const float turn = std::remainder(car->heading - grid[i].heading, 6.2831853f);
-                char got[160];
-                std::snprintf(got, sizeof(got), "%s%d car %zu rolls %.1f m, ends %.2f m and %.3f rad beside its place",
-                              reverse ? "backwards " : "", id, i + 1, distance(first[i], car->position),
-                              std::sqrt(dot(off, off)), turn);
-                check(std::sqrt(dot(off, off)) < kMostBeside && std::fabs(turn) < 0.05f, got);
-            }
+            check_cars_end_on(grid, *scene, most_cars(lists, id), (reverse ? "backwards " : "") + std::to_string(id));
         }
     }
 }
