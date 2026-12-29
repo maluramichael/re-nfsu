@@ -1,6 +1,7 @@
 // -mode race, the scene before the countdown (scene/scene_playback.h): the original shows it in race state 3 (0x423280)
 // and starts the countdown at its end or with the skip key (0x434b50). At the end the cars go to the grid (0x47c9e0).
 #include <cmath>
+#include <utility>
 
 #include "core/log.h"
 #include "race_mode.h"
@@ -23,9 +24,11 @@ void RaceSession::begin_start_scene(const Crowd::Parts& parts, const Mat4& place
 }
 
 void RaceSession::add_scene_cars(const std::vector<size_t>& places) {
-    for (size_t k = 0; k < sim_->racer_count(); ++k)
-        scene_cars_.push_back(
-            {std::make_unique<Vehicle>(sim_->racer(k).vehicle->info(), sim_->collision()), scene_->car(places[k])});
+    for (size_t k = 0; k < sim_->racer_count(); ++k) {
+        // Named: the analyzer of clang-tidy on Windows takes one made inside the braces for a leak.
+        auto vehicle = std::make_unique<Vehicle>(sim_->racer(k).vehicle->info(), sim_->collision());
+        scene_cars_.push_back({std::move(vehicle), scene_->car(places[k])});
+    }
     place_scene_cars();
 }
 
