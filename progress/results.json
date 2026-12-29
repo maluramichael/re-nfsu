@@ -75,6 +75,8 @@
   "audio_scrape_strength",
   "audio_song_titles",
   "audio_sound_banks",
+  "audio_start_revs",
+  "audio_start_revs_heard",
   "audio_stream_banks",
   "audio_strmbank_directory",
   "audio_traffic_horn",
