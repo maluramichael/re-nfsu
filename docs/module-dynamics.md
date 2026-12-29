@@ -186,6 +186,8 @@ Measured before and after as above, on macOS. Only the three opponents count, so
 | all stock GOLF | 138.9 s | 136.0 s | 9 | 1 |
 | all stock MIATA | 140.1 s | 136.5 s | 15 | 6 |
 
+Both sides were measured before the new landing of street props (NFS-6993). With it the opponents take 135.7, 135.6 and 136.3 s, with 3, 3 and 1 resets.
+
 Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `opponent_branches_of_the_skill`, `opponent_steering_controller`, `opponent_path_in_a_race`.
 
 Neue Felder in `CarInfo`: `cg_offset` (phys+0x0), `inertia_matrix` (phys+0x120), `ground_yaw_inertia` (phys+0x160), `suspension[2]` (phys+0x170/+0x190), `transmission.clutch_stiffness` (phys+0x1c4), `steering_ratio` (phys+0x270), `yaw_limit_alt` (phys+0x28c), `top_speed_limit` (phys+0x290).
