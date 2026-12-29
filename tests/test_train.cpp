@@ -11,7 +11,7 @@
 #include "assets/train.h"
 #include "audio/game_sounds.h"
 #include "audio/race_mix.h"
-#include "audio/train_sound.h"
+#include "audio/special_streams.h"
 #include "check.h"
 #include "core/file.h"
 #include "fpu24.h"
@@ -173,16 +173,16 @@ NFSU_TEST_DATA(train_sound) {
     using namespace nfsu::audio;
     const auto streams = std::make_shared<StreamBank>(special_stream_path(game_dir));
     Mixer mixer;
-    TrainSound sound(mixer, streams);
+    SpecialStreams sound(mixer, streams, 1);
     RaceSoundInput in;
     sound.update(in);
-    check(!sound.started(), "silent before the train starts");
+    check(mixer.voice_count() == 0, "silent before the train starts");
     in.train = Vec3{150, 0, 0};
     sound.update(in);
-    check(!sound.started(), "150 m away it is not started yet");
+    check(mixer.voice_count() == 0, "150 m away it is not started yet");
     in.train = Vec3{90, 0, 0};
     sound.update(in);
-    check(sound.started() && mixer.voice_count() == 1, "within 100 m it plays");
+    check(mixer.voice_count() == 1, "within 100 m it plays");
     in.train = Vec3{250, 0, 0};
     sound.update(in);
     check(mixer.voice_count() == 1, "and goes on when the train drives away");
@@ -193,7 +193,7 @@ NFSU_TEST_DATA(train_sound_volume) {
     const auto streams = std::make_shared<StreamBank>(special_stream_path(game_dir));
     Mixer mixer;
     RaceMix(MixState::Drag).apply(mixer);
-    TrainSound sound(mixer, streams);
+    SpecialStreams sound(mixer, streams, 1);
     RaceSoundInput in;
     in.look = {1, 0, 0};
     in.train = Vec3{90, 0, 0};

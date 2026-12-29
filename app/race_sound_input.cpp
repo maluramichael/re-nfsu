@@ -44,6 +44,13 @@ void fill_bottom_out(audio::RaceSoundInput& in, const Vehicle& car) {
     in.bottom_out_full = row.max;
 }
 
+void fill_wrecks(audio::RaceSoundInput& in, const RaceSimulation& sim) {
+    in.wrecks = {};
+    if (!sim.drag()) return;
+    for (size_t p = 0; p < (std::min)(sim.humans(), in.wrecks.size()); ++p)
+        in.wrecks[p] = {sim.racer(p).vehicle->engine_blown(), sim.drag()->car(p).totaled};
+}
+
 }  // namespace
 
 void add_sound_event(audio::RaceSoundInput& in, const RaceEvent& event) {
@@ -78,6 +85,7 @@ void fill_sound_input(audio::RaceSoundInput& in, RaceSimulation& sim) {
         const Mat4& engine = train->parts().front().frame;
         in.train = Vec3{engine.m[3][0], engine.m[3][1], engine.m[3][2]};
     }
+    fill_wrecks(in, sim);
     in.prop_hits.clear();
     for (const PropHit& hit : sim.take_prop_hits())
         in.prop_hits.push_back({static_cast<int>(hit.car), static_cast<int>(hit.prop), hit.smack_type, hit.point,

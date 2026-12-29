@@ -176,7 +176,11 @@ private:
     bool out_of_race(size_t i) const {  // ausgeschiedener Gegner
         return i != 0 && (race_->racer(i).knocked_out || race_->racer(i).retired == kDisconnected);
     }
-    bool can_crash(size_t i) const { return !race_->racer(i).finished && !racers_[i].remote; }
+    // A car with a blown engine rolls on and can still be totaled (0x465e28).
+    bool can_crash(size_t i) const {
+        const RacerStatus& r = race_->racer(i);
+        return (!r.finished || r.retired == kDragBlownEngine) && !racers_[i].remote;
+    }
     bool human(size_t i) const { return i < humans_; }  // at this screen
 
     TrackInfo info_;

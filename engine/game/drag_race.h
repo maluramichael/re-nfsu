@@ -35,6 +35,7 @@ struct DragCar {
     int held = 0;           // gehaltene Spurtaste: -1 links, +1 rechts, 0 keine
     float origin = 0;       // Spur beim Tastendruck
     int status = 0;         // 0 fährt, kDragBlownEngine, kDragTotaled
+    bool totaled = false;   // hit too hard (racer+0x874), also when the engine had blown before
     bool hit_car = false;   // totaled by another car, not by a wall
     int shifts = 0;         // Hochschaltungen (UpdateLapCounts 0x433d45)
     int perfect = 0;        // davon mit Güte über 0.5

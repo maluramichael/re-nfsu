@@ -306,7 +306,9 @@ void DragRace::after_step(size_t i, bool racing) {
 void DragRace::impact(size_t i, float impulse, CrashInto into) {
     DragCar& c = cars_.at(i);
     const float limit = into == CrashInto::Train ? kTrainCrashImpulse : kCrashImpulse;
-    if (c.status != 0 || impulse < limit) return;
+    if (impulse < limit) return;
+    c.totaled = true;
+    if (c.status != 0) return;
     c.status = kDragTotaled;
     c.hit_car = into == CrashInto::Car;
     vehicles_[i]->set_engine_heat(kTotaledHeat);

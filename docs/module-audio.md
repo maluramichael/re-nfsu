@@ -40,6 +40,7 @@ Auf dem Entwicklungsrechner gemessen (Test `audio_device_live` mit Menülied 19 
 | `audio/road_noise.h`, `turbo_sound.h`, `exhaust_pops.h`, `traffic_sounds.h` | One class per sound, each `update(in, ..., commands)`; held by `RaceSounds` |
 | `audio/world_hit_sounds.h`, `impact_tone.h`, `hit_voices.h` | `WorldHitSounds::update(in, dt, commands)`: hits on walls and cars; how a hit sounds by the program of its bank; which of a few voices it gets |
 | `audio/ambience.h` | `Ambience(mixer, banks, table, track, seed)`: `update(in, dt)`; `AmbienceTable::parse`, `ambience_track` |
+| `audio/special_streams.h` | `SpecialStreams(mixer, bank, seed)`: `update(in)`, `voices()`: blown engine, totaled car and train |
 | `audio/sound_random.h` | `SoundRandom`, `UnheardPicker` (also for the speech) |
 | `audio/sfx_player.h` | `SfxPlayer(mixer, BankPaths)`: führt die Befehle aus, lädt und merkt sich die Proben |
 | `audio/playlist.h` | `MusicPlaylist`: `set_list`, `mode`, `next(context)`, `previewed` |
@@ -148,7 +149,7 @@ NFS-6938, NFS-6942, NFS-6947. There is no factor on the whole mix. Each sound be
 | 8 | road noise, the edge of a rough surface (`RoadEdges`) | 0x52a366, 0x52aee4 |
 | 9 | rush of traffic, lamp posts, pillars (`Passing`), horns, mouths of tunnels | 0x525162, 0x533b22, 0x52b7f2 |
 | 10 | engines of the opponents; no state names a level that is built here, so 0x3fe6 holds (0x536d00) | 0x5236a2 |
-| streams 1, 2, 3, 4 | music, background of the city, single noises, special streams (the train) | 0x53cab1, 0x53bc0c, 0x53a78f, 0x53d7b0 |
+| streams 1, 2, 3, 4 | music, background of the city, single noises, special streams (`SpecialStreams`: blown engine, totaled car, train) | 0x53cab1, 0x53bc0c, 0x53a78f, 0x53d7b0 |
 
 The levels of the ordinary race, a tunnel and nitrous: engine 18000, 22500, 16000; road noise 24500, 20000, 16000; hits 26500, 28500, 20500. The others are in `audio/race_mix.cpp`.
 
@@ -160,7 +161,7 @@ The levels of the ordinary race, a tunnel and nitrous: engine 18000, 22500, 1600
 | first sound of a hit, rush of traffic, lamp posts, pillars | (22000 + 10767 * s) / 32767 | 0.67, 0.97, 1 | 0x53138e, 0x52558c, 0x534ce5 |
 
 - So in an ordinary race with the default settings wind, road and city are hardly heard under the music. In drift and drag s counts as 0: they are at full level, whatever the slider says.
-- Scraping, landing, the water of the drum, horns, mouths of tunnels, the edge of a rough surface and the train do not follow the slider.
+- Scraping, landing, the water of the drum, horns, mouths of tunnels, the edge of a rough surface and the special streams do not follow the slider.
 - The original reads the sine from a table of 512 steps (0x6f7a1c), here it is calculated. The difference is below 0.004.
 - Own rule: a run without music (`-showcase-nomusic`) counts as slider 0, there is nothing to make room for.
 
@@ -625,6 +626,36 @@ noise <district> <part> <4 groups>  <4 places x y z in m>
 Assumptions: the reach of the single noises is the one of the opponents' engines; the fades follow a quarter of a circle; the old background keeps its level until its time is over.
 
 Tests (`tests/test_road_sounds.cpp`, `audio_race_mix` in `tests/test_race_mix.cpp`): `audio_exhaust_pops`, `audio_traffic_rush`, `audio_traffic_horn`, `audio_ambience_table`, `audio_ambience_changes` (real banks, mixed offline), `audio_ambience_on_track` (parts along tracks 1001 and 1104). `audio_race_mix` names each of these sounds with its trigger and writes them all to `race_sounds.wav`. The turbo has `tests/test_turbo_sound.cpp`: `audio_turbo*`, `audio_engine_side`.
+
+## Special streams
+
+`STRM_SpecialStream_MB.ast` has 33 streams. Speed.exe loads it for a race with nine groups of three (0x51eb3f, sizes 0x6f6b48, volumes 0x6f6fa8), and 0x538170 starts one stream of a group. 0x5381b0 decides when. `audio/special_streams.*`.
+
+| Group | Streams | Plays when | Volume | In ours |
+|---|---|---|---|---|
+| 0 | 0 to 2, three recordings of 3 to 4 s | the engine of a player blows up (`Engine+0x94`) and the car is not totaled: 0x538281, second player 0x5382cb | full | yes |
+| 1 | 3 to 5, three recordings of 2 to 3 s | a player's car is totaled (byte +0x874 of the racer, set at 0x465e28): 0x5382f6, second player 0x538336 | full | yes |
+| 3 | 9 to 11, three times the same, 18 s | the train of 1201 is near: 0x538242, see [module-train.md](module-train.md#sound) | full | yes |
+| 4 | 12 to 14, three times the same, 14 s | the plane of 1004 is in reach: 0x5381ca | 23169 of 32767 | no |
+| 2, 5 to 8 | 6 to 8, 15 to 26 | never, all six calls of 0x538170 are named above | 23169 of 32767 | no |
+
+- **Once per race** each, for groups 0 and 1 once per player. Only while the race is on (state 4, 0x538235) and only on the six drag tracks 1201, 1202, 1206, 1207, 1210 and 1214 (switch at 0x5383e5). The opponents are not heard.
+- **A crash** ruins the engine too (heat 1.5, 0x465d00). Then only group 1 plays. A car with a blown engine rolls on while the others race and can still be totaled, then both are heard.
+- **Which stream**: at random, none twice until all of the group were heard (0x5396a0, the way 1 of 0x5392d1).
+- **Place**: only groups 3 and 4 have one (0x53d49b). A blown engine and a crash are heard in the middle, at full volume.
+- **Two voices** (0x538090). A third recording takes the voice of the group with the higher number, the first voice if both are the same: a crash cuts off the train. The code would first take a voice that has played for 5 s (0x6cc8b8), but no place was found that counts this time (+0x78 of the voice is only ever set to 0), so ours leaves that out.
+- **Level**: stream 4 of the mixer, [Level of the whole mix](#level-of-the-whole-mix). Silent in the pause.
+
+**Group 4 is a plane.** On track 1004 0x533140 gives the object `XO_PlaneA_1b_01` a sound of the class `PlaneSOB` (0x534730).
+
+- The object is in chunk 0x3b300 of the track, its flight in the clips `XO_PlaneA_1b_01_t` and `_q` of `Global/InGameB.lzc`. A sphere of kind 0x10009 in chunk 0x36003 starts it (0x4281e0). 1004 has one at (2320, 153, 58) with a radius of 65 m.
+- The recording plays from the plane when it comes into reach: full up to 80 m, silent at 200 m, the same in all directions (0x6f4730). It starts again only after both voices are free of it (0x5381fd).
+- Only in part 4 or 0x12 of the city (0x5381b6), and not in drag races, drift races or the third kind of 0x78a346 (0x51dec0).
+- **Not built**: ours has no plane yet, so there is no place to hear it from.
+
+Nobody has compared the sounds with a recording of the original yet.
+
+Tests (`tests/test_special_streams.cpp`): `special_streams_once_per_race`, `special_streams_two_voices`, `special_streams_two_players`, `special_streams_engine_in_a_race`, `special_streams_crash_in_a_race`. The train: `train_sound`, `train_sound_volume`.
 
 ## Speech
 

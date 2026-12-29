@@ -86,7 +86,7 @@ GameAudio::~GameAudio() {
     // Stimmen vor dem Gerät freigeben; das Gerät hält den Mischfaden.
     if (mixer_) mixer_->stop_all();
     ambience_.reset();
-    train_.reset();
+    special_streams_.reset();
     engines_.reset();
     race_.reset();
     menu_.reset();
@@ -176,7 +176,7 @@ std::optional<int> GameAudio::take_new_song() {
 
 void GameAudio::end_race() {
     ambience_.reset();
-    train_.reset();
+    special_streams_.reset();
     engines_.reset();
     race_.reset();
     race_sounds_ = audio::RaceSounds();
@@ -215,9 +215,9 @@ void GameAudio::start_race(const RaceSoundSetup& setup) {
         audio::AmbienceBanks{open_streams(audio::ambience_stereo_path(data_dir_), stereo),
                              open_streams(audio::ambience_mono_path(data_dir_), mono)},
         table, setup.ambience, seed);
-    if (setup.train)
-        train_ = std::make_unique<audio::TrainSound>(
-            *mixer_, open_streams(audio::special_stream_path(data_dir_), kSpecialStreams));
+    if (setup.special_streams)
+        special_streams_ = std::make_unique<audio::SpecialStreams>(
+            *mixer_, open_streams(audio::special_stream_path(data_dir_), kSpecialStreams), seed);
     log_line("Ton: Auto %d, Motor %d, Reifen %d, Nitro %d%s", car.car_index, car.engine_level, car.tyre_level,
              car.nitrous_level, car.drift ? ", Drift" : "");
 }
@@ -232,7 +232,7 @@ void GameAudio::race_frame(const audio::RaceSoundInput& in, const audio::EngineF
     }
     if (engines_) engines_->update(engines, dt);
     if (ambience_) ambience_->update(in, dt);
-    if (train_) train_->update(in);
+    if (special_streams_) special_streams_->update(in);
 }
 
 void GameAudio::results_frame(const audio::RaceSoundInput& city, float dt) {

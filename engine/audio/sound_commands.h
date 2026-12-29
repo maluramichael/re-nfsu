@@ -1,6 +1,7 @@
 #pragma once
 // What the race sounds take and give: the state of a frame, and commands for SfxPlayer (sfx_player.h).
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -150,6 +151,13 @@ struct WorldHitSound {
     bool by_player = false;
 };
 
+// How a player's car is out of a drag race. Stays set once it is.
+struct DragWreck {
+    bool engine_blown = false;
+    bool totaled = false;  // hit too hard, also after the engine has blown
+};
+constexpr size_t kSoundPlayers = 2;  // at this screen
+
 // Stand eines Bilds. Die Ereignisfelder (countdown, go, Stöße) gelten genau für dieses Bild.
 struct RaceSoundInput {
     float speed = 0;  // m/s
@@ -181,6 +189,7 @@ struct RaceSoundInput {
     std::vector<PropHitSound> prop_hits;
     std::vector<WorldHitSound> world_hits;
     std::optional<Vec3> train;  // the engine of the train, once it has started
+    std::array<DragWreck, kSoundPlayers> wrecks{};
 };
 
 }  // namespace nfsu::audio

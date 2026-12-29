@@ -490,7 +490,7 @@ void RaceSimulation::physics_step(bool running) {
         if (drag_) {
             const bool racing = running && can_crash(i);
             if (racing) drag_->impact(i, wall, CrashInto::Wall);
-            drag_->after_step(i, racing);
+            drag_->after_step(i, racing && !race_->racer(i).finished);
         }
     }
     // Auto gegen Auto nach allen Schritten (Vehicle::collide), jedes Paar einmal.

@@ -83,8 +83,9 @@ NFSU_TEST(audio_mix_levels) {
     check(near_level(mix, SoundClass::Nitrous, 32767), "nitrous: its own sound is at full level");
     check(levels(RaceMix(MixState::Drift), 13500, 22000, 32767), "drift: state 1");
     check(levels(RaceMix(MixState::Drag), 21000, 29500, 29500), "drag: state 2");
-    check(near_level(RaceMix(MixState::Drag), SoundClass::Train, 32767) && near_level(mix, SoundClass::Train, 31500),
-          "the train: full in a drag race, 31500 under nitrous (0x53d7b0)");
+    check(near_level(RaceMix(MixState::Drag), SoundClass::SpecialStreams, 32767) &&
+              near_level(mix, SoundClass::SpecialStreams, 31500),
+          "the special streams: full in a drag race, 31500 under nitrous (0x53d7b0)");
 }
 
 NFSU_TEST(audio_mix_priorities) {
@@ -203,7 +204,7 @@ NFSU_TEST(audio_mix_music_slider) {
     check(near_level(mix, SoundClass::Impacts, 26500 * 22000 / 32767.f), "music off: hits at 22000 (0x536679)");
     mix.set_music_slider(1);
     check(near_level(mix, SoundClass::Hits, 26500) && near_level(mix, SoundClass::RoadEdges, 24500) &&
-              near_level(mix, SoundClass::Engine, 18000) && near_level(mix, SoundClass::Train, 32500),
+              near_level(mix, SoundClass::Engine, 18000) && near_level(mix, SoundClass::SpecialStreams, 32500),
           "scraping, the edge of a surface, the engine and the train do not follow the slider");
 }
 

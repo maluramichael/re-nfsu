@@ -12,7 +12,7 @@ namespace {
 constexpr float kFullLevel = static_cast<float>(kPatchFullVolume);
 constexpr float kDefaultLevel = 0x3fe6;  // where a state names none, 0x536d00
 
-// The classes a state names a level for: Engine to Surroundings, then the streams Music to Train.
+// The classes a state names a level for: Engine to Surroundings, then the streams Music to SpecialStreams.
 constexpr size_t kNamedClasses = 9, kNamedStreams = 4;
 
 struct StateLevels {

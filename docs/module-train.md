@@ -1,6 +1,6 @@
 # The train on 14th and Vine Construction
 
-A freight train crosses the drag strip of track 1201 shortly before the finish, timed to meet the player. This page says how the original does it. Addresses are those of `Speed.exe` 1.4, read in the disassembly and in Caliko06's decompilation (read only), numbers are measured in the game files. In the engine: `engine/assets/train` (reader), `engine/game/train` (start, way, contact, forecast), `race_simulation_train.cpp`, `City::collect_moving` (picture), `engine/audio/train_sound`.
+A freight train crosses the drag strip of track 1201 shortly before the finish, timed to meet the player. This page says how the original does it. Addresses are those of `Speed.exe` 1.4, read in the disassembly and in Caliko06's decompilation (read only), numbers are measured in the game files. In the engine: `engine/assets/train` (reader), `engine/game/train` (start, way, contact, forecast), `race_simulation_train.cpp`, `City::collect_moving` (picture), `engine/audio/special_streams`.
 
 ## Which tracks
 
@@ -87,3 +87,5 @@ The contact is worked out like one with a body that does not give way, with the 
 - It starts when the listener is within 100 m of the engine (0x6f4500) and is then heard from the engine with the reach 0x6f46c0: full up to 80 m and silent at 300 m in front, 80 to 200 m beside, 20 to 100 m behind.
 - **Volume of the group**: full. The bank is loaded with nine groups of three streams (0x51eb3f), their sizes at 0x6f6b48 and their volumes at 0x6f6fa8. Groups 0, 1 and 3 have 32767, the others 23169. 0x539b70 takes the volume when the stream starts, 0x539ac0 multiplies it with the distance in every step.
 - **Mixer class**: stream 4, a class of its own for this bank (0x53d7b0). In a drag race it is at full level, 31500 of 32767 under nitrous and 32500 at high speed or standing. The slider of the music does not act on it. See [module-audio.md](module-audio.md#level-of-the-whole-mix).
+
+The other recordings of the bank: [module-audio.md](module-audio.md#special-streams).
