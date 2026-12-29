@@ -322,8 +322,10 @@ Purchase PartsShop::install(const ShopItem& item) {
         if (!career_.spend(item.price)) return Purchase::NoMoney;
         result = Purchase::Bought;
     }
-    if (career_mode_ && item.choice && item.price > 0)
+    if (career_mode_ && item.choice && result == Purchase::Bought) {
         career_.garage().owned.insert(Garage::owned_key(item.slot, item.choice));
+        if (item.part->brand_hash) career_.garage().brands.insert(item.part->brand_hash);  // 0x50e3c8, 0x50f808
+    }
     set_part_choice(choices(), item.slot, item.choice);
     // "Installing a custom hood will remove all hood decals."
     if (item.slot == uint8_t(CarSlot::Hood) && item.choice) clear_hood_decals(choices());

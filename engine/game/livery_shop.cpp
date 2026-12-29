@@ -1,8 +1,10 @@
 #include "game/livery_shop.h"
 
 #include <algorithm>
+#include <set>
 
 #include "core/hash.h"
+#include "game/decal_brands.h"
 
 namespace nfsu {
 namespace {
@@ -10,14 +12,14 @@ namespace {
 constexpr int kVinylRow = 7;  // Preiszeile (angezeigt, nicht bezahlt)
 constexpr int kDecalRow = 1;  // Belohnungen der Aufkleberzonen
 constexpr int kUniqueGroup = 15, kMakerGroup = 16, kBodyGroup = 17;
-constexpr uint8_t kVinylType = 31, kDecalType = 58;
+constexpr uint8_t kVinylType = 31;
 constexpr int kColoursPerLayer = 4;
 
 // Namen der Gruppen 0..14 in der Belohnungstabelle (0x4e3d80), dahinter die Stufe 1..3.
 const char* const kGroupRewards[] = {"TEAR",           "TEARHOODS",  "STRIPES", "STRIPESHOOD", "SPLASH",
                                      "MODERN",         "MODERNHOOD", "FLAMES",  "FLAMESHOOD",  "LIGHTNING",
                                      "LIGHTNINGHOODS", "FLAGS",      "TRIBAL",  "TRIBALHOOD",  "WILD"};
-// Marken, die ohne Sponsorvertrag angeboten werden (0x51beb0).
+// Brands that are open without a purchase (0x51beb0).
 const char* const kFreeDecals[] = {"ALPINE", "AUDIOBAHN", "KENWOOD",    "ABS",        "JSP", "EXTREMEDIMENSION",
                                    "PIAA",   "EUROLITE",  "PLASMAGLOW", "STREETGLOW", "TYC"};
 
@@ -31,33 +33,6 @@ std::string upper(std::string s) {
     for (char& c : s)
         if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
     return s;
-}
-
-// Kurzname der Marke, dessen Hash der Markenhash ist; er benennt auch das Symbol. Aus dem Teilenamen gebildet
-// ("APEX INTEGRATION" -> "APEXI", "NITROUS EXPRESS" -> "NX").
-std::string brand_key(const CarPart& p) {
-    std::vector<std::string> words;
-    std::string word;
-    for (char c : p.name + " ") {
-        if (c == '(') break;
-        if (c == ' ') {
-            if (!word.empty()) words.push_back(word);
-            word.clear();
-        } else if (c != '.' && c != '&') {
-            word += c;
-        }
-    }
-    if (!word.empty()) words.push_back(word);
-    if (words.empty()) return {};
-    std::string joined, initials;
-    for (const std::string& w : words) joined += w, initials += w[0];
-    // "HNR" und "NX" lassen sich nicht bilden ("H&R SPRINGS", "NITROUS EXPRESS").
-    std::vector<std::string> candidates{joined, words[0], initials, "HNR", "NX"};
-    if (words.size() > 1) candidates.push_back(words[0] + words[1]), candidates.push_back(words[0] + words[1][0]);
-    if (joined.back() == 'S') candidates.push_back(joined.substr(0, joined.size() - 1));
-    for (const std::string& c : candidates)
-        if (string_hash(upper(c)) == p.brand_hash) return upper(c);
-    return {};
 }
 
 }  // namespace
@@ -299,10 +274,10 @@ void LiveryShop::clear_zone(DecalZone zone) {
 std::vector<DecalBrand> LiveryShop::decal_brands() const {
     std::vector<DecalBrand> all;
     for (const CarPart& p : shop_.database().parts()) {
-        if (p.slot != kDecalType) continue;
+        if (p.slot != uint8_t(CarSlot::Decal)) continue;
         auto it = std::find_if(all.begin(), all.end(), [&](const DecalBrand& b) { return b.brand == p.brand_hash; });
         if (it == all.end()) {
-            std::string key = brand_key(p);
+            std::string key = decal_brand_key(p);
             // Zwei Texturen heißen anders als die Marke, für VENOM hat FrontB.lzc keine (Platzhalter, Annahme).
             if (key == "EXTREMEDIMENSION") key += 'S';
             if (key == "HNR") key = "HANDR";
@@ -320,11 +295,12 @@ std::vector<DecalBrand> LiveryShop::decal_brands() const {
     }
     const uint32_t maker = string_hash(upper(shop_.car().maker));
     const bool everything = shop_.career().finished();
+    const std::set<uint32_t>& bought = shop_.career().garage().brands;
     std::vector<DecalBrand> out;
     for (const DecalBrand& b : all) {
         const bool free = std::any_of(std::begin(kFreeDecals), std::end(kFreeDecals),
                                       [&](const char* n) { return string_hash(n) == b.brand; });
-        if (free || everything || b.brand == maker) out.push_back(b);
+        if (free || everything || b.brand == maker || bought.count(b.brand) != 0) out.push_back(b);
     }
     return out;
 }

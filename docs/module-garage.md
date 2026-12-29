@@ -11,6 +11,7 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 | `engine/game/car_customization.h/.cpp` | `Garage`: gewählte Teile je Slot (Karriereauto, je Auto für CUSTOMIZE RIDE), Gekauftes, Zeilen im Spielstand |
 | `engine/game/parts_shop.h/.cpp` | `PartsShop`: Angebot, Preis, Sperre, Vorschau, Kauf und Einbau von Teilen und Farben. Ohne Grafik |
 | `engine/game/livery_shop.h/.cpp` | `LiveryShop`: Vinyls (Ebenen, Gruppen, Freischaltung) und Aufkleber (Zonen, Layouts, Marken). Ohne Grafik |
+| `engine/game/decal_brands.h/.cpp` | Brand of a decal, and the way from the name of a brand to its decals |
 | `engine/assets/style_rewards.h/.cpp` | Belohnungen je Style-Punktestand aus GLOBALB 0x34a08 |
 | `engine/frontend/garage_screens.h/.cpp` | `GarageScreens`: die Seiten der Garage auf den Paketen, Tasten, Rückfrage |
 | `engine/frontend/garage_livery_screens.cpp`, `engine/frontend/garage_paint_screens.cpp` | die Vinyl- und Aufkleberseiten; die Farbwahl |
@@ -106,7 +107,7 @@ Die Paletten in `Cars/<AUTO>/VINYLS.BIN` (alle 17522 Texturen der 39 Autos sind 
 | Anderes Layout als eingebaut: Rückfrage, dann Zone leeren | 0x510980 **(V)** |
 | Haubenaufkleber nur auf der Serienhaube, sonst "Remove Custom Hood Now ?" | 0x5101f0 **(V)** |
 | Marken: je Marke ein schwarzes und ein weißes Teil (Slot 58), Taste wechselt die Farbe; erster Eintrag "Remove Decal" | 0x511bf0, 0x512900 **(V)** |
-| Angeboten: elf feste Marken, die Marke des Autoherstellers, nach dem Finale alle. Die übrigen kommen über Sponsorverträge | 0x511ff0, 0x51beb0 **(V)** |
+| Angeboten: elf feste Marken, die Marke des Autoherstellers, gekaufte Marken ([Decals of the bought brands](#decals-of-the-bought-brands)), nach dem Finale alle | 0x511ff0, 0x51beb0 **(V)** |
 | Kostenlos | kein Aufruf einer Zahlfunktion **(V)** |
 
 ## Style-Punkte (Karte 3558)
@@ -190,7 +191,7 @@ Das ist das Original, keine Lücke des Nachbaus (Karte 3595, am Code geprüft): 
 
 ## Spielstand
 
-Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Gekauftes), `ride <Auto>` (CUSTOMIZE RIDE), Werte als `slot:hash,...`. Ohne begonnene Karriere wird mit `active 0` gespeichert, damit die Autos aus CUSTOMIZE RIDE erhalten bleiben. Farben, Vinyls und Aufkleber sind Slots in denselben Zeilen (31 bis 34, 37 bis 57, 19 bis 25, 59 bis 114). Dazu kommen `paintlevels <Bits>` (gekaufte Farbstufen, Bit 0 = Stufe 2) und `style <Punkte>`. Alte Stände ohne diese Zeilen laden unverändert. Eine neue Karriere leert Karriereauto, Gekauftes und Farbstufen; die Style-Punkte bleiben.
+Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Gekauftes), `ride <Auto>` (CUSTOMIZE RIDE), Werte als `slot:hash,...`. Ohne begonnene Karriere wird mit `active 0` gespeichert, damit die Autos aus CUSTOMIZE RIDE erhalten bleiben. Farben, Vinyls und Aufkleber sind Slots in denselben Zeilen (31 bis 34, 37 bis 57, 19 bis 25, 59 bis 114). Dazu kommen `paintlevels <Bits>` (gekaufte Farbstufen, Bit 0 = Stufe 2), `brands <Hash>,...` (gekaufte Marken) und `style <Punkte>`. Alte Stände ohne diese Zeilen laden unverändert. Eine neue Karriere leert Karriereauto, Gekauftes und Farbstufen; die Style-Punkte bleiben.
 
 ## Darstellung
 
@@ -254,9 +255,9 @@ NFS-6962. `MU_GaragePerformanceBrand.fng` comes between the level and the purcha
 | Stock | "Install this part now?", then installed without a brand, the brand of the last turbo stays | 0x50b2d0 |
 | Outside the career | the same page, only the question whether to install, the brand counts as well | 0x50be82 |
 
-Only the turbo's brand has an effect, on its sound ([module-audio.md](module-audio.md)). There is one per car, not one per level. The save keeps it in the optional line `turbobrand`.
+The brand of a turbo picks its sound ([module-audio.md](module-audio.md)). There is one per car, not one per level. The save keeps it in the optional line `turbobrand`.
 
-Different from the original: the quick race and CUSTOMIZE RIDE have no such page, their levels are set in the overview. A purchase does not unlock the decals of its brands (0x760158, 0x51beb0).
+Different from the original: the quick race and CUSTOMIZE RIDE have no such page, their levels are set in the overview.
 
 ## Order of the levels
 
@@ -272,10 +273,27 @@ NFS-6980. A new level can be bought only if the level below it is installed. Own
 
 Our shop sold levels in any order before. A save from that time keeps its parts, and a level missing below the installed one can be bought at once. The original never gets into that state. The words LOCKED and OWNED in the header are our own.
 
+## Decals of the bought brands
+
+NFS-6981. The decal page offers a brand when one of its parts was bought in the career. Addresses are from Speed.exe 1.4.
+
+| | Original | Source |
+|---|---|---|
+| Mark | one entry per brand in the career, 68 of them. Buying sets bits 1 and 2, nothing was found that tells the two apart | career + 0x1260, global 0x760148 |
+| Performance part | buying marks **all** brands of the chosen package. Installing an owned level again marks nothing | 0x50bcc5 |
+| Rims and other visual parts | the two part lists mark the brand of the part (CarPart + 0xc) after "Buy this part?". Only the makers of rims have decals: BBS, Enkei, Konig, MOMO, O.Z. and Racing Hart | 0x50e3c8, 0x50f808 |
+| Which brand | the table of brands holds up to three spellings of the name as hashes, 0x51be80 looks for the hash in it | filled from 0x68f200 on |
+| Test | **0x51beb0** answers whether a brand is open: yes for eleven fixed names, else yes when bit 1 or 2 of its entry is set, no when the table does not have it | 0x51beb0 |
+| Decal page | shows a brand when 0x51beb0 says yes, when it is the maker of the car, or after the finale. The same marks count in CUSTOMIZE RIDE | 0x511ff0 |
+| New career | clears all entries | 0x5a0b0c |
+
+The rebuild keeps the hashes in `Garage::brands` and in the optional line `brands <hash>,<hash>` of the save. The table of the program is not copied: `engine/game/decal_brands.*` goes from the name of the brand in the language file (`BRAND_NN`) to its decals. That works in every Western language and in Korean. Kumho and Wilwood are in packages, but the game has no decals of them. Parts bought before this line existed open nothing, the save does not say which package they were.
+
+`GENERA` (19) stands for TYC in the table of the program. No package has it and TYC is open anyway, so the rebuild leaves it out.
+
 ## Nicht nachgebaut
 
 - Die erste Freischaltung liegt bei 5000 Style-Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
-- **Sponsormarken** bei den Aufklebern (Sponsorverträge fehlen).
 - **Engine bay:** its part (slot 12) does not follow the tuning.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
 - **Wide body and all parts of level 4:** built, they come from TJ and Samantha ([frontend/reward-screens.md](frontend/reward-screens.md)).

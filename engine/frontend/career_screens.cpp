@@ -9,6 +9,7 @@
 #include "frontend/feng_text.h"
 #include "frontend/icon_row.h"
 #include "game/career.h"
+#include "game/decal_brands.h"
 
 namespace nfsu::frontend {
 namespace {
@@ -304,9 +305,19 @@ std::optional<uint32_t> CareerScreens::take_question() {
     return std::exchange(question_, std::nullopt);
 }
 
-void CareerScreens::take_part() {
+void CareerScreens::take_part(const LanguageTable& language, const CarPartDatabase* parts) {
     keep_choice_ = true;
-    if (shop_.accept(brands_.brand())) shop_changed_ = true;
+    const bool purchase = !shop_.owned();
+    if (!shop_.accept(brands_.brand())) return;
+    shop_changed_ = true;
+    if (purchase && parts) open_decals(language, *parts);
+}
+
+void CareerScreens::open_decals(const LanguageTable& language, const CarPartDatabase& parts) {
+    for (const uint8_t number : brands_.brands()) {
+        const std::string name = to_utf8(language_label(language, "BRAND_" + std::to_string(number)));
+        if (const uint32_t brand = decal_brand_named(parts, name)) career_->garage().brands.insert(brand);
+    }
 }
 
 Screen CareerScreens::back(Screen screen) {

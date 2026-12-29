@@ -520,7 +520,7 @@ void FrontEndFlow::press_dialog(MenuKey key) {
             quit_ = true;
             break;
         case Question::PerformancePart:
-            career_.take_part();
+            career_.take_part(language_, garage_.part_database().get());
             show(Screen::UgShop);
             break;
         case Question::Reward:

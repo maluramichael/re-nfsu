@@ -48,6 +48,7 @@ enum class CarSlot : uint8_t {
     PaintExhaust = 40,
     PaintRim = 41,
     VinylColour = 42,   // 42..57, vier je Vinylebene
+    Decal = 58,         // the decals themselves, one black and one white per brand
     DecalTexture = 59,  // 59..114, acht je Zone
     WindowTint = 115,
     Neon = 116,

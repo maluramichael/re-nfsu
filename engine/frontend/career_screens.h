@@ -16,7 +16,8 @@
 
 namespace nfsu {
 class Career;
-}
+class CarPartDatabase;
+}  // namespace nfsu
 
 namespace nfsu::frontend {
 
@@ -73,12 +74,15 @@ public:
     // Text of the question after Accept on a brand or on stock (GenericDialog.fng), then take_part() is the Yes. After
     // it the shop comes back with the same row and level.
     std::optional<uint32_t> take_question();
-    void take_part();  // buys or installs the part of the shop with the chosen brand
+    // Buys or installs the part of the shop with the chosen brand. Buying opens the decals of all brands of the package
+    // (0x50bcc5), installing does not.
+    void take_part(const LanguageTable& language, const CarPartDatabase* parts);
     void look_at_part(int row, int level) { shop_.look_at(row, level); }
     std::optional<CareerStart> take_start();
     bool take_save_request();  // SAVE im Knotenpunkt, neue Karriere
 
 private:
+    void open_decals(const LanguageTable& language, const CarPartDatabase& parts);
     void setup_menu(PackagePlayer& player, const LanguageTable& language);
     void show_map_event(PackagePlayer& player, const LanguageTable& language);
     void setup_briefing(PackagePlayer& player, const LanguageTable& language);

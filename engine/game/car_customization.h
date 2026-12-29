@@ -25,6 +25,9 @@ struct Garage {
     CarPartChoices career;                        // Karriereauto
     std::map<std::string, CarPartChoices> rides;  // CUSTOMIZE RIDE je CarTypeInfo-Name (Schnellrennen)
     std::set<uint64_t> owned;                     // in der Karriere gekaufte Teile, siehe owned_key
+    // Brands (CarPart::brand_hash) of everything bought in the career: their decals are open, for the cars of CUSTOMIZE
+    // RIDE as well (Speed.exe 1.4, [career + 0x1260], game/decal_brands.h). Selling the car keeps them.
+    std::set<uint32_t> brands;
     // Gekaufte Farbstufen 2 und 3 (Karriere +0x1370, +0x1371; 0x4d8420): gelten für Lack, Teile- und Vinylfarben.
     uint8_t paint_levels = 0;  // Bit 0: Stufe 2, Bit 1: Stufe 3
 
@@ -34,10 +37,10 @@ struct Garage {
         if (level == 2 || level == 3) paint_levels = uint8_t(paint_levels | (1 << (level - 2)));
     }
     bool empty() const;
-    void new_career();  // Karriereauto, Gekauftes und Farbstufen weg, die Autos aus CUSTOMIZE RIDE bleiben
+    void new_career();  // Karriereauto, Gekauftes, Marken und Farbstufen weg, die Autos aus CUSTOMIZE RIDE bleiben
 
     // Zeilen für den Spielstand: "parts <liste>", "owned <liste>", "paintlevels <bits>", "ride <Auto> <liste>",
-    // Liste = slot:hex,...
+    // Liste = slot:hex,...; "brands hex,hex", missing in saves before NFS-6981
     std::string save() const;
     // Eine Zeile mit diesem Schlüssel lesen. known = false: nicht zuständig. Rückgabe false: Zeile kaputt.
     bool load_line(const std::string& key, std::istream& in, bool& known);

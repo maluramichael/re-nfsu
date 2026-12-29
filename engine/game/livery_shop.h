@@ -76,7 +76,8 @@ public:
     // Hat die Zone Aufkleber in einem anderen Layout? Dann fragt das Spiel vor dem Wechsel (0x510980).
     bool layout_conflicts(DecalZone zone, int layout) const;
     void clear_zone(DecalZone zone);
-    // Angebotene Marken in der Reihenfolge der Teile-Datenbank (0x511bf0, 0x511ff0).
+    // The brands on offer in the order of the part database (0x511bf0, 0x511ff0): the free ones, the maker of the car
+    // and the bought ones (Garage::brands), all of them after the finale.
     std::vector<DecalBrand> decal_brands() const;
     CarPartChoices preview_decal(DecalZone zone, int layout, int place, const CarPart* decal) const;
     void install_decal(DecalZone zone, int layout, int place, const CarPart* decal);  // nullptr = entfernen

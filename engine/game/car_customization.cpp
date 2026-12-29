@@ -38,6 +38,18 @@ bool parse(const std::string& text, CarPartChoices& out) {
     return true;
 }
 
+// "hex,hex"; false for anything else.
+bool parse_brands(const std::string& text, std::set<uint32_t>& out) {
+    std::istringstream in(text);
+    std::string item;
+    while (std::getline(in, item, ',')) {
+        const bool hex = item.find_first_not_of("0123456789abcdef") == std::string::npos;
+        if (item.empty() || item.size() > 8 || !hex) return false;
+        out.insert(static_cast<uint32_t>(std::strtoul(item.c_str(), nullptr, 16)));
+    }
+    return true;
+}
+
 }  // namespace
 
 std::string part_list(const CarPartChoices& choices) {
@@ -62,13 +74,14 @@ void set_part_choice(CarPartChoices& choices, uint8_t slot, uint32_t hash) {
 }
 
 bool Garage::empty() const {
-    return career.empty() && owned.empty() && paint_levels == 0 &&
+    return career.empty() && owned.empty() && brands.empty() && paint_levels == 0 &&
            std::all_of(rides.begin(), rides.end(), [](const auto& r) { return r.second.empty(); });
 }
 
 void Garage::new_career() {
     career.clear();
     owned.clear();
+    brands.clear();
     paint_levels = 0;
 }
 
@@ -80,6 +93,17 @@ std::string Garage::save() const {
         for (uint64_t k : owned) keys += (keys.empty() ? "" : ",") + entry(k >> 32, uint32_t(k));
         out += "owned " + keys + "\n";
     }
+    if (!brands.empty()) {
+        out += "brands";
+        char separator = ' ';
+        for (const uint32_t brand : brands) {
+            char text[16];
+            std::snprintf(text, sizeof(text), "%c%08x", separator, unsigned(brand));
+            out += text;
+            separator = ',';
+        }
+        out += "\n";
+    }
     for (const auto& [car, parts] : rides)
         if (!parts.empty()) out += "ride " + car + " " + list(parts) + "\n";
     if (paint_levels) out += "paintlevels " + std::to_string(int(paint_levels)) + "\n";
@@ -87,7 +111,7 @@ std::string Garage::save() const {
 }
 
 bool Garage::load_line(const std::string& key, std::istream& in, bool& known) {
-    known = key == "parts" || key == "owned" || key == "ride" || key == "paintlevels";
+    known = key == "parts" || key == "owned" || key == "ride" || key == "paintlevels" || key == "brands";
     if (!known) return true;
     std::string car, text;
     if (key == "paintlevels") {
@@ -98,6 +122,7 @@ bool Garage::load_line(const std::string& key, std::istream& in, bool& known) {
     }
     if (key == "ride" && !(in >> car)) return false;
     if (!(in >> text)) return false;
+    if (key == "brands") return parse_brands(text, brands);
     CarPartChoices parts;
     if (!parse(text, parts)) return false;
     if (key == "parts")

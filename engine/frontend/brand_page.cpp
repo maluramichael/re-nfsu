@@ -23,8 +23,12 @@ void BrandPage::move(int step) {
 }
 
 int BrandPage::brand() const {
-    if (packages_.empty() || packages_[index_].brands.empty()) return 0;
-    return packages_[index_].brands.back();
+    const std::vector<uint8_t> all = brands();
+    return all.empty() ? 0 : all.back();
+}
+
+std::vector<uint8_t> BrandPage::brands() const {
+    return packages_.empty() ? std::vector<uint8_t>() : packages_[index_].brands;
 }
 
 void BrandPage::show_arrows(PackagePlayer& bar) const {
