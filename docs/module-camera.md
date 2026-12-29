@@ -17,7 +17,7 @@ Runde 2. Auftrag: Kamera exakt wie das Original. Quellen: Ghidra-Dekompilat im C
 | `engine/scene/jump_shot.*` | places and picture of the jump camera | `0x42c4b0`, `0x42c6d0` cases 0xf and 0x10, `TrackCarCameraMover 0x485c00` |
 | `engine/game/road_preview.*` | the road nodes ahead of a car | `0x5a53c0`, `0x5a5c30`, `0x5a6860` |
 | `engine/scene/camera_noise.*` | noise of the drag race | `0x483640`, `0x47d780`, `0x47d6c0`, table `0x6b6f08` |
-| `tests/test_camera.cpp`, `test_camera_ride.cpp`, `test_camera_noise.cpp`, `test_jump_shot.cpp`, `test_jump_sight.cpp` | values from image and decompilation, real drives on 1001 and 1007, noise, places and picture of the jump camera, its line of sight on whole tracks | |
+| `tests/test_camera.cpp`, `test_camera_wall.cpp`, `test_camera_noise.cpp`, `test_jump_shot.cpp`, `test_jump_sight.cpp` | values from image and decompilation, the push of a wall on a made-up road, noise, places and picture of the jump camera, its line of sight on whole tracks | |
 
 ## Exakt wie im Original
 
@@ -114,16 +114,11 @@ Not reproduced: the camera shake on the mirror camera (`0x575040`). The HUD here
 - DriveCameraMover (Typ 1, `0x489690`) als Rückfall, falls `[0x700aa4]` 0 wäre; im ausgelieferten Spiel nicht aktiv.
 - Zweiter Zeilensatz (`Datensatz+0xbb0`, wenn `[0x7364a0] == 3`).
 
-## Real drives (tests `camera_race_sim_1001`, `camera_race_sim_1007`)
+## Beside a wall (test `camera_wall_push_is_smooth`)
 
-RaceSimulation without graphics, the AI drives the player, dt = 1/60, camera with the collision of the track and the road for the jump camera. Jerk is the second difference of eye minus car from frame to frame.
+A made-up road with a wall (`tests/built_track.h`): the car goes along the wall at 8.5 m/s, 0.9 m beside it, and steers away. The eye swings to the wall, without the check of the original (`0x4838e0`) as near as 0.34 m. The check keeps it 0.70 m away. The largest second difference of eye minus car is 0.048 m, when the wall lets go of the eye (limit 0.1 m, a jump would be 0.36 m). Without the push the test fails.
 
-| Track | Time | In the air | Jump camera | Jerk | Jerk without the check against walls | Limit in the test |
-|---|---|---|---|---|---|---|
-| 1001 | 150 s | 146 frames | 0 | 0.036 m | 0.036 m | 0.05 m |
-| 1007 | 80 s | 44 frames | 0 | 0.178 m | 0.041 m | 0.25 m, 0.05 m without walls |
-
-The jerk of up to 1.56 m that 1001 once had is gone. On 1007 the car squeezes along a wall at 10 m/s, and the check of the original (`0x4838e0`) pushes the eye away when the edge of the wall comes near. A lap on 1002, 1003, 1004, 1005, 1006, 1008, 1102 and 1104 stayed below 0.052 m.
+Two autodrive races on 1001 and 1007 measured this before. Their numbers belonged to one certain drive, so changes of the physics or the opponents broke them although the camera was the same. That a wall edge comes between car and eye and moves the eye by metres in one frame is normal (`0x441030`).
 
 Die Kamerastöße kommen von senkrechten Beschleunigungsspitzen der Bodenführung in `Vehicle` (Gewicht 2.0 auf z, Schwelle 250): `vertical_speed_ = (Ziel - z) / dt` beim Aufsetzen. Ob das Original auf derselben Strecke ähnlich oft stößt, ist nicht gemessen.
 
