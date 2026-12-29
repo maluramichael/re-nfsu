@@ -81,6 +81,7 @@ std::optional<HostInfo> read_host_info(ByteReader& reader) {
     const uint8_t open = reader.u8();
     info.game_version = reader.u32();
     info.name = read_name(reader, kMaxSessionNameBytes);
+    if (reader.ok() && reader.remaining() > 0) info.version = clean_name(reader.text(), kMaxVersionBytes);
     if (!complete(reader) || open > 1) return std::nullopt;
     if (info.max_players > kMaxPlayers || info.players == 0 || info.players > info.max_players) return std::nullopt;
     info.open = open == 1;
@@ -146,11 +147,16 @@ std::optional<RosterMessage> read_roster_message(ByteReader& reader) {
 
 std::vector<uint8_t> encode_discover(uint64_t nonce) {
     ByteWriter w = start(GameMsg::Discover, nonce);
+    w.u8(1);  // the answer may carry the version as text, 0.6.0 sends zeros
     w.pad_to(kStrangerPacketBytes);
     return w.take();
 }
 
-std::vector<uint8_t> encode_offer(uint64_t nonce, const HostInfo& info) {
+bool read_discover_wants_version(ByteReader& reader) {
+    return reader.u8() == 1 && reader.ok();
+}
+
+std::vector<uint8_t> encode_offer(uint64_t nonce, const HostInfo& info, bool with_version) {
     ByteWriter w = start(GameMsg::Offer, nonce);
     w.u8(info.players);
     w.u8(info.max_players);
@@ -158,6 +164,7 @@ std::vector<uint8_t> encode_offer(uint64_t nonce, const HostInfo& info) {
     w.u8(info.open ? 1 : 0);
     w.u32(info.game_version);
     w.text(clean_name(info.name, kMaxSessionNameBytes));
+    if (with_version && !info.version.empty()) w.text(clean_name(info.version, kMaxVersionBytes));
     return w.take();
 }
 

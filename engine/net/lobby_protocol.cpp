@@ -1,5 +1,6 @@
 #include "net/lobby_protocol.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace nfsu::net {
@@ -81,7 +82,10 @@ std::vector<uint8_t> encode_register(uint32_t nonce, const SessionInfo& info) {
     w.u8(info.mode);
     w.u32(info.game_version);
     w.text(info.name);
-    if (info.running) w.u8(1);  // appended, so the waiting room is the packet of 0.6.0
+    // Appended, 0.6.0 does not read so far: whether the race runs, then the version as text. A waiting room without
+    // a text stays the packet of 0.6.0.
+    if (info.running || !info.version.empty()) w.u8(info.running ? 1 : 0);
+    if (!info.version.empty()) w.text(info.version);
     return w.take();
 }
 
@@ -93,6 +97,7 @@ bool decode_register(ByteReader& reader, SessionInfo* info) {
     info->game_version = reader.u32();
     info->name = reader.text();
     info->running = reader.ok() && reader.remaining() > 0 && reader.u8() != 0;
+    info->version = reader.ok() && reader.remaining() > 0 ? reader.text() : std::string();
     return reader.ok();
 }
 
@@ -145,6 +150,9 @@ std::vector<uint8_t> encode_listing(uint32_t nonce, const ListingMsg& msg) {
         w.u16(e.age_seconds);
         w.text(e.name);
     }
+    // After all entries, so that 0.6.0 reads them as before.
+    if (std::any_of(msg.entries.begin(), msg.entries.end(), [](const ListingEntry& e) { return !e.version.empty(); }))
+        for (const ListingEntry& e : msg.entries) w.text(e.version);
     return w.take();
 }
 
@@ -167,6 +175,8 @@ bool decode_listing(ByteReader& reader, ListingMsg* msg) {
         e.name = reader.text();
         msg->entries.push_back(std::move(e));
     }
+    if (reader.ok() && reader.remaining() > 0)
+        for (ListingEntry& e : msg->entries) e.version = reader.text();
     return reader.ok();
 }
 

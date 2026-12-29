@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "config/game_folder.h"
+#include "nfsu_version.h"
 #include "resource.h"
 #include "winui/text.h"
 

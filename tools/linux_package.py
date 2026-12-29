@@ -16,6 +16,7 @@ import hashlib
 import os
 import platform
 import shutil
+import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -154,13 +155,14 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = p.add_subparsers(dest="command", required=True)
     b = commands.add_parser("build")
-    b.add_argument("--version", default="0.0.0")
+    b.add_argument("--version", help="without it from git, as every build (cmake/Version.cmake)")
     t = commands.add_parser("try")
     t.add_argument("--image", default="debian:12")
     t.add_argument("--data", type=Path)
     o = p.parse_args()
     if o.command == "build":
-        build(o.version)
+        # Asked here: the git folder of a work tree is not visible inside the container.
+        build(o.version or subprocess.check_output(["cmake", "-P", str(REPO / "cmake/Version.cmake")], text=True).strip())
     else:
         try_archive(o.image, o.data)
 

@@ -7,6 +7,7 @@
 #include "config/game_folder.h"
 #include "config/settings.h"
 #include "core/language.h"
+#include "nfsu_version.h"
 #include "validation/inventory.h"
 
 extern const unsigned char nfsu_title[], nfsu_lettering[], nfsu_spine[], nfsu_icon[];

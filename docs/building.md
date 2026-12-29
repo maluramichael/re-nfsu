@@ -15,6 +15,8 @@ uv run --no-project python -I tools/build.py     # configures Win32 / v141_xp, b
 
 The exes land in `.local/bin`: `nfsu.exe`, the launcher, the setup and `nfsu_test.exe`. Copy the contents of your installation (without the executables) to `.local/game/`. The test program checks the readers and modules against these files; `nfsu_test.exe .local/game <name>` runs one case, `tools/test.py` runs all of them in parallel ([Tests](#tests)). `uv run --no-project python -I tools/validate.py` loads every data file, renders every car and track offscreen and writes a report to `.local/validate/`.
 
+**Version:** launcher, setup and network games show the version from git, the tag without `v` or `dev-<commit>`, with a `+` for uncommitted changes of the code (`cmake/Version.cmake`); `--version` sets another one. Games of different versions do not play together ([module-net.md](module-net.md)). The build scripts take it anew on every run, a plain `cmake --build` keeps the last one.
+
 A tag `v*` builds the Windows setup and the Linux archive on GitHub and publishes a release with both.
 
 ## macOS

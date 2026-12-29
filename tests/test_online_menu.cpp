@@ -123,6 +123,38 @@ NFSU_TEST_DATA(online_menu_join) {
     check(flow.screen() == Screen::OnlineGames && flow.dialog(), "the end of the game leads back to the list");
 }
 
+NFSU_TEST_DATA(online_menu_other_version) {
+    FrontEndFlow flow = online_menu(game_dir);
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    OnlineView view;
+    view.version = "dev-1234567";
+    view.games = {{1, "Same", RaceMode::Drag, 1, 4, true},
+                  {2, "Older", RaceMode::Drag, 1, 4, true, "0.6.0"},
+                  {3, "Silent", RaceMode::Drag, 1, 4, false, ""}};
+    show(flow, view);
+    check(shown(flow, "Rep_Title") == "VERSION" && shown(flow, "Rep_DATA_01") == "dev-1234567" &&
+              shown(flow, "Rep_DATA_02") == "0.6.0" && shown(flow, "Rep_DATA_03") == "other version",
+          "a column with the version of every game");
+    const auto red = [&](const std::string& name) {
+        const ObjectState& s = flow.player().state(static_cast<size_t>(find_named(flow.player(), name)));
+        const auto* bgr = &s.data.d[data_offset::Color];
+        return static_cast<int>(bgr[1]) < 100 && static_cast<int>(bgr[2]) > 200;
+    };
+    check(!red("PlayersName_DATA_01") && red("PlayersName_DATA_02") && red("NumberOfPlayers_DATA_03"), "in red");
+    check(shown(flow, "Chat_Data_05").find("dev-1234567") != std::string::npos, "the own version is on the page");
+    press(flow, MenuKey::Down);
+    flow.update(16);
+    check(red("PlayersName_DATA_02"), "also when the row is chosen");
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::OnlineGames && flow.dialog() && flow.online().take_requests().empty(),
+          "it cannot be joined");
+    const PackagePlayer& dialog = *flow.dialog();
+    const std::string text = to_utf8(dialog.state(static_cast<size_t>(find_named(dialog, "message_blurb"))).text);
+    check(text.find("0.6.0") != std::string::npos && text.find("dev-1234567") != std::string::npos,
+          "the window names both versions");
+}
+
 NFSU_TEST_DATA(online_menu_address) {
     FrontEndFlow flow = online_menu(game_dir);
     press(flow, MenuKey::Up);

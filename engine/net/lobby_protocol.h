@@ -18,6 +18,7 @@ constexpr uint16_t kDefaultLobbyPort = 26191;
 constexpr size_t kMaxDatagram = 1200;
 constexpr size_t kLobbyHeaderSize = 12;
 constexpr size_t kMaxSessionNameBytes = 32;
+constexpr size_t kMaxVersionBytes = 16;  // the version of a game as text, "dev-1234567+"
 // List-Anfragen sind mindestens so groß: die Antwort (bis kListPageSize Einträge) ist dann nur wenige Male größer als
 // die Anfrage, ein Angreifer mit gefälschtem Absender gewinnt wenig.
 constexpr size_t kListRequestBytes = 128;
@@ -52,6 +53,7 @@ struct SessionInfo {
     std::string name;
     // The race has begun: the server shows the game in /hosts, but not to players.
     bool running = false;
+    std::string version{};  // as text, empty: a host that sends none
 };
 
 struct RegisteredMsg {
@@ -73,6 +75,7 @@ struct ListingEntry {
     uint32_t game_version = 0;
     uint16_t age_seconds = 0;
     std::string name;
+    std::string version{};
 };
 
 struct ListingMsg {

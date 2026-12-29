@@ -31,6 +31,8 @@ struct OnlineGame {
     RaceMode mode = RaceMode::Circuit;
     int players = 1, max_players = 4;
     bool lan = false;
+    // Set if the host runs another version, so nobody can join: its version as text, empty if it sends none.
+    std::optional<std::string> other_version{};
 };
 
 struct OnlinePlayer {
@@ -47,6 +49,7 @@ struct OnlineRoom {
 
 struct OnlineView {
     bool lobby_down = false;
+    std::string version;  // our own
     int reputation = 0;
     std::vector<OnlineGame> games;
     std::optional<OnlineRoom> room;
@@ -64,7 +67,8 @@ class OnlineScreens {
 public:
     struct Outcome {
         std::optional<Screen> next;
-        uint32_t message = 0;  // language label for a window
+        uint32_t message = 0;     // language label for a window
+        std::u16string notice{};  // or a window with this text
     };
 
     static const char* package(Screen screen);
@@ -100,6 +104,7 @@ private:
     Outcome press_menu(MenuKey key, PackagePlayer& page);
     Outcome press_modes(MenuKey key, PackagePlayer& page);
     Outcome press_games(MenuKey key);
+    Outcome join_chosen();
     Outcome press_room(MenuKey key, PackagePlayer& page);
     void change_race(int row, int step);
     void focus_room_row(int row, PackagePlayer& page);

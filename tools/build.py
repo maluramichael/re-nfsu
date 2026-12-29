@@ -28,8 +28,8 @@ def compile_release(build: Path, version: str = "") -> None:
     configure = [] if (build / "nfsu.sln").is_file() else ["-G", "Visual Studio 17 2022", "-A", "Win32", "-T", "v141_xp"]
     if version:
         configure.append(f"-DNFSU_VERSION={version}")
-    if configure:
-        run("cmake", "-S", REPO, "-B", build, *configure, failure="CMake configuration failed")
+    # Every time: the version from git is taken at configure time (cmake/Version.cmake).
+    run("cmake", "-S", REPO, "-B", build, *configure, failure="CMake configuration failed")
     with machine.build_slot():
         run("cmake", "--build", build, "--config", "Release", "--", "/nologo", "/v:minimal", "/p:XPDeprecationWarning=false",
             failure="build failed")
@@ -38,7 +38,7 @@ def compile_release(build: Path, version: str = "") -> None:
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--no-test", action="store_true")
-    p.add_argument("--version", help="for launcher and setup (Windows); without it the last one stays")
+    p.add_argument("--version", help="Windows: the version; stays in the build folder once given, never given: from git")
     p.add_argument("--game", type=Path, metavar="FOLDER")
     o = p.parse_args(argv)
     check_names.main()

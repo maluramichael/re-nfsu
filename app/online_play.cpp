@@ -8,6 +8,7 @@
 #include "config/settings.h"
 #include "core/log.h"
 #include "net/random_token.h"
+#include "nfsu_version.h"
 #include "options.h"
 #include "platform/window.h"
 #include "post_race.h"
@@ -47,6 +48,11 @@ uint16_t host_port(const Options& opt) {
 
 uint64_t lan_key(const net::NetAddress& address) {
     return kLanKey | uint64_t{address.ip} << 16 | address.port;
+}
+
+std::optional<std::string> other_version(uint32_t game_version, const std::string& text) {
+    if (game_version == net_game_version()) return std::nullopt;
+    return text;
 }
 
 frontend::RaceMode mode_of(uint8_t number) {
@@ -92,6 +98,9 @@ std::optional<ModeRequest> OnlinePlay::update() {
             fail(end_label(*reason));
         } else if (std::optional<ModeRequest> race = ctx_.net->race_request()) {
             return race;
+        } else if (ctx_.net->game().is_host()) {
+            set_lobby();
+            if (lobby_) ctx_.net->set_lobby(*lobby_);
         }
     } else if (asked_lobby_ || flow_.screen() == frontend::Screen::OnlineGames) {
         look_for_games();
@@ -186,7 +195,7 @@ void OnlinePlay::host(const frontend::OnlineRace& race) {
     NetSetup setup = own_setup();
     setup.plan = plan_of(race, static_cast<uint32_t>(net::random_token()));
     setup.mode = static_cast<uint8_t>(race.mode);
-    setup.lobby = lobby_;
+    setup.lobby = lobby_;  // or later, see update()
     try {
         ctx_.net = std::make_shared<NetPlay>(std::move(setup), open_net_line(ctx_.options, host_port(ctx_.options)));
     } catch (const std::runtime_error& e) {
@@ -248,9 +257,9 @@ void OnlinePlay::fail(uint32_t message) {
 std::vector<frontend::OnlineGame> OnlinePlay::games() const {
     std::vector<frontend::OnlineGame> out;
     for (const net::LanHost& h : lan_hosts_)
-        if (h.info.open && h.info.game_version == net_game_version())
-            out.push_back(
-                {lan_key(h.address), h.info.name, mode_of(h.info.mode), h.info.players, h.info.max_players, true});
+        if (h.info.open)
+            out.push_back({lan_key(h.address), h.info.name, mode_of(h.info.mode), h.info.players, h.info.max_players,
+                           true, other_version(h.info.game_version, h.info.version)});
     if (!line_) return out;
     // A game in our own network is in both lists. Its address on the internet does not work from the inside.
     const auto on_lan = [this](const net::ListingEntry& e) {
@@ -259,8 +268,9 @@ std::vector<frontend::OnlineGame> OnlinePlay::games() const {
         });
     };
     for (const net::ListingEntry& e : line_->lobby().games())
-        if (e.game_version == net_game_version() && !on_lan(e))
-            out.push_back({e.id, e.name, mode_of(e.mode), e.players, e.max_players, false});
+        if (!on_lan(e))
+            out.push_back({e.id, e.name, mode_of(e.mode), e.players, e.max_players, false,
+                           other_version(e.game_version, e.version)});
     return out;
 }
 
@@ -268,6 +278,7 @@ frontend::OnlineView OnlinePlay::view() const {
     frontend::OnlineView view;
     view.reputation = net_reputation(ctx_);
     view.games = games();
+    view.version = NFSU_VERSION;
     const bool unknown = lookup_ && lookup_->done() && !lookup_->ip();
     view.lobby_down = unknown || (line_ && line_->lobby().state() == netrace::LobbyClient::State::Silent);
     if (!ctx_.net) return view;

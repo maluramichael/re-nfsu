@@ -34,6 +34,10 @@ constexpr std::array<ModeRow, 5> kModeRows = {{{RaceMode::Circuit, 0xd14b7fcd},
                                                {RaceMode::Drag, 0x8d9a96d8},
                                                {RaceMode::Drift, 0x40ed9413},
                                                {RaceMode::LapKnockout, 0x7019fb10}}};
+constexpr std::array<int, 3> kRed = {255, 48, 48};  // our own
+// The texts of a row in the list of games.
+constexpr std::array<const char*, 5> kRowTexts = {"PlayersName_DATA", "Generic_DATA", "DISC_DATA",
+                                                  "NumberOfPlayers_DATA", "Rep_DATA"};
 constexpr int kModeSlots = 10, kGameSlots = 6, kPlayerSlots = 4, kPingIcons = 6;
 
 // MU_Online4PlayerGameDialogueBox.fng: two settings and two buttons.
@@ -77,12 +81,25 @@ void light_row(PackagePlayer& page, int focus) {
     for (int slot = 1; slot <= kGameSlots; ++slot) {
         const std::string number = "_" + numbered("", slot);
         const bool lit = focus >= 0 && find_named(page, "HighLight" + number) == focus;
-        for (const char* part : {"HighLight", "PlayersName_DATA", "Generic_DATA", "DISC_DATA", "NumberOfPlayers_DATA"})
-            run_named(page, part + number, lit ? "HighLight" : "UnHighLight");
+        run_named(page, "HighLight" + number, lit ? "HighLight" : "UnHighLight");
+        for (const char* part : kRowTexts) run_named(page, part + number, lit ? "HighLight" : "UnHighLight");
     }
 }
 
 // Bars of the connection, the limits are our own.
+std::string version_text(const std::string& version) {
+    return version.empty() ? "other version" : version;
+}
+
+// The rows of games of another version in red.
+void color_rows(PackagePlayer& page, const std::vector<OnlineGame>& games, size_t first) {
+    for (size_t slot = 0; slot < kGameSlots && first + slot < games.size(); ++slot) {
+        if (!games[first + slot].other_version) continue;
+        const std::string number = "_" + numbered("", static_cast<int>(slot) + 1);
+        for (const char* name : kRowTexts) page.set_color(find_named(page, name + number), kRed[0], kRed[1], kRed[2]);
+    }
+}
+
 int ping_bars(int latency_ms) {
     constexpr std::array<int, 5> kLimits = {60, 100, 150, 250, 400};
     return kPingIcons - static_cast<int>(std::count_if(kLimits.begin(), kLimits.end(),
@@ -247,11 +264,12 @@ OnlineScreens::Outcome OnlineScreens::press_modes(MenuKey key, PackagePlayer& pa
 void OnlineScreens::setup_games(PackagePlayer& page) {
     disable_buttons(page);  // most texts of a row are buttons of their own
     hide_members(page, "STATS GROUP");
-    for (const char* name : {"CHAT TITLE GROUP", "Rep_Title", "CarName_Title", "Disc_Title", "RaceMode_Area_Title_2",
-                             "CreateGame", "ButtonIcon", "mouse_over_L", "mouse_over_R", "mouse_over_L_02",
-                             "mouse_over_R_02", "mouse_over_U_02", "mouse_over_D_02"})
+    for (const char* name :
+         {"CHAT TITLE GROUP", "CarName_Title", "Disc_Title", "RaceMode_Area_Title_2", "CreateGame", "ButtonIcon",
+          "mouse_over_L", "mouse_over_R", "mouse_over_L_02", "mouse_over_R_02", "mouse_over_U_02", "mouse_over_D_02"})
         hide_named(page, name);
     page.set_label(find_named(page, "RaceMode_Area_Title"), kJoinGame);
+    set_named_text(page, "Rep_Title", std::u16string(u"VERSION"));  // the column of the reputation, which we lack
     set_named_text(page, "NumberOfPlayers_Title", std::u16string());
     set_named_text(page, "Generic_Title", std::u16string(u"MODE"));  // no such word in the texts of the original
     first_game_ = 0;
@@ -272,10 +290,10 @@ void OnlineScreens::show_games(PackagePlayer& page) {
         const std::string number = "_" + numbered("", static_cast<int>(slot) + 1);
         const bool used = i < games.size();
         page.set_enabled(find_named(page, "HighLight" + number), used);
-        for (const char* name : {"PlayersName_DATA", "Generic_DATA", "DISC_DATA", "NumberOfPlayers_DATA"})
-            show_named(page, name + number, used);
+        for (const char* name : kRowTexts) show_named(page, name + number, used);
         if (!used) continue;
         const OnlineGame& game = games[i];
+        set_named_text(page, "Rep_DATA" + number, version_text(game.other_version.value_or(view_.version)));
         set_named_text(page, "PlayersName_DATA" + number, game.name);
         page.set_label(find_named(page, "Generic_DATA" + number), mode_label(game.mode));
         set_named_text(page, "DISC_DATA" + number, std::string(game.lan ? "LAN" : "Internet"));
@@ -288,7 +306,9 @@ void OnlineScreens::show_games(PackagePlayer& page) {
         page.set_focus(focus);
         light_row(page, focus);
     }
+    color_rows(page, games, first_game_);  // after light_row, whose scripts set the colours too
     set_named_text(page, "Chat_Data_01", view_.lobby_down ? text(kServerDownText) : std::u16string());
+    set_named_text(page, "Chat_Data_05", "Your version: " + view_.version);
 }
 
 OnlineScreens::Outcome OnlineScreens::press_games(MenuKey key) {
@@ -299,6 +319,20 @@ OnlineScreens::Outcome OnlineScreens::press_games(MenuKey key) {
     if (key == MenuKey::Up && chosen != view_.games.begin()) chosen_game_ = std::prev(chosen)->key;
     if (key == MenuKey::Down && std::next(chosen) != view_.games.end()) chosen_game_ = std::next(chosen)->key;
     if (key != MenuKey::Accept) return {};
+    return join_chosen();
+}
+
+OnlineScreens::Outcome OnlineScreens::join_chosen() {
+    const auto chosen = std::find_if(view_.games.begin(), view_.games.end(),
+                                     [&](const OnlineGame& game) { return game.key == chosen_game_; });
+    if (chosen == view_.games.end()) return {};
+    if (chosen->other_version) {
+        Outcome outcome;
+        outcome.notice =
+            widen("Different versions cannot play together.\nHost: " + version_text(*chosen->other_version) +
+                  "\nYou: " + view_.version);
+        return outcome;
+    }
     OnlineRequest request;
     request.kind = OnlineRequest::Kind::Join;
     request.game = chosen_game_;
@@ -324,10 +358,8 @@ bool OnlineScreens::room_row_open(int row) const {
 void OnlineScreens::show_room(PackagePlayer& page) {
     const bool host = view_.room && view_.room->host;
     const OnlineRace* race = view_.room && view_.room->race ? &*view_.room->race : nullptr;
-    if (race)
-        page.set_label(find_named(page, "Player_Title"), mode_label(race->mode));
-    else
-        set_named_text(page, "Player_Title", text(kConnecting));
+    const uint32_t title = race ? mode_label(race->mode) : kConnecting;
+    set_named_text(page, "Player_Title", text(title) + widen("  -  " + view_.version));
     show_players(page);
     set_named_text(page, "TrackNameData",
                    race ? language_label(*language_, track_name_label(race->track, race->reverse)) : std::u16string());

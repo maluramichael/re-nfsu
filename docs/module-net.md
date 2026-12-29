@@ -59,8 +59,8 @@ PLAY ONLINE uses the original packages. The online service of the original had a
 | Games | `MU_OnlineGameRoom.fng` | hosts of the LAN first, then those of the lobby server: name, mode, connection, players |
 | Room | `MU_Online4PlayerGameDialogueBox.fng` | who is there with reputation, car and latency; the host chooses track and laps and starts |
 
-- **Create Game** opens the port 3658 (or `-net-port`), answers on the LAN and registers at the lobby server. A start needs a second player.
-- **Join Game** asks the LAN and the lobby server at the same time. A game that both know is shown once, as LAN. Only games of the same version are listed. If the server does not answer, the page says so with the text of the original, and the LAN still works.
+- **Create Game** opens the port 3658 (or `-net-port`), answers on the LAN and registers at the lobby server, later if the name of the server is still being looked up. A start needs a second player.
+- **Join Game** asks the LAN and the lobby server at the same time. A game that both know is shown once, as LAN. Games of another version are listed too, in red, with their version in the column VERSION ("other version" for a host that sends no text); choosing one opens a window that names both versions, nothing is sent to the host. The own version stands at the bottom of the page and behind the mode in the room. If the server does not answer, the page says so with the text of the original, and the LAN still works.
 - **JOIN IP ADDRESS** takes `a.b.c.d` or `a.b.c.d:port`, typed in the row.
 - After the race the menu comes back.
 
@@ -162,8 +162,8 @@ Tested in memory with 20 % loss, 50 to 130 ms delay, swapped and doubled packets
 
 | Type | Packet | Direction | Content after the header |
 |---|---|---|---|
-| 1 | Discover | anyone, broadcast on the LAN | padded to 128 bytes |
-| 2 | Offer | host | u8 players, maximum, race mode, open; u32 game version; name |
+| 1 | Discover | anyone, broadcast on the LAN | u8 1: the answer may carry the version as text; padded to 128 bytes |
+| 2 | Offer | host | u8 players, maximum, race mode, open; u32 game version; name; the version as text if the Discover asked for it |
 | 3 | Join | player to host | u32 game version, name (up to 12 characters), padded to 128 bytes |
 | 4 | Welcome | host to player | u64 token of the connection, u8 number of the player |
 | 5 | Refused | host | u8 reason |
@@ -175,6 +175,8 @@ Tested in memory with 20 % loss, 50 to 130 ms delay, swapped and doubled packets
 In types 1 to 5 the token is a random number of the asking game, and the answer repeats it. From type 6 on it is the token from Welcome.
 
 A host refuses with a reason: full, race already running, other protocol version, other game version. The game version is a number the game chooses; both sides must have the same one.
+
+**The version as text** is what `cmake/Version.cmake` says at configure time: the value of `-DNFSU_VERSION` (release, workflow), else the tag without `v`, else `dev-<commit>`, with a `+` for uncommitted changes of the code. `cmake -P cmake/Version.cmake` prints it. 0.6.0 sends zeros in its Discover and refuses an Offer with anything after the name, so the text goes only to a game that asks for it.
 
 ## Protection
 
@@ -235,11 +237,11 @@ Not protected: the traffic is not encrypted, so someone who can read it can also
 
 | Type | Message | Direction | Content |
 |---|---|---|---|
-| 1 | Register | host to server | u64 key (random per session), u8 players, u8 maximum, u8 race mode, u32 game version, name (length byte), during a race one more byte 1 |
+| 1 | Register | host to server | u64 key (random per session), u8 players, u8 maximum, u8 race mode, u32 game version, name (length byte), then u8 1 during a race or 0, then the version as text (0.6.0 ends after the name) |
 | 2 | Registered | server to host | u32 id, u16 interval in seconds, u32 and u16: address as the server sees it, one byte 1 if the server hides running races |
 | 3 | Unregister | host to server | u64 key |
 | 4 | List | player to server | u16 page, padded to 128 bytes |
-| 5 | Listing | server to player | u16 page, pages, total, u8 count, per entry id, address, players, race mode, game version, age, name |
+| 5 | Listing | server to player | u16 page, pages, total, u8 count, per entry id, address, players, race mode, game version, age, name; after all entries one version text per entry |
 | 6 | Join | player to server | u32 id |
 | 7 | JoinInfo | server to player | id, address of the host (0 if the session does not exist) |
 | 8 | Introduce | server to host | id, address of the player |
@@ -247,7 +249,7 @@ Not protected: the traffic is not encrypted, so someone who can read it can also
 
 A host registers again every interval (10 s). After 30 s without a sign of life the session leaves the list. Only who knows the key and comes from the same IP may change or remove a session. A page has at most 8 entries.
 
-**Running races:** the host stays registered from the waiting room until the result is final or it leaves, with the current number of players. A running race is in `/hosts` (`"running":1`) but in no Listing, so nobody can join it; `total` of the Listing still counts it. Both additions are appended bytes, so the version stays 1. A host of 0.6.0 sends no byte and counts as waiting. A server of 0.6.0 sends none either: then the host unregisters at the start, as 0.6.0 did.
+**Running races:** the host stays registered from the waiting room until the result is final or it leaves, with the current number of players. A running race is in `/hosts` (`"running":1`) but in no Listing, so nobody can join it; `total` of the Listing still counts it. These additions are appended bytes, so the version stays 1. A host of 0.6.0 sends no byte and counts as waiting. A server of 0.6.0 sends none either: then the host unregisters at the start, as 0.6.0 did.
 
 ## Protection of the lobby
 

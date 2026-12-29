@@ -112,6 +112,22 @@ NFSU_TEST_DATA(online_play_lobby_race) {
     check((host_won ? second_points : first_points).rfind("100, ", 0) == 0, "the loser stays at the lowest");
 }
 
+// The name of the server is looked up in the background: a game created before JOIN GAME was ever open has to
+// register once the address is there.
+NFSU_TEST_DATA(online_play_lobby_by_name) {
+    const Folder folder("nfsu_online_name");
+    LocalLobby lobby;
+    const std::string address = lobby.address();
+    const std::string by_name = "localhost" + address.substr(address.find(':'));
+    const HiddenGame a(folder.path / "host",
+                       arguments(game_dir, "Boss", std::string(kOnline) + "accept,accept") +
+                           std::vector<std::string>{"-lobby", by_name, "-net-port", std::to_string(free_port())});
+    const auto serve = [&] { lobby.update(); };
+    check(wait_for_logs({&a}, "Net race: host", serve), "the host has opened its game");
+    for (const auto end = Clock::now() + std::chrono::seconds(10); lobby.empty() && Clock::now() < end;) serve();
+    check(!lobby.empty(), "and the lobby server lists it");
+}
+
 NFSU_TEST_DATA(online_play_lan) {
     const Folder folder("nfsu_online_lan");
     const std::string port = std::to_string(free_port());

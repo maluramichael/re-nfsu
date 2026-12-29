@@ -367,6 +367,37 @@ NFSU_TEST(net_forged_and_flooding) {
     check(real.client.status() == GameClient::Status::Connected, "and its slot is free again");
 }
 
+// 0.6.0 is out: its Discover is zeros after the header, and it refuses an Offer with anything after the name.
+NFSU_TEST(net_version_text_old_and_new) {
+    Party party;
+    HostInfo info = host_info();
+    info.version = "0.7.0";
+    std::vector<uint8_t> old_offer = encode_offer(3, info, false);
+    ByteReader old(old_offer.data() + kGameHeaderBytes, old_offer.size() - kGameHeaderBytes);
+    const std::optional<HostInfo> from_old = read_host_info(old);
+    check(from_old && from_old->version.empty() && from_old->name == info.name, "a host without the text is read");
+    const std::vector<uint8_t> offer = encode_offer(3, info);
+    check(std::equal(old_offer.begin(), old_offer.end(), offer.begin()) && offer.size() == old_offer.size() + 6,
+          "the text comes after what 0.6.0 knows");
+    check(offer.size() <= kStrangerPacketBytes, "no longer than the question");
+
+    info.name = "Boss";
+    constexpr NetAddress kOther{0xc6336430, 1};
+    FakeSocket socket(party.network, kOther);
+    GameHost host(socket, info, "Boss");
+    FakeSocket asker(party.network, {0xc6336431, 2});
+    std::vector<uint8_t> discover = encode_discover(3);
+    ByteReader asked(discover.data() + kGameHeaderBytes, discover.size() - kGameHeaderBytes);
+    check(read_discover_wants_version(asked), "a new game asks for the text");
+    discover[kGameHeaderBytes] = 0;  // as 0.6.0 sends it
+    asker.send(kOther, discover);
+    party.network.now += 0.1;
+    host.update(party.network.now);
+    party.network.now += 0.1;
+    const std::optional<Datagram> answer = asker.receive();
+    check(answer && answer->data == encode_offer(3, host.info(), false), "an old game gets the old answer");
+}
+
 NFSU_TEST(net_lan_search) {
     Party party;
     FakeSocket socket(party.network, {0xc6336432, 7});

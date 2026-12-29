@@ -57,6 +57,8 @@ public:
     bool from_menu() const { return setup_.from_menu; }
     std::string status() const;  // for the title of the window while waiting
 
+    // Host: the address of the lobby server, if it was not known yet at the start. Only the first one counts.
+    void set_lobby(const net::NetAddress& server);
     // Host: another track or number of laps, everybody who waits sees it.
     void change_plan(const netrace::RacePlan& plan);
     // Host: false while there are not enough players.

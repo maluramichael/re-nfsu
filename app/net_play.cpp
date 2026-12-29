@@ -12,6 +12,7 @@
 #include "core/log.h"
 #include "game/online_reputation.h"
 #include "net/clean_name.h"
+#include "nfsu_version.h"
 #include "platform/window.h"
 #include "post_race.h"
 
@@ -37,6 +38,7 @@ netrace::NetGame open_game(const NetSetup& setup, net::DatagramTransport& line) 
     settings.info.max_players = static_cast<uint8_t>(setup.max_players);
     settings.info.mode = setup.mode;
     settings.info.game_version = net_game_version();
+    settings.info.version = NFSU_VERSION;
     return {line, settings, setup.car};
 }
 
@@ -153,6 +155,12 @@ void NetPlay::announce_when_full() {
     if (setup_.start_with > 0 && static_cast<int>(game_.player_count()) >= setup_.start_with) start();
 }
 
+void NetPlay::set_lobby(const net::NetAddress& server) {
+    if (setup_.lobby) return;
+    setup_.lobby = server;
+    line_->lobby().set_server(server);
+}
+
 bool NetPlay::start() {
     const size_t players = game_.player_count();
     if (!game_.is_host() || game_.plan() || !game_.ready() || players < 2) return false;
@@ -184,6 +192,7 @@ void NetPlay::show_in_lobby() {
     info.max_players = static_cast<uint8_t>(setup_.max_players);
     info.mode = setup_.mode;
     info.game_version = net_game_version();
+    info.version = NFSU_VERSION;
     info.name = setup_.name;
     info.running = running;
     line_->lobby().offer(info);

@@ -17,6 +17,7 @@
 #include "config/game_folder.h"
 #include "core/background.h"
 #include "installer.h"
+#include "nfsu_version.h"
 #include "resource.h"
 #include "winui/dialog.h"
 #include "winui/game_status.h"

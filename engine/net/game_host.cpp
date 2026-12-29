@@ -70,7 +70,7 @@ void GameHost::answer_stranger(const Datagram& packet, const GameHeader& header,
     if (header.version != kGameProtocolVersion) {
         transport_.send(packet.addr, encode_refusal(header.token, EndReason::ProtocolVersion));
     } else if (header.type == GameMsg::Discover) {
-        transport_.send(packet.addr, encode_offer(header.token, info_));
+        transport_.send(packet.addr, encode_offer(header.token, info_, read_discover_wants_version(reader)));
     } else if (const auto request = read_join(reader)) {
         answer_join(packet.addr, header.token, *request);
     }

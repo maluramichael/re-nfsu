@@ -66,6 +66,7 @@ struct HostInfo {
     uint8_t mode = 0;  // game::RaceMode as a number
     bool open = true;  // takes players now
     uint32_t game_version = 0;
+    std::string version{};  // as text, empty: a host that sends none
 };
 
 struct JoinRequest {
@@ -104,7 +105,10 @@ struct RosterMessage {
 [[nodiscard]] std::optional<RosterMessage> read_roster_message(ByteReader& reader);
 
 std::vector<uint8_t> encode_discover(uint64_t nonce);
-std::vector<uint8_t> encode_offer(uint64_t nonce, const HostInfo& info);
+// The answer carries the version as text only if the question asks for it: 0.6.0 refuses a longer Offer.
+std::vector<uint8_t> encode_offer(uint64_t nonce, const HostInfo& info, bool with_version = true);
+// The rest of a Discover after the header: does it ask for the version as text?
+[[nodiscard]] bool read_discover_wants_version(ByteReader& reader);
 std::vector<uint8_t> encode_join(uint64_t nonce, const JoinRequest& request);
 std::vector<uint8_t> encode_welcome(uint64_t nonce, const WelcomeInfo& info);
 std::vector<uint8_t> encode_refusal(uint64_t nonce, EndReason reason);

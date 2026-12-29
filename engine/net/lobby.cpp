@@ -19,6 +19,7 @@ re::lobby::Parsed<SessionInfo> LobbyProtocol::parse(const uint8_t* data, size_t 
             if (!decode_register(r, &p.info)) return p;
             p.info.name = clean_name(p.info.name, kMaxSessionNameBytes);
             if (p.info.name.empty()) p.info.name = "NFSU";
+            p.info.version = clean_name(p.info.version, kMaxVersionBytes);
             p.kind = re::lobby::Kind::Register;
             return p;
         case LobbyMsg::Unregister:
@@ -84,6 +85,7 @@ std::vector<uint8_t> LobbyProtocol::listing(uint32_t nonce, uint16_t page, uint1
         e.game_version = s.info.game_version;
         e.age_seconds = l.age_seconds;
         e.name = s.info.name;
+        e.version = s.info.version;
         msg.entries.push_back(std::move(e));
     }
     return encode_listing(nonce, msg);

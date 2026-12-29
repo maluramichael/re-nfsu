@@ -180,6 +180,7 @@ void LobbyClient::take_page(net::ByteReader& reader) {
     page_question_.reset();
     for (net::ListingEntry& e : msg.entries) {
         e.name = net::clean_name(e.name, net::kMaxSessionNameBytes);
+        e.version = net::clean_name(e.version, net::kMaxVersionBytes);
         gathering_.push_back(std::move(e));
     }
     if (++page_ < (std::min)(msg.pages, kMaxPages)) return;

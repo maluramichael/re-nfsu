@@ -254,6 +254,43 @@ NFSU_TEST(lobby_names_and_wire) {
     check(address_string({kHostIp, 26190}) == "203.0.113.7:26190", "Adresse als Text");
 }
 
+// 0.6.0 is out: what a new game or server appends must come after all it knows.
+NFSU_TEST(lobby_version_text_old_and_new) {
+    SessionInfo info = make_info(7, "Drag");
+    const std::vector<uint8_t> old = encode_register(1, info);
+    info.version = "0.7.0";
+    const std::vector<uint8_t> packet = encode_register(1, info);
+    check(packet.size() > old.size() && std::equal(old.begin(), old.end(), packet.begin()), "Register: appended");
+    const auto read_register = [](const std::vector<uint8_t>& bytes) {
+        ByteReader reader(bytes.data(), bytes.size());
+        LobbyHeader header;
+        SessionInfo out;
+        check(read_lobby_header(reader, &header) && decode_register(reader, &out), "Register is read");
+        return out;
+    };
+    check(read_register(old).version.empty() && read_register(old).name == "Drag", "a host of 0.6.0 sends no text");
+    check(read_register(packet).version == "0.7.0", "a new one does");
+
+    ListingMsg in;
+    in.entries.resize(2);
+    in.entries[0].name = "Old";
+    in.entries[1].name = "New";
+    const std::vector<uint8_t> old_listing = encode_listing(2, in);
+    in.entries[1].version = "0.7.0";
+    const std::vector<uint8_t> listing = encode_listing(2, in);
+    check(std::equal(old_listing.begin(), old_listing.end(), listing.begin()), "Listing: after all entries");
+    const auto read_list = [](const std::vector<uint8_t>& bytes) {
+        ByteReader reader(bytes.data(), bytes.size());
+        LobbyHeader header;
+        ListingMsg out;
+        check(read_lobby_header(reader, &header) && decode_listing(reader, &out), "Listing is read");
+        return out;
+    };
+    const ListingMsg back = read_list(listing);
+    check(back.entries[0].version.empty() && back.entries[1].version == "0.7.0", "each game its own text");
+    check(read_list(old_listing).entries[1].version.empty(), "a server of 0.6.0 sends none");
+}
+
 NFSU_TEST(lobby_describes_hosts_without_addresses) {
     SessionInfo info = make_info(7, "Drift am Hafen");
     info.players = 2;

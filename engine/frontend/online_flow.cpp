@@ -22,6 +22,10 @@ void FrontEndFlow::online_result(const OnlineScreens::Outcome& outcome) {
     online_car_ = outcome.next == Screen::CarSelect;
     if (outcome.next) show(*outcome.next);
     if (outcome.message != 0) open_dialog(outcome.message);
+    if (!outcome.notice.empty()) {
+        open_dialog(0);
+        if (dialog_) dialog_->set_text(find_named(*dialog_, "message_blurb"), outcome.notice);
+    }
 }
 
 }  // namespace nfsu::frontend
