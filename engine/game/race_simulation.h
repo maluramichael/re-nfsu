@@ -250,6 +250,7 @@ private:
     // Gemeinsame fahrbare Linie der KI (game/racing_line.h), jedes KI-Auto fährt parallel dazu.
     void build_ai_line(const std::vector<StartPose>& grid);
     void set_opponent_pace(uint32_t seed);
+    void follow_racing_line(size_t k, int line, int skill, uint32_t seed);
     RacerAiTuning ai_tuning_;
     float rubber_strength_ = 1.0f;
     bool catch_up_ = true;

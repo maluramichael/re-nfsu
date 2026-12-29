@@ -3,7 +3,8 @@
 // with -autodrive chooses its speed by the curvature ahead, an opponent by the original's rule (set_pace).
 //
 // An opponent also drives on the racing lines of the road network and steers like the original (follow_roads). The
-// player's car with -autodrive and the autopilot keep a line and a steering of their own. Among other racers an
+// player's car with -autodrive and the autopilot keep a line and a steering of their own. An over-car with -autodrive
+// (-overcar) takes pace, line and steering of the opponents (RaceSimulation::follow_racing_line). Among other racers an
 // opponent chooses between the actions of the original (game/opponent_actions.h), and one of them is backing out. All
 // other drivers back out by an own rule with single values of the original (Caliko06 docs/re/ai_stuck.md):
 //   - backing out for 1.3 s, then not again for 6 s (ai_stuck.md: 0x462ae0, 0x462aa0)

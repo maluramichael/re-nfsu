@@ -23,7 +23,7 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6975), rebuilt in `game/opponen
 
 **In the engine**
 
-- Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep the limits of `AiDriver` and their own planning.
+- Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep the limits of `AiDriver` and their own planning, except for an [over-car](#over-car-with--autodrive).
 - Some actions set a target of their own instead ("Actions of the opponents"). The racing lines are in the next section.
 - Own rules: only nodes less than 100 m along the route from the car count, and the limits because of traffic stay.
 - Guesses: the first shift is drawn at the start of the race. The original also leaves the cut by slip out for one type of car (3) and for a flag of the racer that we take for "has finished"; neither is rebuilt.
@@ -37,6 +37,25 @@ Measured before and after NFS-6975, all 32 circuit and sprint races, one player 
 | all stock MIATA | 174.1 s | 155.0 s | 20 | 11 |
 
 Tests: `opponent_pace_speed_of_node`, `opponent_pace_skill_and_rubber_band`, `opponent_pace_pedals`, `opponent_pace_slip_cuts_the_pedal`, `opponent_pace_in_a_race`.
+
+## Over-car with -autodrive
+
+An own rule, not from the original (NFS-7222). With `-overcar` and `-autodrive` the player's car drives by the same code as the opponents (`RaceSimulation::follow_racing_line`): on the racing line of the fastest performance class, at the speeds the track gives for it, with skill 9 and without a rubber band. Not in drift races, their tracks have no racing line, and not in time trials on open tracks, which have a test driver of their own.
+
+Before, it kept the limits of `AiDriver` (9 m/s2 in corners, 55 m/s), which are those of a stock car. An RX7 can corner at about 25 m/s2 on flat ground, with twice the grip at more. So an over-car was no faster than its driver allowed, and since the opponents drive at the original's speeds (6bd5c80e, NFS-6975) it came last.
+
+Track 1001, one lap, `-overcar 2,2 -fixed-dt 0.0333`, RX7 against FOCUS, CIVIC and ECLIPSE:
+
+| State | Player | Best opponent |
+|---|---|---|
+| before 6bd5c80e | 2:05.94, first | behind |
+| 6bd5c80e | 2:07.47, fourth | 1:56.81 |
+| before this rule | 2:07.24, fourth | 1:55.35 |
+| with this rule | 1:20.05, first | not at the finish yet |
+
+The opponents are not too fast. The game files name 1:18.38 as the best lap of this track (chunk 0x34201, +0x80), and the speeds of the racing line add up to 1:23.52 for the class of the stock RX7 (`LapTimeTable`, a flying lap). Over all 32 circuit and sprint races in the same setup the over-car now wins 27 instead of 0, with 9 instead of 16 resets. A stock car with `-autodrive` still comes last on 1001 (2:26.65 against 2:03.84): it keeps its careful limits.
+
+Test: `over_car_wins_1001`.
 
 ## Racing lines of the opponents
 

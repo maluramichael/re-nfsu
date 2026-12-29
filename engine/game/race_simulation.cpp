@@ -18,6 +18,11 @@ namespace {
 constexpr float kNoSpeedLimit = 1e9f;  // as the strategy of the racers in the original (0x6cc98c)
 constexpr float kMaxLane = 8.0f;       // m, größte Spur der KI quer zur Route (eigener Wert)
 
+// The driver of an over-car, own choice: the line and the speeds of the fastest performance class and the skill that
+// looks for its speed closest to the car.
+constexpr int kFastestLine = 0;
+constexpr int kBestSkill = 9;
+
 // Outside the career every opponent is tuned to the player (0x4b4380, the fixed ratings 0x6f1dc8..0x6f1dd4 are all -1)
 // and has aggression class 1 (0x4b42b6).
 constexpr int kPlayersRating = -1;
@@ -25,6 +30,12 @@ constexpr int kDefaultAggression = 1;
 
 int entry_or(const std::vector<int>& entries, size_t opponent, int otherwise) {
     return opponent < entries.size() ? entries[opponent] : otherwise;
+}
+
+// The limits of AiDriver are those of a stock car. With them an over-car is no faster and comes last. Drift tracks have
+// no racing line.
+bool drives_over_car(const RaceSetup& setup) {
+    return setup.autodrive && setup.over_car.active() && setup.mode != DriveMode::Drift;
 }
 
 // Catch up of the split screen (0x429b10, curve 0x77a468): the power factor of the player who is behind, by the gap to
@@ -179,7 +190,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             s.recover_time = 2.5f;
             s.stuck_time = 1.0f;
             s.recover_cooldown = 4.0f;
-            if (!human) s.max_speed = kNoSpeedLimit;
+            if (!human || (k == 0 && drives_over_car(setup))) s.max_speed = kNoSpeedLimit;
             if (!human) {
                 s.aggression = entry_or(setup.opponent_aggression, k - 1, kDefaultAggression);
                 s.attention = ai_tuning_.attention(r.skill);
@@ -199,6 +210,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     roads_ = load_road_network(trackb);
     race_->set_roads(&roads_);
     set_opponent_pace(setup.seed);
+    if (drives_over_car(setup) && racers_[0].ai) follow_racing_line(0, kFastestLine, kBestSkill, setup.seed);
     lap_times_ = LapTimeTable(roads_, *race_, racers_[0].vehicle->performance_class());
     for (size_t p = 0; setup.mode == DriveMode::Drift && p < humans_; ++p) {
         const Vehicle& me = *racers_[p].vehicle;
@@ -237,18 +249,20 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     race_->start();
 }
 
-// The player's car with -autodrive keeps the own corner limit of AiDriver.
+// The player's car with -autodrive keeps the own corner limit of AiDriver, unless it is an over-car.
 void RaceSimulation::set_opponent_pace(uint32_t seed) {
-    for (size_t k = humans_; k < racers_.size(); ++k) {
-        SimRacer& r = racers_[k];
-        if (!r.ai) continue;
-        const int car_class = r.vehicle->performance_class();
-        r.pace = std::make_unique<RoadPace>(roads_, race_->route(), car_class);
-        const OpponentCar car{car_class, r.vehicle->info().dimensions.y * 0.5f};
-        const BranchChooser branches(ai_tuning_.shortcut_chance(r.skill), branch_seed(seed, k));
-        r.ai->follow_roads(OpponentPath(roads_, race_->route(), car, branches), car_class);
-        r.ai->set_pace(OpponentPace(*r.pace, ai_tuning_, r.skill, seed + uint32_t(k)));
-    }
+    for (size_t k = humans_; k < racers_.size(); ++k)
+        if (racers_[k].ai) follow_racing_line(k, racers_[k].vehicle->performance_class(), racers_[k].skill, seed);
+}
+
+// Drives racer k on a racing line of the track (0 fastest to 3), at the speeds the track gives for it.
+void RaceSimulation::follow_racing_line(size_t k, int line, int skill, uint32_t seed) {
+    SimRacer& r = racers_[k];
+    r.pace = std::make_unique<RoadPace>(roads_, race_->route(), line);
+    const OpponentCar car{line, r.vehicle->info().dimensions.y * 0.5f};
+    const BranchChooser branches(ai_tuning_.shortcut_chance(skill), branch_seed(seed, k));
+    r.ai->follow_roads(OpponentPath(roads_, race_->route(), car, branches), line);
+    r.ai->set_pace(OpponentPace(*r.pace, ai_tuning_, skill, seed + uint32_t(k)));
 }
 
 // Eigene Regel (Karten 3514, 3522): eine fahrbare Linie für alle KI-Autos des Rennens ab dem hintersten Startplatz
