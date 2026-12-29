@@ -44,7 +44,7 @@ uv run --no-project python -I tools/test.py -j 4 race_   # only the cases with r
 uv run --no-project python -I tools/test.py =race_same_everywhere
 ```
 
-`tools/test.py` starts every case as a process of its own, hidden and silent. All 802 cases with game data take about two and a half minutes with 5 processes on a Mac with 18 cores, and about 6 minutes with 16 processes on a busy Windows PC with 32 threads (18 minutes in one process there). `tools/build.py` and the `-t` of the build scripts for macOS and Linux use it too.
+`tools/test.py` starts every case as a process of its own, hidden and silent. All cases with game data (more than 800) take about two and a half minutes with 5 processes on a Mac with 18 cores, and about two and a half minutes with 16 processes on a Windows PC with 32 threads, longer when it is busy (18 minutes in one process there). `tools/build.py` and the `-t` of the build scripts for macOS and Linux use it too.
 
 - Every worker has a copy of the test program in `.local/shard-<n>/`, because the program puts its temp folder beside itself. So start only one run per work tree.
 - The cases `net_*`, `online_*`, `lobby*` and `*lan_*` may share network ports, they run one after another.
