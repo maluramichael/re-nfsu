@@ -41,10 +41,9 @@ private:
     std::unique_ptr<DriftPlanner> drift_;
     std::unique_ptr<RoadPlanner> rescue_;  // Drift: holt das festgefahrene Auto heraus
     bool rescuing_ = false;
-    float rescue_until_ = 0;  // gefahrene Meter auf der Route, bis dahin fährt rescue_
-    Vec3 last_position_;
-    bool has_position_ = false;
-    float best_distance_ = 0;  // gefahrene Meter auf der Route (Runde + Anteil)
+    float rescue_until_ = 0;      // gefahrene Meter auf der Route, bis dahin fährt rescue_
+    double last_reset_hold_ = 0;  // s, Race::reset_hold in the last frame
+    float best_distance_ = 0;     // gefahrene Meter auf der Route (Runde + Anteil)
     float stalled_for_ = 0;
     float respot_wait_ = 0;
     int respots_ = 0;

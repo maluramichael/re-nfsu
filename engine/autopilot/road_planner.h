@@ -25,10 +25,15 @@ private:
         float offset = 0;  // m neben der Linie
         float pace = 1;    // Anteil am erlaubten Tempo
         int reverse = 0;   // rückwärts: -1 oder +1 Lenken, 2 gerade
+        int steps = 48;    // physics steps (0.8 s) the probe drives it before it goes back to the line
     };
     VehicleControls controls(const Vehicle& car, int index, const Plan& plan) const;
     // Wert einer Probefahrt: gefahrene Meter und Tempo am Ende, abzüglich Wänden, Hindernissen und Abkommen.
     float probe(Vehicle car, int index, const Plan& plan) const;
+    // The value of every plan from where the car is now.
+    std::vector<float> probe_all(const std::vector<Plan>& plans) const;
+    // Adds ways backwards to plans and scores when every plan so far ends in a reset zone.
+    void try_backing_off(std::vector<Plan>& plans, std::vector<float>& scores) const;
     bool in_reset_zone(Vec3 p) const;
 
     const RaceSimulation& sim_;

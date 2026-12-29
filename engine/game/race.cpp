@@ -364,7 +364,7 @@ bool Race::test_wrong_way(int i, const VehicleState& s) {
             route_heading = sim::atan2(zone->dir_y, zone->dir_x);
         } else if (zone->z_limit == 0.0f || s.position.z < zone->z_limit) {
             // Rücksetzzone greift (0x427ed0); keine Falschfahrt in diesem Bild.
-            if (clock_ - last_reset_[i] >= kResetHold) {
+            if (reset_hold(static_cast<size_t>(i)) <= 0) {
                 StartPose pose;
                 if (zone->type == ZoneResetToTarget) {
                     pose.position = {zone->target_x, zone->target_y,
@@ -506,8 +506,12 @@ bool Race::request_reset(int racer, const VehicleState& state) {
     return request_reset_to(racer, reset_pose({state.position, here.distance}));
 }
 
+double Race::reset_hold(size_t racer) const {
+    return kResetHold - (clock_ - last_reset_.at(racer));
+}
+
 bool Race::request_reset_to(int racer, const StartPose& pose) {
-    if (clock_ - last_reset_.at(size_t(racer)) < kResetHold) return false;
+    if (reset_hold(static_cast<size_t>(racer)) > 0) return false;
     last_reset_[size_t(racer)] = clock_;
     emit(RaceEventType::Reset, racer, 0, race_time_, pose);
     return true;

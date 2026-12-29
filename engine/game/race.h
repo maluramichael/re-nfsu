@@ -174,6 +174,8 @@ public:
     // Dasselbe mit vorgegebener Pose: 0x4314a0 setzt ein Auto mit Pfad über 0x427f70 auf seinen Pfad (Caliko06
     // docs/re/reset_causes.md, "Which function the player's reset runs"). Die KI nimmt ihre eigene Linie.
     bool request_reset_to(int racer, const StartPose& pose);
+    // Seconds until a reset zone or the reset key works again for this racer, 0 or less when it does.
+    double reset_hold(size_t racer) const;
     // Player__ResetToRoute 0x4314a0: the node of the road on the level of the car, in the direction of the race.
     StartPose reset_pose(const RoutePlace& car) const;
 

@@ -87,6 +87,8 @@ bool RacePilot::wants_respot(float dt) {
     const RacerStatus& me = sim_.race().racer(0);
     const float driven = me.progress * sim_.race().route().length();
     respot_wait_ -= dt;
+    // Backing out of a dead end is no lost ground: what counts is how far he gets from there. The time runs on.
+    best_distance_ = (std::min)(best_distance_, driven);
     if (driven > best_distance_ + kStallDistance) {
         best_distance_ = driven;
         stalled_for_ = 0;
@@ -100,12 +102,11 @@ bool RacePilot::wants_respot(float dt) {
 }
 
 ActionState RacePilot::drive(float dt) {
-    const Vehicle& car = *sim_.racer(0).vehicle;
     const RacerStatus& me = sim_.race().racer(0);
-    // Zurückgesetzt (von uns oder vom Rennen): der Fahrer beginnt an der neuen Stelle.
-    const Vec3 p = car.position();
-    const Vec3 moved = p - last_position_;
-    if (has_position_ && dot(moved, moved) > 225.0f + car.speed() * car.speed() * dt * dt * 4.0f) {
+    // Reset (by us or by the race): the driver starts anew from there. The wait for the next reset only ever grows when
+    // there was one. The distance does not show it, a reset can move the car by a few metres only.
+    const double reset_hold = sim_.race().reset_hold(0);
+    if (reset_hold > last_reset_hold_) {
         if (road_) road_->reset();
         if (drift_) {
             drift_->reset();
@@ -115,8 +116,7 @@ ActionState RacePilot::drive(float dt) {
         best_distance_ = me.progress * sim_.race().route().length();
         stalled_for_ = 0;
     }
-    last_position_ = p;
-    has_position_ = true;
+    last_reset_hold_ = reset_hold;
     if (me.finished) return ActionState{};
     if (sim_.drag()) return drive_drag(dt);
     if (sim_.race().state() != RaceState::Running) return ActionState{};

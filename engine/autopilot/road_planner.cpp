@@ -12,7 +12,6 @@ namespace {
 
 constexpr float kStep = RaceSimulation::kStep;
 constexpr float kReplan = 0.2f;     // s zwischen zwei Entscheidungen
-constexpr int kHeadSteps = 48;      // 0,8 s die probierte Wahl
 constexpr int kProbeSteps = 210;    // 3,5 s Vorausschau
 constexpr float kStation = 5.0f;    // m zwischen zwei Linienpunkten (game/racing_line)
 constexpr float kLineRoom = 5.0f;   // m neben der Linie ohne Abzug
@@ -28,6 +27,9 @@ constexpr Style kStyles[] = {{1.0f, 1.0f}, {1.6f, 1.2f}, {1.3f, 1.2f}, {1.6f, 1.
 constexpr float kYawDamping = 0.25f;
 constexpr float kSlipLift = 0.15f;  // rad Schwimmwinkel
 constexpr float kCounterSlip = 0.35f;
+constexpr float kLost = 500.0f;         // penalty of a probe that ends in a reset zone or falls out of the world
+constexpr int kBackOffSteps = 96;       // 1.6 s, a rolling car has to stop first
+constexpr float kReverseBelow = 10.0f;  // m/s, faster than a car rolls after a reset (0x427c50: 8 m/s)
 
 }  // namespace
 
@@ -99,13 +101,14 @@ float RoadPlanner::probe(Vehicle car, int index, const Plan& plan) const {
     int contacts = 0;
     const Route& route = sim_.race().route();
     const int n = int(line_.points.size());
+    const auto zones_wait = float(sim_.race().reset_hold(0));  // s
     float penalty = 0, travelled = 0;
     int at = index;
     car.set_pre_race(false);
     for (int i = 0; i < kProbeSteps; ++i) {
         // Die probierte Wahl für das erste Stück, danach wieder der Linie nach.
         Plan now = plan;
-        if (i >= kHeadSteps) now = Plan{plan.reverse != 0 ? 0.0f : plan.offset * 0.5f, tail_, 0};
+        if (i >= plan.steps) now = Plan{plan.reverse != 0 ? 0.0f : plan.offset * 0.5f, tail_, 0};
         car.step(controls(car, at, now), kStep);
         // Wände kosten nichts extra: das Tempo, das sie nehmen, steckt schon in der Probefahrt. Mit Strafe fuhr er an
         // Engstellen vorsichtig und war auf den Zeitfahrten bis 15 s langsamer.
@@ -118,14 +121,14 @@ float RoadPlanner::probe(Vehicle car, int index, const Plan& plan) const {
         travelled += float(ahead) * kStation;
         if (i % 6 != 5) continue;
         const Vec3 p = car.position();
-        if (in_reset_zone(p) || (car.velocity().z < -25.0f && car.wheels_on_ground() == 0)) {
-            penalty += 500.0f;
+        const float t = float(i) * kStep;
+        if ((t >= zones_wait && in_reset_zone(p)) || (car.velocity().z < -25.0f && car.wheels_on_ground() == 0)) {
+            penalty += kLost;
             break;
         }
         const Vec3 d = line_.points[size_t(at)].pos - p;
         penalty += 0.15f * (std::max)(0.0f, sim::hypot(d.x, d.y) - kLineRoom);
         // Verkehr und die anderen Rennautos, mit gleichem Tempo weitergedacht.
-        const float t = float(i) * kStep;
         const RouteSample me = route.project(p);
         auto meet = [&](float distance, float lateral, float height, float half_length, float half_width) {
             if (std::fabs(height - p.z) > 4.0f) return;
@@ -148,6 +151,26 @@ float RoadPlanner::probe(Vehicle car, int index, const Plan& plan) const {
     return travelled + fine + car.forward_speed() - penalty;  // 1 m/s am Ende zählt wie 1 m
 }
 
+std::vector<float> RoadPlanner::probe_all(const std::vector<Plan>& plans) const {
+    const Vehicle& car = *sim_.racer(0).vehicle;
+    std::vector<float> scores(plans.size());
+    parallel_probes(plans.size(), [&](size_t i) { scores[i] = probe(car, index_, plans[i]); });
+    return scores;
+}
+
+// A reset can put the car right in front of a reset zone and facing it (1004 in reverse at (1615, 229)). Every way
+// forward ends in the zone then, only backing off leads out.
+void RoadPlanner::try_backing_off(std::vector<Plan>& plans, std::vector<float>& scores) const {
+    const bool lost = *std::max_element(scores.begin(), scores.end()) < -0.5f * kLost;
+    if (!lost) return;
+    std::vector<Plan> away;
+    for (const int steps : {Plan{}.steps, kBackOffSteps})
+        for (const int steer : {-1, 1, 2}) away.push_back({0, 1, steer, steps});
+    const std::vector<float> more = probe_all(away);
+    plans.insert(plans.end(), away.begin(), away.end());
+    scores.insert(scores.end(), more.begin(), more.end());
+}
+
 VehicleControls RoadPlanner::drive(float dt) {
     const Vehicle& car = *sim_.racer(0).vehicle;
     index_ = nearest_line_point(line_, car.position(), index_, closed_);
@@ -163,10 +186,11 @@ VehicleControls RoadPlanner::drive(float dt) {
             for (const float offset : {-1.25f, 1.25f, -3.75f, 3.75f, -7.0f, 7.0f, 0.0f})
                 for (const float pace : {0.9f, 1.1f, 1.4f, 2.0f}) plans.push_back({offset, pace, 0});
         plans.push_back({0, 0.45f, 0});
-        if (slow_for_ > 0.5f || car.forward_speed() < -1.0f)
+        const bool stuck = slow_for_ > 0.5f || car.forward_speed() < -1.0f;
+        if (stuck)
             for (const int steer : {-1, 1, 2}) plans.push_back({0, 1, steer});
-        std::vector<float> scores(plans.size());
-        parallel_probes(plans.size(), [&](size_t i) { scores[i] = probe(car, index_, plans[i]); });
+        std::vector<float> scores = probe_all(plans);
+        if (!stuck && car.forward_speed() < kReverseBelow) try_backing_off(plans, scores);
         // Die bisherige Wahl steht vorn und hat einen kleinen Vorsprung: sonst pendelt der Fahrer zwischen gleich
         // guten.
         Plan best = plans.front();
