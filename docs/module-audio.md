@@ -132,6 +132,7 @@ NFS-6938, NFS-6942, NFS-6947. There is no factor on the whole mix. Each sound be
 - State 7 looks at the mode of the player (`[car+0x18]+0x60`): 6 is the jump camera, 7 the crash camera (0x426930, 0x4270c1), the same numbers as `ChaseCamera::special_mode()`. In split screen there are no such cameras here, so the state never comes.
 - State 9 changes only the music: 6300 of 32767. The other classes keep the level of the menu. The original only speaks in its menus, so the state never comes in a race.
 - Not built: 8 (pause, here everything is silent). State 0 is the menu with its streams at full level, 6 is not used.
+- Behind the pages after a race the sounds of the car are silent and the city goes on ([module-crowd.md](module-crowd.md#after-the-race)). The levels stay those of the moment the race ended.
 
 **Classes.** The volume is multiplied by the level of the class before it goes to the sound server (0x536c20, for hits 0x530740).
 

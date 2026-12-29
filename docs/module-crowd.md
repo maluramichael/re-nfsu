@@ -59,14 +59,16 @@ Race state 8 of the original (entered in 0x423f20, handler 0x424160) shows a sce
 | Race | Scene |
 |---|---|
 | split screen | 2322 |
-| one car on the track, so every drift race | 2326 |
+| one car on the track, so every drift race | 2322 won, 2326 lost |
 | track 1104 | 2322 won, 2323 lost |
 
+- **Won alone** (0x47bf1c): the word at 0x777cc0 is the place in the first row of the result table (rows of 0x15c bytes, the player first, count at +0xae0). 0x4ab900 builds the table when state 8 begins (called at 0x423f56, rows filled at 0x4ad210 and 0x4acd20). The place is that of the racer record (+0xa), for one car always 1, so a time trial shows 2322 even when the limit was missed. In a drift it is the place on the score board after the last lap (0x4acfd0). Caliko06's decompilation has the same word at 0x777cd0, its data lie 0x10 higher.
 - **Place**: a circuit uses the marker of its start line, an open route `ForwardFinishLine` or `BackwardFinishLine` (0x47cac0). The scene is turned by half a turn (0x47cb50), so its y points against the driving direction.
-- **Cars** (0x47c160): `ZPM_Car1` to `ZPM_Car4` go to the cars in the order of the result. A single player always gets `ZPM_Car1`, the cars that were faster move down by one. Afterwards a car stays where its clip ends. A car without a clip for place and heading stays where it was when the race ended (0x47c310): in 2325 and 2326 everybody but the player, in 2320 and 2321 one car. Cars that were knocked out are there as well (guess, the original was not checked for it).
+- **Cars** (0x47c160): `ZPM_Car1` to `ZPM_Car4` go to the cars in the order of the result. A single player always gets `ZPM_Car1`, the cars that were faster move down by one. Afterwards a car stays where its clip ends. A car without a clip for place and heading stays where it was when the race ended (0x47c310): in 2325 and 2326 everybody but the player, in 2320 and 2321 one car. Cars that were knocked out are there as well: 0x47c160 gives every car of the race a clip by its place and 0x47c310 loads them, neither tests the state of a car.
 - **Camera**: one cut. At its end the original goes on from frame +0x78. In 2321 and 2323 that is frame 249 of 551, in the others the last one. From there on the camera moves less than 2 mm, so here it stays on the last picture.
 - **People**: they play from frame 0 and have no end.
 - **Traffic** is hidden in the scenes before and after a race (0x59b710).
+- **Sound**: the sounds of engine and exhaust (0x526aa0), tyres (0x527c60), turbo (0x5283f0) and road noise (0x52a780) set their volume to 0 while the race state ([0x7361e8], set at 0x421b10) is 8. State 8 does not pause the sound (0x51ee20 is not called) and the sounds of the city have no such test, so the city is heard behind the pages, with the camera of the scene as listener. Here the other sounds of the car are silent too (own rule: nothing in the standing scene sets them off).
 
 The simulation stands still behind the pages and stand-ins of the cars take part, so the race is not touched. A race between games shows no such scene, because the others may still be driving (own rule).
 
@@ -103,6 +105,4 @@ Types 17, 20 and 21 cut the keys into blocks of `1 << shift`: one key with 16 bi
 
 ## Open
 
-- A player alone gets scene 2322 instead of 2326 after the race if the word at 0x777cd0 is 1 (0x47bf1c). What it means is not known, here it is always 2326.
-- After the race the engines are silent, the original was not checked for it.
 - Whether the original adds the height of the ground for each figure: the flag +0x71 of 0x579c00 is 0 in the constructor, so the height of the line counts for all.

@@ -235,6 +235,16 @@ void GameAudio::race_frame(const audio::RaceSoundInput& in, const audio::EngineF
     if (train_) train_->update(in);
 }
 
+void GameAudio::results_frame(const audio::RaceSoundInput& city, float dt) {
+    audio::RaceSoundInput silent;
+    silent.paused = true;
+    audio::EngineFrame engines;
+    engines.paused = true;
+    if (race_) race_->execute(race_sounds_.update(silent, dt));
+    if (engines_) engines_->update(engines, dt);
+    if (ambience_) ambience_->update(city, dt);
+}
+
 std::shared_ptr<audio::Voice> GameAudio::play_movie(std::shared_ptr<const audio::PcmSound> sound) {
     stop_all();
     // A film has one sound track with its music in it: without music (no music_) the films are silent.

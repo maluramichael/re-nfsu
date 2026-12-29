@@ -561,11 +561,15 @@ void RaceSession::update(float dt) {
             update_results(dt);
         if (post_ && scene_) play_scene(dt);
         if (net_race_) clock_ += update_net_race({}, dt);
-        audio::RaceSoundInput silent;
-        silent.paused = true;  // Fahrgeräusche schweigen, die Musik läuft weiter
-        audio::EngineFrame engines;
-        engines.paused = true;
-        ctx_.audio.race_frame(silent, engines, dt);
+        if (paused_) {
+            audio::RaceSoundInput silent;
+            silent.paused = true;  // the sounds of the race are silent, the music goes on
+            audio::EngineFrame engines;
+            engines.paused = true;
+            ctx_.audio.race_frame(silent, engines, dt);
+        } else {
+            play_end_sounds(dt);
+        }
         update_feedback(dt);
         update_hud(dt);
         return;

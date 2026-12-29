@@ -27,7 +27,7 @@ struct RaceEnd {
     int track_id = 0;
     size_t racers = 1;
     size_t humans = 1;
-    int place = 0;  // of the first player, 1 = won
+    int place = 0;  // of the first player in the result table (for a drift on the score board), 1 = won
 };
 // Which scene plays after the race: a random one of the list for won or lost, some races have a fixed one (0x47bed0).
 std::optional<int> choose_end_scene(const RaceSceneLists& lists, const RaceEnd& end, uint32_t seed);

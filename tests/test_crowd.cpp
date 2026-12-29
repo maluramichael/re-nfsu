@@ -161,7 +161,8 @@ NFSU_TEST(crowd_end_scene_choice) {
     };
     check(seen({1001, 4, 1, 1}) == std::set<int>{2320, 2324}, "won: every scene of list 10");
     check(seen({1001, 4, 1, 2}) == std::set<int>{2321, 2325}, "lost: every scene of list 11");
-    check(seen({1301, 1, 1, 1}) == std::set<int>{2326}, "alone on the track");
+    check(seen({1301, 1, 1, 1}) == std::set<int>{2322}, "alone on the track, place 1 in the result table");
+    check(seen({1301, 1, 1, 2}) == std::set<int>{2326}, "alone and beaten on the score board of a drift");
     check(seen({1001, 2, 2, 2}) == std::set<int>{2322}, "split screen");
     check(seen({1104, 4, 1, 1}) == std::set<int>{2322} && seen({1104, 4, 1, 4}) == std::set<int>{2323},
           "track 1104 has scenes of its own");

@@ -95,6 +95,8 @@ public:
     void start_race(const RaceSoundSetup& setup);
     // Je Bild im Rennen (auch in der Pause, in.paused).
     void race_frame(const audio::RaceSoundInput& in, const audio::EngineFrame& engines, float dt);
+    // Behind the pages after a race: the sounds of the cars are silent, the city is heard at city.position.
+    void results_frame(const audio::RaceSoundInput& city, float dt);
     // Fahrgeräusche aus (Rennen verlassen); Musik und der letzte Menüton laufen weiter.
     void end_race();
     void stop_all();

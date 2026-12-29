@@ -18,7 +18,7 @@ constexpr double kFigureSpeed = 0.5;     // 0x6cc7dc, in 0x579750 for a clip tha
 constexpr size_t kHipBone = 1;           // "Pelvis", 0x591e40 moves box and light of a figure along with it
 
 // Scenes that do not come from a list, set at 0x68a7b0 to 0x68a7f0.
-constexpr int kEndSceneAlone = 2326, kEndSceneSplitScreen = 2322;
+constexpr int kEndSceneAloneWon = 2322, kEndSceneAloneLost = 2326, kEndSceneSplitScreen = 2322;
 constexpr int kTrackWithFixedEnd = 1104, kFixedWonScene = 2322, kFixedLostScene = 2323;
 
 int random_scene(const std::vector<int>& scenes, uint32_t seed) {
@@ -51,7 +51,8 @@ std::optional<int> choose_start_scene(const RaceSceneLists& lists, size_t racers
 std::optional<int> choose_end_scene(const RaceSceneLists& lists, const RaceEnd& end, uint32_t seed) {
     const bool won = end.place == 1;
     if (end.humans > 1) return kEndSceneSplitScreen;
-    if (end.racers == 1) return kEndSceneAlone;
+    // 0x47bf1c reads the place in the first row of the result table (0x777cc0).
+    if (end.racers == 1) return won ? kEndSceneAloneWon : kEndSceneAloneLost;
     if (end.track_id == kTrackWithFixedEnd) return won ? kFixedWonScene : kFixedLostScene;
     const std::vector<int>& scenes = lists.lists[won ? kWonScenes : kLostScenes];
     if (scenes.empty()) return std::nullopt;

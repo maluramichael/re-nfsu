@@ -119,6 +119,7 @@ private:
     void end_start_scene();
     // The scene at the finish line behind the pages after the race, race_end_scene.cpp.
     void begin_end_scene();
+    void play_end_sounds(float dt);
     std::vector<size_t> end_scene_places() const;
     bool car_shown(size_t racer) const;
     const Vehicle& shown_vehicle(size_t racer) const;
