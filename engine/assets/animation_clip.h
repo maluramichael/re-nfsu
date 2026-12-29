@@ -3,6 +3,7 @@
 // 0xe34010 in Tracks/STREAM*.BUN, loaded by AnimBank_DynamicLoad 0x47af20 (Speed.exe 1.4). The packed keys are
 // described in docs/module-crowd.md.
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,5 +35,9 @@ struct AnimationClip {
 // Every combination (type 15) of the packings 10, 11, 17, 20 and 21, all that the start scenes use. Clips with other
 // parts are left out. Throws on broken data.
 std::vector<AnimationClip> load_animation_clips(const ChunkFile& file);
+
+// One clip by the string_hash of its name, also one that is a single packing and no combination (the way of the train).
+// Nothing if the file has no such clip or it uses another packing.
+[[nodiscard]] std::optional<AnimationClip> load_animation_clip(const ChunkFile& file, uint32_t name_hash);
 
 }  // namespace nfsu

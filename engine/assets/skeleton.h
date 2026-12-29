@@ -33,6 +33,9 @@ struct Skeleton {
 // Every skeleton of the file. Throws on broken data.
 std::vector<Skeleton> load_skeletons(const ChunkFile& file);
 
+// Matrix of one bone, row vectors, from its pose_channel::kPerBone channels (0x627d80).
+Mat4 bone_matrix(const float* channels);
+
 // Space of each bone -> space of the figure, in the pose (0x628b30).
 std::vector<Mat4> bone_frames(const Skeleton& skeleton, const Pose& pose);
 

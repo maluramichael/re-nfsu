@@ -39,6 +39,7 @@
 #include "assets/track.h"
 #include "assets/track_data.h"
 #include "assets/track_stream.h"
+#include "assets/train.h"
 #include "audio/sound_bank.h"
 #include "audio/sound_patch.h"
 #include "check.h"
@@ -117,6 +118,10 @@ const std::vector<ChunkReader>& chunk_readers() {
          [](const ChunkFile& f) {
              for (const CollisionShape& shape : load_collision_shapes(f))
                  ConvexHull::from_mesh(shape.points, shape.neighbours);
+         }},
+        {"train",
+         [](const ChunkFile& f) {
+             if (has_train(f)) (void)load_train(f, f);
          }},
         {"characters", [](const ChunkFile& f) { CharacterRoster::load(f); }},
         {"collision", [](const ChunkFile& f) { CollisionData::load(f); }},

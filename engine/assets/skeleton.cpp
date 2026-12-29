@@ -14,27 +14,6 @@ constexpr size_t kFirstBone = 0x10, kBoneSize = 0x70;
 // The files hold the rest pose in centimetres, the clips and the models are in metres.
 constexpr float kMetresPerUnit = 0.01f;
 
-// Row vectors, as 0x627d80 builds it.
-Mat4 bone_matrix(const float* channels) {
-    const float* s = channels + pose_channel::kScale;
-    const float* q = channels + pose_channel::kRotation;
-    const float* t = channels + pose_channel::kTranslation;
-    const float x = q[0], y = q[1], z = q[2], w = q[3];
-    Mat4 m;
-    m.m[0][0] = (1 - 2 * (y * y + z * z)) * s[0];
-    m.m[0][1] = 2 * (x * y + z * w) * s[0];
-    m.m[0][2] = 2 * (x * z - y * w) * s[0];
-    m.m[1][0] = 2 * (x * y - z * w) * s[1];
-    m.m[1][1] = (1 - 2 * (x * x + z * z)) * s[1];
-    m.m[1][2] = 2 * (y * z + x * w) * s[1];
-    m.m[2][0] = 2 * (x * z + y * w) * s[2];
-    m.m[2][1] = 2 * (y * z - x * w) * s[2];
-    m.m[2][2] = (1 - 2 * (x * x + y * y)) * s[2];
-    for (int i = 0; i < 3; ++i) m.m[3][i] = t[i];
-    m.m[3][3] = 1;
-    return m;
-}
-
 Mat4 invert_rigid(const Mat4& m) {
     Mat4 r = Mat4::identity();
     for (int i = 0; i < 3; ++i) {
@@ -76,6 +55,26 @@ Skeleton read_skeleton(const EaglObject& object, const std::string& file) {
 }
 
 }  // namespace
+
+Mat4 bone_matrix(const float* channels) {
+    const float* s = channels + pose_channel::kScale;
+    const float* q = channels + pose_channel::kRotation;
+    const float* t = channels + pose_channel::kTranslation;
+    const float x = q[0], y = q[1], z = q[2], w = q[3];
+    Mat4 m;
+    m.m[0][0] = (1 - 2 * (y * y + z * z)) * s[0];
+    m.m[0][1] = 2 * (x * y + z * w) * s[0];
+    m.m[0][2] = 2 * (x * z - y * w) * s[0];
+    m.m[1][0] = 2 * (x * y - z * w) * s[1];
+    m.m[1][1] = (1 - 2 * (x * x + z * z)) * s[1];
+    m.m[1][2] = 2 * (y * z + x * w) * s[1];
+    m.m[2][0] = 2 * (x * z + y * w) * s[2];
+    m.m[2][1] = 2 * (y * z - x * w) * s[2];
+    m.m[2][2] = (1 - 2 * (x * x + y * y)) * s[2];
+    for (int i = 0; i < 3; ++i) m.m[3][i] = t[i];
+    m.m[3][3] = 1;
+    return m;
+}
 
 std::vector<Skeleton> load_skeletons(const ChunkFile& file) {
     std::vector<Skeleton> out;

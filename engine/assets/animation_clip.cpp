@@ -33,8 +33,18 @@ std::optional<AnimationClip> read_combination(ByteView data, size_t at) {
     return clip;
 }
 
+// A clip that is one packing alone has as many frames as its longest track has keys.
+std::optional<AnimationClip> read_single(ByteView data, size_t at) {
+    AnimationClip clip;
+    if (!clip_codec::append_tracks(data, at, clip.tracks)) return std::nullopt;
+    for (const ClipTrack& track : clip.tracks) clip.frames = std::max(clip.frames, uint32_t(track.key_count()));
+    return clip;
+}
+
+// Calls use(data, place of the clip, name) for every clip of a bank.
 // Bank: +4 number of clips, +0xc list of the clips, +0x10 list of their names.
-void read_bank(const EaglObject& object, const std::string& file, std::vector<AnimationClip>& out) {
+template <typename Use>
+void walk_bank(const EaglObject& object, const std::string& file, const Use& use) {
     const EaglObject::Symbol* bank = object.find("__AnimationBank:::");
     if (!bank) throw std::runtime_error(file + ": animation bank without its symbol");
     const ByteView data = object.data();
@@ -42,14 +52,21 @@ void read_bank(const EaglObject& object, const std::string& file, std::vector<An
     const size_t clips = data.read<uint32_t>(size_t(bank->value) + 0x0c);
     const size_t names = data.read<uint32_t>(size_t(bank->value) + 0x10);
     for (size_t i = 0; i < count; ++i) {
-        const size_t at = data.read<uint32_t>(clips + i * 4);
-        if (data.read<uint16_t>(at) != kCombination) continue;
-        std::optional<AnimationClip> clip = read_combination(data, at);
-        if (!clip) continue;
-        clip->name = string_at(data, data.read<uint32_t>(names + i * 4));
-        clip->name_hash = string_hash(clip->name);
-        out.push_back(std::move(*clip));
+        use(data, data.read<uint32_t>(clips + i * 4), string_at(data, data.read<uint32_t>(names + i * 4)));
     }
+}
+
+template <typename Use>
+void walk_banks(const ChunkFile& file, const Use& use) {
+    file.walk([&](const Chunk& c, int) {
+        if (c.id != kBankChunk) return;
+        walk_bank(EaglObject(c.aligned_payload(file.bytes(), 0x10), file.name()), file.name(), use);
+    });
+}
+
+void set_name(AnimationClip& clip, const std::string& name) {
+    clip.name = name;
+    clip.name_hash = string_hash(name);
 }
 
 }  // namespace
@@ -77,9 +94,22 @@ void AnimationClip::sample(double frame, Pose& pose) const {
 
 std::vector<AnimationClip> load_animation_clips(const ChunkFile& file) {
     std::vector<AnimationClip> out;
-    file.walk([&](const Chunk& c, int) {
-        if (c.id != kBankChunk) return;
-        read_bank(EaglObject(c.aligned_payload(file.bytes(), 0x10), file.name()), file.name(), out);
+    walk_banks(file, [&](ByteView data, size_t at, const std::string& name) {
+        if (data.read<uint16_t>(at) != kCombination) return;
+        std::optional<AnimationClip> clip = read_combination(data, at);
+        if (!clip) return;
+        set_name(*clip, name);
+        out.push_back(std::move(*clip));
+    });
+    return out;
+}
+
+std::optional<AnimationClip> load_animation_clip(const ChunkFile& file, uint32_t name_hash) {
+    std::optional<AnimationClip> out;
+    walk_banks(file, [&](ByteView data, size_t at, const std::string& name) {
+        if (out || string_hash(name) != name_hash) return;
+        out = data.read<uint16_t>(at) == kCombination ? read_combination(data, at) : read_single(data, at);
+        if (out) set_name(*out, name);
     });
     return out;
 }
