@@ -444,6 +444,9 @@ void CarEffects::update(const CarFxInput& car, float dt) {
             st.backfire_armed = false;
         }
     }
+
+    // Purge (0x428f3c..0x428faf): nitrous that burns before the start also blows off beside the bonnet.
+    if (car.nitro && car.before_start) emit(CarFx::NosBlowoff, car, 1.0f, surface::Road, -1, nullptr);
 }
 
 void CarEffects::break_glass(const std::string& group, const Mat4& frame, Vec3 velocity, float strength) {

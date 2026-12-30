@@ -28,8 +28,7 @@ Graphics | Detail levels of the original graphics page | -
 Graphics | Car shadow grows and fades in a jump | car_render_shadow_height
 Graphics | Car lights and particles in the wet road and the paint reflection | effects_reflected_car_lights,effects_cube_map_lamps,world_reflection_view_rules
 Graphics | Car lights: none on lamps tried on in the garage, none below 4 pixels, own flames hidden from inside | garage_tried_lamps,effects_small_cars_without_lights,effects_flames_from_inside
-# NFS-7665
-Graphics | Nitrous blow-off | -
+Graphics | Nitrous blow-off | effects_nitrous_blowoff
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect
 Display | Window, borderless and Alt+Enter | display_window_modes,display_alt_enter_and_keys
 Display | Blurred or black borders around the menu | display_borders

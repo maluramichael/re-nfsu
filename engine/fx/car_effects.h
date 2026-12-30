@@ -83,7 +83,8 @@ struct CarFxInput {
     int ground_surface = surface::Road;        // GroundQuery__FindSurfaceBelow unter car+0x60 (0x428a3c)
     float camera_distance = 0;                 // Argument von 0x4286a0 (Abstand zur Kamera, 0x421400)
     bool human = true;                         // car+0x3d8 == 1
-    bool nitro = false;                        // Nitro aktiv (0x428dfe..0x428e5e)
+    bool nitro = false;                        // nitrous is burning (0x428dfe..0x428e5e)
+    bool before_start = false;                 // race state 0 to 3 (*[0x736194]): the race is not running yet
     float gear = 1;                            // Gang, +0.5 während des Schaltens ((car+0x10)+0x14, +0x40)
     float rpm = 0, idle_rpm = 0, max_rpm = 1;  // car+0x3e0, CarTypeInfo +0x1f0/+0x1f8
     std::vector<Mat4> exhausts;                // exhaust markers in car space (position list 10)

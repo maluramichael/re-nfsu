@@ -318,6 +318,32 @@ CarFxInput standing_car() {
 
 }  // namespace
 
+NFSU_TEST_DATA(effects_nitrous_blowoff) {
+    const auto defs = load_defs(game_dir);
+    const auto with_group = [&](CarFx kind) {
+        return std::count_if(defs.begin(), defs.end(),
+                             [&](const ParticleEmitterDef& d) { return d.group == car_fx_name(kind); });
+    };
+    check(with_group(CarFx::NosBlowoff) == 2, "two emitters blow off nitrous, left and right");
+    check(with_group(CarFx::ExhaustSmoke) == 0 && with_group(CarFx::ExhaustBlowoff) == 0,
+          "the game has no data for the two exhaust kinds");
+
+    // The car has no exhaust markers, so the nitrous flame adds no particles of its own.
+    const auto particles_after_one_second = [&](bool nitro, bool before_start) {
+        ParticleSystem sys;
+        sys.set_viewers({{0, 0, 0}});
+        CarEffects fx(defs, sys);
+        CarFxInput car = standing_car();
+        car.nitro = nitro;
+        car.before_start = before_start;
+        for (int i = 0; i < 60; ++i) fx.update(car, 1.0f / 60);
+        return sys.particle_count();
+    };
+    check(particles_after_one_second(true, true) > 0, "nitrous before the start blows off");
+    check(particles_after_one_second(false, true) == 0, "no nitrous, no blow-off");
+    check(particles_after_one_second(true, false) == 0, "nitrous in the race does not blow off");
+}
+
 NFSU_TEST_DATA(effects_world_emitters) {
     const auto global = load_defs(game_dir);
     ParticleSystem sys;
