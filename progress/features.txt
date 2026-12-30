@@ -25,8 +25,7 @@ Race | Countdown as long as the start scene says | start_scene_countdown_step,st
 Graphics | Brake discs, hood and spoiler paint, door lines of body kits | car_brake_mount,car_brake_discs,car_door_line_of_body_kits,car_hood_spoiler_layer_has_no_data
 # NFS-7668
 Graphics | Detail levels of the original graphics page | -
-# NFS-7657
-Graphics | Car shadow grows and fades in a jump | -
+Graphics | Car shadow grows and fades in a jump | car_render_shadow_height
 # NFS-7659
 Graphics | Car lights and particles in the wet road and the paint reflection | -
 # NFS-7660

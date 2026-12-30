@@ -1,11 +1,13 @@
 // Auto-Darstellung nach car.efx: Lichtaufbau (Kugelflächenfunktionen), Materialkonstanten, Cubemap-Seiten, Lackhaut.
 // Erwartungswerte aus dem Disassembly von Speed.exe (Speicherabbild) und dem Dekompilat von Caliko06.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "assets/car_parts.h"
 #include "assets/chunk.h"
@@ -13,12 +15,18 @@
 #include "assets/texture_flags.h"
 #include "assets/texture_pack.h"
 #include "check.h"
+#include "core/background.h"
 #include "core/file.h"
 #include "core/hash.h"
 #include "gfx/car_environment.h"
 #include "gfx/car_lighting.h"
 #include "gfx/car_skin.h"
+#include "gfx/device.h"
+#include "gfx/texture_cache.h"
+#include "physics/ground.h"
+#include "platform/window.h"
 #include "scene/car_model.h"
+#include "wait_for_frame.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -269,4 +277,73 @@ NFSU_TEST(car_render_mesh_flag_census) {
                 std::printf("  RX7 Rad: Nabe (%.3f %.3f %.3f) Radius %.3f Breite %.3f Spur %.3f\n", w.hub.x, w.hub.y,
                             w.hub.z, w.radius, w.width, w.track);
     check(true, "Bestand ausgegeben");
+}
+
+namespace {
+
+// The shadow in a picture: how wide it is and how dark its darkest pixel is.
+struct ShadowLook {
+    int width = 0;     // px
+    int darkness = 0;  // 255 minus the green of the darkest pixel
+};
+
+ShadowLook measure_shadow(const std::vector<uint8_t>& bgra, int width) {
+    constexpr int kVisible = 3;  // of 255
+    ShadowLook look;
+    int left = width, right = -1;
+    for (size_t i = 0; i * 4 < bgra.size(); ++i) {
+        const int dark = 255 - bgra[i * 4 + 1];
+        look.darkness = std::max(look.darkness, dark);
+        if (dark < kVisible) continue;
+        left = std::min(left, static_cast<int>(i) % width);
+        right = std::max(right, static_cast<int>(i) % width);
+    }
+    look.width = std::max(0, right - left + 1);
+    return look;
+}
+
+}  // namespace
+
+NFSU_TEST_DATA(car_render_shadow_height) {
+    // Render 0x56ee20: size times 0.75 h + 1, alpha up.z * (1 - h) * 0x72, h = 1 at 3 m above the ground.
+    set_background_mode();
+    constexpr bool kShown = false;
+    Window window("nfsu test car shadow", 640, 480, kShown);
+    Device device(window.handle(), window.width(), window.height());
+    TextureCache textures(device.get());
+    const CarCatalog& catalog = render_catalog(game_dir);
+    catalog.upload_textures(textures);
+    // Without its pieces the car is only its shadow, the box of the car stays.
+    CarAssembly assembly = assemble_car(catalog, "RX7");
+    assembly.pieces.clear();
+    const CarModel car(device.get(), textures, assembly);
+
+    const FlatGround ground;
+    CarScene scene;
+    scene.ground = &ground;
+    scene.view = Mat4::look_at({0, 0, 60.0f}, {0, 0, 0}, {0, 1, 0});
+    scene.projection = Mat4::perspective(0.15f, 640.0f / 480.0f, 1.0f, 100.0f);
+    auto shadow_at = [&](float height) {
+        CarPose pose;
+        pose.body.m[3][2] = car.ground_offset() + height;
+        nfsu::test::begin_frame_when_ready(window, device, 0xffffffff);
+        car.draw(device.get(), textures, scene, pose);
+        device.end_frame();
+        std::vector<uint8_t> bgra;
+        check(device.read_back_buffer(bgra), "picture read back");
+        return measure_shadow(bgra, window.width());
+    };
+
+    const ShadowLook ground_look = shadow_at(0), springs = shadow_at(0.01f), jump = shadow_at(1.0f),
+                     gone = shadow_at(3.0f);
+    const std::string found = "width " + std::to_string(ground_look.width) + " -> " + std::to_string(jump.width) +
+                              " px, darkness " + std::to_string(ground_look.darkness) + " -> " +
+                              std::to_string(jump.darkness);
+    check(ground_look.width > 100 && ground_look.darkness > 50, "a car on the ground has a shadow: " + found);
+    check(springs.width == ground_look.width && springs.darkness == ground_look.darkness,
+          "the travel of the springs changes nothing");
+    check(approx(float(jump.width) / float(ground_look.width), 1.25f, 0.03f), "1 m up: a quarter larger, " + found);
+    check(approx(float(jump.darkness) / float(ground_look.darkness), 2.0f / 3.0f, 0.03f),
+          "1 m up: a third paler, " + found);
+    check(gone.darkness == 0, "3 m up: no shadow");
 }

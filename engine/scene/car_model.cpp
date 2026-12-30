@@ -52,6 +52,8 @@ constexpr float kSpecularPowerScale = 1.1f;
 constexpr float kShadowScaleXFrontEnd = 1.115f, kShadowScaleYFrontEnd = 1.0f;
 constexpr float kShadowScaleXInGame = 1.05f, kShadowScaleYInGame = 1.05f;
 constexpr float kShadowHeightGrowth = 0.75f;
+constexpr float kShadowFadeHeight = 3.0f;  // m above the ground until the shadow is gone (0x6b5d80 = 0 to 0x6b5d84)
+constexpr float kShadowRestSlack = 0.02f;  // m, own choice: springs and rounding of a car that stands on its wheels
 constexpr float kShadowFloorFrontEnd = 0.02f, kShadowLiftInGame = 0.04f, kShadowInnerLift = 0.08f;
 constexpr int kShadowAlphaFrontEnd = 0x5c, kShadowAlphaInGame = 0x72;
 // Hüllquader 0x56a130: Kanten um [0x6cc7b8] = 0.1 nach außen.
@@ -728,6 +730,34 @@ private:
 
 using ShadowVertex = car_model_detail::ShadowVertex;
 
+// The ground under one point of the shadow, as a plane.
+struct ShadowGround {
+    Vec3 point;
+    GroundHit hit;
+    bool found = false;
+
+    float height_at(const Vec3& p) const {
+        const Vec3& n = hit.normal;
+        return hit.height - (n.x * (p.x - point.x) + n.y * (p.y - point.y)) / n.z;
+    }
+};
+
+// 0..1, how far the car is off the ground. Render 0x56e35e..0x56e431 asks for the ground below the origin of the car;
+// here the planes under the inner four points of the shadow answer, which saves that query. The original measures from
+// the origin itself, here a car on its wheels counts as 0.
+float shadow_lift(const ShadowGround (&ground)[16], const Vec3& origin, float ground_offset) {
+    float sum = 0;
+    int found = 0;
+    for (int k : {5, 6, 9, 10}) {
+        if (!ground[k].found) continue;
+        sum += ground[k].height_at(origin);
+        ++found;
+    }
+    if (found == 0) return 0;
+    const float clearance = origin.z - sum / static_cast<float>(found) - ground_offset;
+    return clearance < kShadowRestSlack ? 0.0f : std::min(clearance / kShadowFadeHeight, 1.0f);
+}
+
 }  // namespace
 
 uint32_t car_neon_argb(const CarNeon& neon, float time, float fade) {
@@ -903,39 +933,43 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
     const bool shadow = textures.drawable(hash);
     const bool neon = neon_.texture != 0 && textures.drawable(neon_.texture);
     if (!shadow && !neon) return;
-    // Höhe über dem Boden (im Spiel aus der Bodenabfrage) ist hier 0: Auto steht (vermutet für Sprünge).
-    const float lift = 0.0f;
-    const float grow = kShadowHeightGrowth * lift + 1.0f;
-    const float sx = (front_end ? kShadowScaleXFrontEnd : kShadowScaleXInGame) * grow;
-    const float sy = (front_end ? kShadowScaleYFrontEnd : kShadowScaleYInGame) * grow;
-    const float x0 = bounds_min_.x * sx, x1 = bounds_max_.x * sx;
-    const float y0 = bounds_min_.y * sy, y1 = bounds_max_.y * sy;
-    const float up = std::min(std::max(pose.body.m[2][2], 0.0f), 1.0f);
-    const int alpha = std::min(
-        254,
-        std::max(0, static_cast<int>(up * (1.0f - lift) * (front_end ? kShadowAlphaFrontEnd : kShadowAlphaInGame))));
+    // Point k of the 4x4 grid on the plane of the wheels, the box of the car scaled by grow.
+    const float scale_x = front_end ? kShadowScaleXFrontEnd : kShadowScaleXInGame;
+    const float scale_y = front_end ? kShadowScaleYFrontEnd : kShadowScaleYInGame;
+    auto grid_point = [&](int k, float grow) {
+        const float sx = scale_x * grow, sy = scale_y * grow;
+        const float x0 = bounds_min_.x * sx, x1 = bounds_max_.x * sx;
+        const float y0 = bounds_min_.y * sy, y1 = bounds_max_.y * sy;
+        const int i = k % 4, j = k / 4;
+        return transform_point({x0 + (x1 - x0) * i / 3.0f, y0 + (y1 - y0) * j / 3.0f, -ground_offset_}, pose.body);
+    };
+    // GroundQuery__FindSurfaceBelow 0x440a40 per grid point, so the shadow follows slopes and does not sink under the
+    // road when the body rolls or bounces.
+    ShadowGround ground[16];
+    if (!front_end && scene.ground)
+        for (int k = 0; k < 16; ++k) {
+            ground[k].point = grid_point(k, 1.0f);
+            ground[k].found = scene.ground->query(ground[k].point, ground[k].hit);
+        }
+    const Vec3 origin = {pose.body.m[3][0], pose.body.m[3][1], pose.body.m[3][2]};
+    const float lift = shadow_lift(ground, origin, ground_offset_);
+    // The neon fades with the shadow (0x56f003, 0x56f176).
+    const float strength = std::clamp(pose.body.m[2][2], 0.0f, 1.0f) * (1.0f - lift);
+    const int alpha =
+        std::clamp(static_cast<int>(strength * (front_end ? kShadowAlphaFrontEnd : kShadowAlphaInGame)), 0, 254);
     const uint32_t color = (uint32_t(alpha) << 24) | 0x808080u;
 
     ShadowVertex v[16];
-    for (int j = 0; j < 4; ++j)
-        for (int i = 0; i < 4; ++i) {
-            const int k = j * 4 + i;
-            // Gitterpunkt in Autokoordinaten, Boden unter dem Auto bei z = -Bodenabstand (statt Bodenabfrage).
-            const Vec3 local = {x0 + (x1 - x0) * i / 3.0f, y0 + (y1 - y0) * j / 3.0f, -ground_offset_};
-            Vec3 p = transform_point(local, pose.body);
-            if (front_end) {
-                p.z = kShadowFloorFrontEnd;
-            } else if (scene.ground) {
-                // Render 0x56ee20: GroundQuery__FindSurfaceBelow 0x440a40 per grid point, so the shadow
-                // follows slopes and does not sink under the road when the body rolls/bounces.
-                GroundHit hit;
-                p.z = scene.ground->query(p, hit) ? hit.height + kShadowLiftInGame : p.z + kShadowLiftInGame;
-            } else {
-                p.z += kShadowLiftInGame;
-            }
-            if ((((k >> 1) ^ k) & 5) == 5) p.z += kShadowInnerLift;
-            v[k] = {p.x, p.y, p.z, color, float(i) / 3.0f, float(j) / 3.0f};
-        }
+    for (int k = 0; k < 16; ++k) {
+        Vec3 p = grid_point(k, kShadowHeightGrowth * lift + 1.0f);
+        if (front_end)
+            p.z = kShadowFloorFrontEnd;
+        else
+            p.z = (ground[k].found ? ground[k].height_at(p) : p.z) + kShadowLiftInGame;
+        if ((((k >> 1) ^ k) & 5) == 5) p.z += kShadowInnerLift;
+        const int column = k % 4, row = k / 4;
+        v[k] = {p.x, p.y, p.z, color, float(column) / 3.0f, float(row) / 3.0f};
+    }
     if (front_end)  // Frontend: feste Höhe in der Welt, das Auto steht dort auf z = 0 (vermutet)
         for (ShadowVertex& sv : v) sv.z += pose.body.m[3][2] - ground_offset_;
     uint16_t idx[54];
@@ -946,7 +980,7 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
             for (uint16_t q : {a, b, d, a, d, c}) idx[n++] = q;
         }
 
-    draw_shadow_batch(device, textures, scene, v, idx, shadow, neon, up, hash);
+    draw_shadow_batch(device, textures, scene, v, idx, shadow, neon, strength, hash);
 }
 
 }  // namespace nfsu
