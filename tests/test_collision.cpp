@@ -432,10 +432,10 @@ TrackCollision built_road(float slope) {
 }
 
 struct Drop {
-    const char* what;
+    const char* what = "";
     Vec3 forward, left;
-    float height;   // of the centre of mass above the road
-    Vec3 velocity;  // m/s
+    float height = 0;  // of the centre of mass above the road
+    Vec3 velocity;     // m/s
     Mover mover = Mover::Full;
     float slope = 0;  // of the road to both sides of the car's middle
 };
