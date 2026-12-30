@@ -14,8 +14,21 @@
 namespace nfsu::audio {
 
 // Welche Bank (Pfade in game_sounds.h, race_sound_paths).
-enum class Bank : uint8_t { Common, Shift, Skid, Wind, Impact, Scrape, Nitrous, Road, Turbo, Exhaust, Street };
-constexpr int kBankCount = 11;
+enum class Bank : uint8_t {
+    Common,
+    Shift,
+    Skid,
+    Wind,
+    Impact,
+    Scrape,
+    Nitrous,
+    Road,
+    Turbo,
+    Exhaust,
+    Street,
+    FrontEnd
+};
+constexpr int kBankCount = 12;
 using BankPaths = std::array<std::string, kBankCount>;  // Index = Bank, leer = keine
 
 struct SampleRef {

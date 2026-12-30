@@ -87,7 +87,7 @@ public:
 
     // Menü: Menülieder der Liste, Fahrgeräusche aus.
     void play_menu_music();
-    void menu_sound(audio::MenuSound sound);
+    void menu_sound(MenuSound sound);
     // Menu speech (audio/speech.h). say: false if there is no speech or nothing for this cue.
     bool say(const std::string& cue);
     void leave_speech_screen();

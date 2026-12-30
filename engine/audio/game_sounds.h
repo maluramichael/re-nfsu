@@ -60,7 +60,7 @@ BankPaths race_sound_paths(const std::string& game_dir, const RaceCarSound& car)
 // The programs in the banks of the wind, the hits, the tyres, the scraping, the turbo and the road. One that cannot be
 // read is left out, with a line in the log.
 RaceSoundRules load_race_sound_rules(const BankPaths& paths);
-// Nur die Menütöne (FE_COMMON).
+// Only the menu sounds (FE_COMMON, and FE_MB for garage and car choice).
 BankPaths menu_sound_paths(const std::string& game_dir);
 
 }  // namespace nfsu::audio

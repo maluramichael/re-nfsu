@@ -147,6 +147,7 @@ GarageScreens::Click GarageScreens::point_paint(const MenuMouse& mouse, const Pa
     if (c.key) return c;
     const bool left = mouse.over(page, "Materialpick_Arrow_L(95)");
     if (left || mouse.over(page, "Materialpick_Arrow_R")) {
+        c.sound = extra_sound();
         step_finish(left ? -1 : 1);
         c.changed = true;
         return c;

@@ -78,7 +78,8 @@ GameAudio::GameAudio(HWND window, const std::string& data_dir, const std::string
     else
         log_line("Ton: ohne Musik (-showcase-nomusic)");
     menu_ = std::make_unique<audio::SfxPlayer>(*mixer_, audio::menu_sound_paths(data_dir_));
-    menu_->sample(audio::menu_sample(audio::MenuSound::Up));  // Bank jetzt laden, nicht beim ersten Tastendruck
+    // Load both banks now, not at the first key.
+    for (const MenuSound s : {MenuSound::Up, MenuSound::GarageLeft}) menu_->sample(audio::menu_sample(s));
     speech_ = open_speech(*mixer_, data_dir_, language);
 }
 
@@ -191,7 +192,7 @@ void GameAudio::play_menu_music() {
     if (music_) music_->enter(audio::MusicContext::Menu, kMenuMusic);
 }
 
-void GameAudio::menu_sound(audio::MenuSound sound) {
+void GameAudio::menu_sound(MenuSound sound) {
     if (menu_) menu_->execute(audio::menu_command(sound));
 }
 

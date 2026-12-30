@@ -10,7 +10,7 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 
 | Ton | Belegt | Annahme |
 |---|---|---|
-| Menü | FE_COMMON, Probe 0 hoch, 1 runter, 2 links, 3 rechts, 4 Auswahl, 5 zurück, 10 Meldungsfenster (`FEScreenSound_MapEventDefault` 0x4ccd20, `PlayUISoundFX` 0x51c770, Ereignisnamen `FE_SOUND_*` 0x6f8a48); Probe k auf Platz k + 1 (Probenliste) | Lautstärke 0.8; Bildschirme mit eigener Tonzeile (Garage, Karte) klingen wie die übrigen |
+| Menus | Banks `FE_COMMON` and `FE_MB`, by screen and key | see [Menu sounds](../module-audio.md#menu-sounds) |
 | Tyres | Banks `SKID_PAV` and `SKIDS_DRIFT`, class `FX_SKID` | see [Tyres](#tyres) |
 | Fahrtwind | Bank `WIND_00` | nichts, siehe [Springs, tunnels, passing objects, wind](impacts-and-wind.md#springs-tunnels-passing-objects-wind) |
 | Hits on walls and cars | Bank `IMPACT`, class `IMPACT_WORLD`, places 35 to 38 and 39 to 41 | see [Hits on walls and cars](impacts-and-wind.md#hits-on-walls-and-cars) |

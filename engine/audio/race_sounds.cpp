@@ -8,14 +8,30 @@ namespace {
 
 constexpr float kShiftVolume = 21000 / 32767.0f;  // 0x6f4ef8
 
+// Ids of the menu sounds in the order of MenuSound, from the code of Speed.exe 1.4 (docs/module-audio.md, "Menu
+// sounds").
+constexpr std::array<uint8_t, kMenuSounds> kMenuSoundIds = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x0a, 0x07,        // 0x4ccd20; refused: 0x505ed4
+    0x30, 0x31,                                            // garage, 0x4cce70
+    0x2c, 0x2d, 0x28,                                      // first career car, 0x4cce10
+    0x29,                                                  // EA Trax, 0x746c18
+    0x3b,                                                  // group of paints, 0x4db87a
+    0x33, 0x34, 0x35, 0x36, 0x3d, 0x3e,                    // visual parts, 0x505f32
+    0x41, 0x49, 0x42, 0x43, 0x44, 0x48, 0x45, 0x46, 0x47,  // performance parts, 0x50a2bc
+};
+
 constexpr float kAudible = 0.01f;
 constexpr float kAttack = 8.0f, kRelease = 6.0f;  // Lautstärkeänderung je Sekunde
 
 }  // namespace
 
 SampleRef menu_sample(MenuSound sound) {
-    const int trigger = sound == MenuSound::Dialog ? 10 : static_cast<int>(sound);
-    return {Bank::Common, static_cast<uint8_t>(trigger + 1)};
+    // Id k below 0x12 is place k + 1 of FE_COMMON. The program of FE_MB (class PlayFrontEndSample) has its places 1 to
+    // 37 at the ids 0x27 to 0x4b.
+    constexpr int kFrontEndIds = 0x12, kBeforeFirstPlace = 0x26;
+    const int id = kMenuSoundIds[static_cast<size_t>(sound)];
+    if (id < kFrontEndIds) return {Bank::Common, static_cast<uint8_t>(id + 1)};
+    return {Bank::FrontEnd, static_cast<uint8_t>(id - kBeforeFirstPlace)};
 }
 
 SoundCommand menu_command(MenuSound sound) {

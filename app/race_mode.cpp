@@ -426,7 +426,7 @@ void RaceSession::update_pause(float dt) {
     pointer_ = frontend::menu_pointer(ctx_.window.take_mouse(), ctx_.display.ui_rect(ctx_.device));
     pause_->point(pointer_, &views_[0].hud->fonts());
     pause_->update(dt * 1000.0f);
-    for (const frontend::UiSound s : pause_->take_sounds()) ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
+    for (const MenuSound s : pause_->take_sounds()) ctx_.audio.menu_sound(s);
     apply_options(pause_->take_effects());
     const frontend::OptionsChanges changes = pause_->take_changes();
     if (changes.display) ctx_.display.request(ctx_.settings.display);  // Display, Customize
@@ -549,12 +549,12 @@ void RaceSession::update_results(float dt) {
     keys.right |= key_pressed(VK_RIGHT);
     keys.accept |= key_pressed(VK_RETURN);
     keys.back |= key_pressed(VK_ESCAPE);
-    if (keys.up) ctx_.audio.menu_sound(audio::MenuSound::Up);
-    if (keys.down) ctx_.audio.menu_sound(audio::MenuSound::Down);
-    if (keys.left) ctx_.audio.menu_sound(audio::MenuSound::Left);
-    if (keys.right) ctx_.audio.menu_sound(audio::MenuSound::Right);
-    if (keys.accept) ctx_.audio.menu_sound(audio::MenuSound::Select);
-    if (keys.back) ctx_.audio.menu_sound(audio::MenuSound::Back);
+    if (keys.up) ctx_.audio.menu_sound(MenuSound::Up);
+    if (keys.down) ctx_.audio.menu_sound(MenuSound::Down);
+    if (keys.left) ctx_.audio.menu_sound(MenuSound::Left);
+    if (keys.right) ctx_.audio.menu_sound(MenuSound::Right);
+    if (keys.accept) ctx_.audio.menu_sound(MenuSound::Select);
+    if (keys.back) ctx_.audio.menu_sound(MenuSound::Back);
     if (auto next = post_->update(keys, dt)) request(*next);
 }
 

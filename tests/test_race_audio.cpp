@@ -12,16 +12,20 @@
 
 #include "../app/hit_sound_input.h"
 #include "../app/race_sound_input.h"
+#include "assets/chunk.h"
 #include "audio/game_sounds.h"
 #include "audio/mixer.h"
 #include "audio/music_player.h"
 #include "audio/playlist.h"
 #include "audio/race_sounds.h"
 #include "audio/sfx_player.h"
+#include "audio/sound_patch.h"
 #include "check.h"
 #include "config/settings.h"
 #include "core/file.h"
 #include "frontend/front_end_flow.h"
+#include "frontend/screen_sounds.h"
+#include "game/career.h"
 #include "game/race_simulation.h"
 #include "sound_module.h"
 
@@ -323,6 +327,90 @@ NFSU_TEST_DATA(audio_menu_events) {
     check(got == std::vector<UiSound>{UiSound::Down, UiSound::Up, UiSound::Select, UiSound::Back},
           "Menü: runter, hoch, Auswahl, zurück (" + std::to_string(got.size()) + " Töne)");
     check(flow.take_ui_sounds().empty(), "Menü: jeder Ton nur einmal");
+}
+
+// Which screen changes the sounds of the keys (0x4cd0d0).
+NFSU_TEST(audio_menu_sounds_by_screen) {
+    using frontend::screen_sound;
+    using S = MenuSound;
+    const auto row = [](const char* package) {
+        std::vector<std::optional<S>> sounds;
+        for (const S key : {S::Up, S::Down, S::Left, S::Right, S::Select, S::Back})
+            sounds.push_back(screen_sound(key, package));
+        return sounds;
+    };
+    using Row = std::vector<std::optional<S>>;
+    const Row plain = {S::Up, S::Down, S::Left, S::Right, S::Select, S::Back};
+    const Row garage = {std::nullopt, std::nullopt, S::GarageLeft, S::GarageRight, S::Select, S::Back};
+    for (const char* p :
+         {"MU_Garage.fng", "MU_GarageDecals_Zone.fng", "MU_QuickRaceCarSelect.fng", "MU_MainMenuCarCustomize.fng"})
+        check(row(p) == garage, std::string(p) + " sounds like the garage");
+    for (const char* p : {"MU_Main_PC.fng", "MU_UG_MapScreen.fng", "MU_GaragePresets.fng", "PC_ColorPicker.fng"})
+        check(row(p) == plain, std::string(p) + " sounds like the main menu");
+    check(row("MU_UG_ChooseCareerCar.fng") ==
+              Row{std::nullopt, std::nullopt, S::CareerCarLeft, S::CareerCarRight, S::Choose, S::Back},
+          "the first career car has sounds of its own");
+    check(row("EA_TRAX_Jukebox.fng") == Row{S::Up, S::Down, std::nullopt, std::nullopt, S::TraxSelect, S::Back},
+          "EA Trax");
+    check(frontend::performance_sound(0) == S::Weight && frontend::performance_sound(8) == S::Brakes,
+          "performance parts in the order of their paths");
+}
+
+// Every menu sound has its sample, and the program of FE_MB takes the same place for the id as menu_sample.
+NFSU_TEST_DATA(audio_menu_banks) {
+    const BankPaths paths = menu_sound_paths(game_dir);
+    const std::string& front_end = paths[size_t(Bank::FrontEnd)];
+    const SoundBank common = SoundBank::load(paths[size_t(Bank::Common)]);
+    const SoundBank own = SoundBank::load(front_end);
+    for (size_t i = 0; i < kMenuSounds; ++i) {
+        const SampleRef ref = menu_sample(static_cast<MenuSound>(i));
+        check((ref.bank == Bank::FrontEnd ? own : common).find_slot(ref.slot) != nullptr,
+              "menu sound " + std::to_string(i) + " has a sample");
+    }
+    const auto program = SoundPatch::load(front_end, "PlayFrontEndSample");
+    const auto place = [&](int id) {
+        PatchState state(program);
+        state.set(ImpactParam::Volume, id - 0x12);  // the first parameter of this class is the sample
+        state.tick(kPatchTickMs);
+        for (const PatchVoice& v : state.voices())
+            if (v.on) return v.slot;
+        return 0;
+    };
+    const std::pair<int, MenuSound> ids[] = {{0x28, MenuSound::Choose},     {0x31, MenuSound::GarageRight},
+                                             {0x3b, MenuSound::PaintGroup}, {0x3e, MenuSound::Vinyls},
+                                             {0x47, MenuSound::Brakes},     {0x49, MenuSound::Chassis}};
+    for (const auto& [id, sound] : ids)
+        check(place(id) == menu_sample(sound).slot, "place of the id " + std::to_string(id));
+    check(place(0x4c) == 0, "Left and Right are silent on EA Trax");
+}
+
+NFSU_TEST_DATA(audio_garage_events) {
+    using frontend::MenuKey;
+    using frontend::Screen;
+    using S = MenuSound;
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    Career career(load_career_events(frontb), load_upgrade_prices(frontb));
+    career.new_game("GOLF", 1, 9500);
+    frontend::FrontEndFlow flow = frontend::FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.open_career_garage();
+    flow.take_ui_sounds();
+    const auto sounds = [&](std::initializer_list<MenuKey> keys) {
+        for (const MenuKey k : keys) flow.press(k);
+        return flow.take_ui_sounds();
+    };
+    using List = std::vector<S>;
+    check(sounds({MenuKey::Down, MenuKey::Up}).empty(), "garage: up and down are silent");
+    check(sounds({MenuKey::Right, MenuKey::Left}) == List{S::GarageRight, S::GarageLeft}, "garage: left and right");
+    check(sounds({MenuKey::Accept}) == List{S::Select}, "garage: visual parts");
+    check(sounds({MenuKey::Accept, MenuKey::Back}) == List{S::Body, S::Back}, "visual parts: body");
+    check(sounds({MenuKey::Right, MenuKey::Accept, MenuKey::Back}) == List{S::GarageRight, S::Rims, S::Back},
+          "visual parts: rims");
+    sounds({MenuKey::Back, MenuKey::Right, MenuKey::Accept});
+    check(flow.screen() == Screen::UgShop, "the performance parts are open");
+    check(sounds({MenuKey::Down}) == List{S::GarageRight}, "performance parts: next row");
+    const List opened = sounds({MenuKey::Accept});
+    check(!opened.empty() && opened.front() == S::Transmission, "performance parts: the sound of the part");
 }
 
 // Jede Bank jeder Ausstattung ist da und hat alle Plätze, die die Logik verlangt.

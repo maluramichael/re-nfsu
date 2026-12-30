@@ -7,6 +7,7 @@
 // garage_trade_screens.cpp:
 // trading the career car (MU_UG_TradeCareerCar, MU_PerformanceStats, MU_UG_TradeCarConfirm);
 // garage_marks.cpp: mark of what is new and the level icon in the bar;
+// garage_sounds.cpp: sounds of single entries;
 // garage_presets.cpp: the ten slots of Store and Restore Custom Car (MU_GaragePresets).
 #include <array>
 #include <cstdint>
@@ -23,6 +24,7 @@
 #include "frontend/language.h"
 #include "frontend/menu_bar.h"
 #include "frontend/menu_mouse.h"
+#include "frontend/menu_requests.h"
 #include "game/car_customization.h"
 #include "game/car_trade.h"
 #include "game/livery_shop.h"
@@ -83,6 +85,7 @@ public:
     struct Click {
         std::optional<MenuKey> key;
         bool changed = false;
+        std::optional<UiSound> sound;
     };
     Click point(const MenuMouse& mouse, const PackagePlayer& page);
     // The key "C" does something on this page.
@@ -93,6 +96,10 @@ public:
     // "Change to stock".
     Result extra();
     Result accept();
+    // Sounds of Accept and of the key "C" on the open page, to be asked before accept() and extra(). Empty: nothing
+    // special (accept) or silent (extra).
+    std::optional<UiSound> accept_sound() const;
+    std::optional<UiSound> extra_sound() const;
     Result back();
     std::optional<Dialog> take_dialog();
     Result answer(bool yes);

@@ -78,6 +78,7 @@ The repository holds no game files. Rules and data are read from the installatio
 | Menu situation to speech event (NFS-5784) | 0x6f6bc8, 0x6fa5d0, 0x6fa738, 0x6fa7f0 | `audio/speech_data.cpp` |
 | Part of the city to ambience (NFS-6433) | 0x6f4f78 to 0x6f6ec8, 0x704e50 | `audio/ambience_data.cpp` |
 | Online reputation bonus per track (NFS-6683) | 0x438b60 | `game/online_reputation.cpp` |
+| Ids of the menu sounds (30 values) and which screens change them (NFS-7654) | 0x4ccd20 to 0x4cd0d0, 0x505f32, 0x50a2bc, 0x746c04, 0x746c90 | `audio/race_sounds.cpp`, `frontend/screen_sounds.cpp` |
 
 Each has its address in a comment and a test. Only the columns the engine uses are kept.
 

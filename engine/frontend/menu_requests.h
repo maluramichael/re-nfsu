@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/menu_sound.h"
 #include "frontend/track_table.h"
 #include "game/car_customization.h"
 #include "game/quick_race.h"
@@ -35,8 +36,8 @@ struct RaceRequest {
     std::optional<SecondCar> second{};   // split screen; NOLINT(readability-redundant-member-init)
 };
 
-// Ton, den das Menü verlangt (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); die App spielt ihn (audio::MenuSound).
-enum class UiSound { Up, Down, Left, Right, Select, Back, Dialog, Refused };
+// Sound the menu asks for (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); the app plays it.
+using UiSound = MenuSound;
 
 // Movie the menu wants to play; the app plays it and comes back to the career, garage: into the garage. The flow itself
 // goes on at once, so without an app (or without the file) nothing is missing.

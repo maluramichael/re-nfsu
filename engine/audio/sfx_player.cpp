@@ -16,6 +16,7 @@ SoundGroup group_of(Bank bank) {
 SoundClass class_of(Bank bank) {
     switch (bank) {
         case Bank::Common:
+        case Bank::FrontEnd:
             return SoundClass::Unmixed;
         case Bank::Shift:
             return SoundClass::Shifting;

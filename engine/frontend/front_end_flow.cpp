@@ -1077,12 +1077,14 @@ void FrontEndFlow::press(MenuKey key) {
     // Die Magazinliste wählt ihre Töne selbst (press_magazines).
     if (silent || typed || (screen_ == Screen::UgMagazineList && !dialog_ && key != MenuKey::Back)) {
     } else if (arrow && (!dialog_ || question_ != Question::None))
-        sounds_.push_back(static_cast<UiSound>(key));
-    else if (key == MenuKey::Accept || (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_ &&
-                                        car_kind() == MenuCarKind::Customizable))
-        sounds_.push_back(UiSound::Select);
+        cue_key(static_cast<UiSound>(key));
+    else if (key == MenuKey::Accept)
+        cue_key(UiSound::Select);
+    else if (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_ &&
+             car_kind() == MenuCarKind::Customizable)
+        sounds_.push_back(UiSound::Choose);  // 0x4bce89
     else if (key == MenuKey::Back)
-        sounds_.push_back(UiSound::Back);
+        cue_key(UiSound::Back);
     if (dialog_) {
         press_dialog(key);
         return;
@@ -1240,6 +1242,7 @@ void FrontEndFlow::press(MenuKey key) {
         case MenuKey::Customize:
             if (screen_ == Screen::CarSelect && car_kind() == MenuCarKind::Customizable) show(Screen::Tuning);
             if (screen_ == Screen::Garage) {
+                if (const std::optional<UiSound> sound = garage_.extra_sound()) sounds_.push_back(*sound);
                 garage_result(garage_.extra());
             }
             break;
@@ -1331,6 +1334,7 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
             return magazines_.point(mouse, *player_);
         case Screen::Garage: {
             const GarageScreens::Click click = garage_.point(mouse, *player_);
+            if (click.sound) sounds_.push_back(*click.sound);
             if (click.changed) garage_result(GarageScreens::Result::Stay);
             return click.key;
         }

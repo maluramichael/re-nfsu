@@ -216,6 +216,7 @@ private:
     void open_dialog(uint32_t message, bool question = false);
     void open_notice(uint32_t message, uint32_t button_label);  // one button (GenericOKDialog.fng)
     enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave, Series, PerformancePart };
+    void cue_key(UiSound key);                                          // the sound of a key on the open screen
     void open_question(Question question, const std::u16string& text);  // OK and Cancel, the cursor on Cancel
     void press_dialog(MenuKey key);
     void press_profile(MenuKey key);
@@ -290,9 +291,8 @@ private:
     CharacterRoster roster_;
     bool finale_dialog_ = false;  // das offene Fenster ist die Meldung nach dem Finale: danach die Rangliste
     Question question_ = Question::None;
-    std::string question_profile_;  // Name der Löschfrage
-    bool quit_ = false, save_ = false;
-    bool garage_career_ = false;    // Garage aus der Karriere (sonst CUSTOMIZE RIDE)
+    std::string question_profile_;                              // Name der Löschfrage
+    bool quit_ = false, save_ = false, garage_career_ = false;  // garage_career_: not from CUSTOMIZE RIDE
     std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;
 };

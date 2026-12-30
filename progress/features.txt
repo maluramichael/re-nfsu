@@ -161,8 +161,7 @@ Audio | Road, turbo, exhaust, ambience and other cars' sounds | audio_road_noise
 Audio | Landing, bottoming out, tunnels, passing objects and wind | audio_landing,audio_bottom_out,audio_tunnel_place,audio_tunnel_rush,audio_tunnel_reflection,audio_passing_objects,audio_wind_noise,audio_places_paused,audio_places_on_track,audio_places_from_race,audio_race_mix
 Audio | Blown engine and totaled car in a drag race | special_streams_once_per_race,special_streams_two_voices,special_streams_two_players,special_streams_engine_in_a_race,special_streams_crash_in_a_race
 Audio | Plane at Terminal | plane_sound_in_a_race,plane_sound_once_in_reach,plane_sound_volume
-# NFS-7654
-Audio | Garage and career menu sounds of their own | -
+Audio | Garage and career menu sounds of their own | audio_menu_sounds_by_screen,audio_menu_banks,audio_garage_events
 Audio | Album of each song in the popup and on the EA Trax screen | audio_song_titles,frontend_song_chyron,options_trax_screen
 # NFS-7656
 Audio | Song popup in the look of the radio brand | -

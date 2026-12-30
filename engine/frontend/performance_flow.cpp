@@ -169,7 +169,7 @@ std::optional<MenuKey> FrontEndFlow::point_parts(const MenuMouse& mouse) {
         tuning_.look_at(row, level);
         show_tuning();
     }
-    sounds_.push_back(UiSound::Right);
+    cue_key(UiSound::Right);
     return std::nullopt;
 }
 

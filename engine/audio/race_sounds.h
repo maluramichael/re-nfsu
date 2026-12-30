@@ -25,13 +25,11 @@
 #include "audio/tyre_sounds.h"
 #include "audio/wind_noise.h"
 #include "audio/world_hit_sounds.h"
+#include "core/menu_sound.h"
 
 namespace nfsu::audio {
 
-// Menütöne: PlayUISoundFX 0x51c770 mit FEScreenSound_MapEventDefault 0x4ccd20 spielt aus FE_COMMON die Probe
-// 0 (hoch), 1 (runter), 2 (links), 3 (rechts), 4 (Auswahl), 5 (zurück), 10 (Meldungsfenster); Probe k liegt auf
-// Platz k + 1 (Probenliste im Modul).
-enum class MenuSound : uint8_t { Up, Down, Left, Right, Select, Back, Dialog, Refused };
+// Place of a menu sound: PlayUISoundFX 0x51c770 takes ids below 0x12 from FE_COMMON, the others from FE_MB.
 SampleRef menu_sample(MenuSound sound);
 SoundCommand menu_command(MenuSound sound);
 

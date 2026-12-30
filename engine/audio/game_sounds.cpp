@@ -51,6 +51,7 @@ const char* turbo_variant(int brand) {
 BankPaths menu_sound_paths(const std::string& game_dir) {
     BankPaths p;
     p[static_cast<size_t>(Bank::Common)] = bank_file(game_dir, "GLOBAL", "FE_COMMON_MB.abk");
+    p[static_cast<size_t>(Bank::FrontEnd)] = bank_file(game_dir, "FE", "FE_MB.abk");
     return p;
 }
 

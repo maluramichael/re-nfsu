@@ -135,5 +135,5 @@ NFSU_TEST_DATA(magazine_screen_cover) {
 // Der Ablehnton (Ton 7 der Menüs) liegt in der Tonbank der Menüs.
 NFSU_TEST_DATA(magazine_screen_sound) {
     const audio::SoundBank bank = audio::SoundBank::load(path_join(game_dir, "Sound/GLOBAL/FE_COMMON_MB.abk"));
-    check(bank.find_slot(audio::menu_sample(audio::MenuSound::Refused).slot) != nullptr, "Platz des Ablehntons belegt");
+    check(bank.find_slot(audio::menu_sample(MenuSound::Refused).slot) != nullptr, "Platz des Ablehntons belegt");
 }

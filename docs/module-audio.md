@@ -109,6 +109,7 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | `audio_song_titles`, `frontend_song_chyron` | Title, artist and album of each song; the popup on Chyron.fng and how long it stays |
 | `audio_tyres_*`, `audio_race_events`, `audio_race_collisions` | Befehle der Fahrgeräusche aus künstlichen Eingaben |
 | `audio_menu_sounds`, `audio_menu_events` | Plätze der Menütöne; welche Taste im Menü welchen Ton verlangt |
+| `audio_menu_sounds_by_screen`, `audio_menu_banks`, `audio_garage_events` | Which screen changes the sounds; every menu sound has a sample, at the place the bank's program takes; keys in the garage |
 | `audio_race_banks` | alle Bänke je Auto, Stufe und Rennart haben die benutzten Plätze |
 | `audio_race_mix` | 12 s nach Drehbuch offline gemischt: Dauer, Pegel je Abschnitt, Stille danach; schreibt `.local/audio/race_sounds.wav` |
 | `audio_race_drive` | Rennen ohne Fenster auf 1001 mit der Brücke der App: Countdown, Schalten, Fahrtwind, Reifen nicht dauerhaft |
@@ -210,10 +211,41 @@ The reward screens (`0x4c6c00`, `0x4c76d0`) have their own cues, `junkman <event
 
 Tests (`tests/test_speech.cpp`): `speech_table`, `speech_picker`, `speech_original_table`, `speech_player` (real bank, mixed offline), `speech_screen_cues` (career menus raise the cues).
 
+## Menu sounds
+
+The menu flow notes a `MenuSound` per key (`core/menu_sound.h`), `menu_sample` in `audio/race_sounds.h` knows its sample. Speed.exe 1.4: a key becomes an event (names at 0x6f8a48), and `0x4cd180` turns event and screen into an id. `PlayUISoundFX` 0x51c770 plays ids below 0x12 from `FE_COMMON` (place = id + 1), those from 0x12 to 0x52 from `FE_MB` with the id minus 0x12. The program of that bank (class `PlayFrontEndSample`, 0x522870) has a sample for the ids 0x27 to 0x4b (place = id - 0x26) and 0x50 to 0x52. Read with our own reader of bank programs, test `audio_menu_banks`. One voice sounds, the two quiet side voices of the program never start.
+
+0x4cd0d0 sorts the screens by the hash of their package:
+
+| Screens | List | Left, Right | Up, Down | Select | Code |
+|---|---|---|---|---|---|
+| all others: main menu, map, briefing, ranking, magazines, options, windows | | 2, 3 | 0, 1 | 4 | 0x4ccd20 |
+| garage (`MU_Garage*`), car list, CUSTOMIZE RIDE | 0x746c90 | 0x30, 0x31 | silent | 4 | 0x4cce70 |
+| first career car | 0x746da4 | 0x2c, 0x2d | silent | 0x28 | 0x4cce10 |
+| EA Trax | 0x746c04 | 0x4c: no sample, silent | 0, 1 | 0x29 | 0x4ccc90 |
+
+Back is 5 and a window 10 everywhere. `MU_GaragePresets` is in none of the lists. So the career has sounds of its own only for the first car and in the garage.
+
+These sounds are played by the pages themselves:
+
+| What | Id | Code |
+|---|---|---|
+| Visual parts, instead of Select: body, rims, accessories, paint, decals, vinyls | 0x33, 0x34, 0x35, 0x36, 0x3d, 0x3e | 0x505f32 |
+| Performance parts, instead of Select: weight, chassis, engine, turbo, nitrous, ECU, transmission, tyres, brakes | 0x41, 0x49, 0x42, 0x43, 0x44, 0x48, 0x45, 0x46, 0x47 | 0x50a2bc |
+| Other group of paints | 0x3b | 0x4db87a |
+| Colours of a vinyl; without a vinyl or without colours 7 | 0x28 | 0x4e365c, 0x4e35ea, 0x4e3634 |
+| "Customize" in the car list | 0x28 | 0x4bce89 |
+
+Different here:
+
+- Our page of the performance parts joins two pages of the original. Assumption: its rows sound like Left and Right there, and Accept like opening the part.
+- Not used, because our menus do not have the place: 0x2f, the answer to the question for the transmission before a quick race (0x4bcb97, 0x4bcdb0); 0x29 to 0x2b, the keyboard on the screen (0x4ec6a2 to 0x4ec7b3).
+- Dead in the PC version: the rows for `ColorPicker.fng` (0x4ccda0) and `LS_Splash.fng`. The game opens `PC_ColorPicker.fng` and `LS_Splash_PC.fng`, and these sound like all others.
+- The volume 0.8 is an assumption, for both banks.
+
 ## Offene Punkte
 
 - Angehört hat noch niemand etwas davon; die Annahmen in diesem Modul sind nach Gehör zu prüfen (`.local/audio/race_sounds.wav` aus `audio_race_mix`, `NFSU_AUDIO_EXPORT=1` für Musik und Motor).
-- Nicht gebaut: eigene Tonzeilen von Garage und Karriere (0x746be8, `FE_MB`).
 - Wie das Spiel die float-Proben beim Mischen nach 16 Bit wandelt, ist nicht geprüft (hier: Rundung zur Null, Begrenzung).
 - Codec 9 (PCM 8 Bit) und mehrkanaliges EA-XA in Bänken kommen in den Daten nicht vor und sind nicht umgesetzt.
 - Erstes Öffnen eines tiefen Stroms läuft die Chunks bis dorthin ab (Menülied 19: rund 100 MB). Auf dem Entwicklungsrechner nicht spürbar, auf dem XP-Testrechner mit Festplatte vermutlich eine bis zwei Sekunden. Schneller Weg: das STRMBANK-Verzeichnis lesen (Lage je Datei verschieden, +0x1d0 oder +0x1e0) und gegen SCHl prüfen.
