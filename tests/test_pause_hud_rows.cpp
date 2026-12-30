@@ -57,7 +57,7 @@ struct Expected {
     const char* rows;
 };
 
-PausedRace race_of(const std::string& game_dir, RaceSetup setup) {
+PausedRace race_of(const std::string& game_dir, const RaceSetup& setup) {
     return paused_race(RaceSimulation(game_dir, setup));
 }
 
