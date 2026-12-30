@@ -54,8 +54,6 @@ constexpr const char* kLoadSave = "PC_LoadSave.fng";
 constexpr const char* kQuestion = "GenericDialog.fng";
 constexpr const char* kNotice = "GenericOKDialog.fng";
 
-constexpr uint32_t kContinueLabel = 0xde02cf84;   // "CONTINUE"
-constexpr uint32_t kDeleteQuestion = 0x2c8ec31d;  // "Are you sure you want to delete^the profile named %s?"
 constexpr uint32_t kLogOutQuestion = 0xea9cda09;  // "Warning! This will log you out of the game! ..."
 constexpr uint32_t kQuitQuestion = 0xfd61c7e0;    // "QUIT TO WINDOWS ?"
 constexpr uint32_t kRewardQuestion = 0x9da49222;  // "Would you like to choose this part?"
@@ -388,12 +386,6 @@ bool FrontEndFlow::car_open(const MenuCar& car) const {
            c->car_unlocked(string_hash(car.name));
 }
 
-void FrontEndFlow::set_profiles(Profiles* profiles) {
-    profiles_.set_data(profiles, career_.career());
-    load_save_.set_data(profiles, career_.career());
-    if (profiles_.enabled() && !profiles_.has_profile()) show(Screen::Profile);
-}
-
 std::u16string FrontEndFlow::text_of(uint32_t label) const {
     const std::u16string* s = language_.find(label);
     return s ? *s : std::u16string();
@@ -408,15 +400,6 @@ void FrontEndFlow::open_notice(uint32_t message, uint32_t button_label) {
     const int button = find_named(*dialog_, "button1");
     dialog_->set_label(button, button_label);
     dialog_->set_focus(button);
-}
-
-// Antwort der Profilseite: Meldung zeigen oder mit dem neuen Profil ins Hauptmenü.
-void FrontEndFlow::profile_result(const ProfileScreens::Outcome& outcome) {
-    if (outcome.message) open_notice(outcome.message, kContinueLabel);
-    if (!outcome.chosen) return;
-    reset_career_state();
-    if (const GameOptions* o = profiles_.options()) options_.set_options(*o);
-    show(Screen::MainMenu);
 }
 
 // Was am Stand des vorigen Profils (or the state before a save game was loaded) hing, beginnt neu.
@@ -550,39 +533,6 @@ void FrontEndFlow::press_dialog(MenuKey key) {
         case Question::LoadSave:
         case Question::Garage:
         case Question::None:
-            break;
-    }
-}
-
-void FrontEndFlow::press_profile(MenuKey key) {
-    switch (key) {
-        case MenuKey::Up:
-        case MenuKey::Down:
-            profiles_.move(key == MenuKey::Up ? -1 : 1, *player_);
-            break;
-        case MenuKey::Left:
-        case MenuKey::Right:
-            profiles_.cursor(key == MenuKey::Left ? -1 : 1, *player_);
-            break;
-        case MenuKey::Accept:
-            profile_result(profiles_.accept(*player_));
-            break;
-        case MenuKey::Back:
-            // Die Seite hat kein Zurück (0x4183b0); beim Tippen ist es die Rücktaste.
-            if (profiles_.typing()) type_char('\b');
-            break;
-        case MenuKey::Delete: {
-            question_profile_ = profiles_.selected();
-            if (question_profile_.empty()) break;
-            std::u16string text = text_of(kDeleteQuestion);
-            const size_t at = text.find(u"%s");
-            if (at != std::u16string::npos) text.replace(at, 2, widen(question_profile_));
-            open_question(Question::DeleteProfile, text);
-            break;
-        }
-        case MenuKey::Quit:
-        case MenuKey::Customize:
-        case MenuKey::Tutorial:
             break;
     }
 }
