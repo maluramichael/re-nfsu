@@ -1313,6 +1313,13 @@ static std::optional<MenuKey> point_reward(const MenuMouse& mouse, const Package
     return taken ? std::optional(MenuKey::Accept) : std::nullopt;
 }
 
+// A click on one of the two arrows beside a row of pictures or on the picture itself.
+static std::optional<MenuKey> point_row(const MenuMouse& mouse, const PackagePlayer& page) {
+    if (!mouse.clicked()) return std::nullopt;
+    if (const std::optional<MenuKey> arrow = mouse.arrow(page)) return arrow;
+    return mouse.over(page, "mouse_over_select") ? std::optional(MenuKey::Accept) : std::nullopt;
+}
+
 std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
     switch (screen_) {
         case Screen::Options:
@@ -1352,9 +1359,7 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::TuningBrand:
         case Screen::UgRank:
         case Screen::UgStats:
-            if (!mouse.clicked()) return std::nullopt;
-            if (const std::optional<MenuKey> arrow = mouse.arrow(*player_)) return arrow;
-            return mouse.over(*player_, "mouse_over_select") ? std::optional(MenuKey::Accept) : std::nullopt;
+            return point_row(mouse, *player_);
         case Screen::UgReward:
             return point_reward(mouse, *player_, reward_);
         case Screen::ModeSelect:
