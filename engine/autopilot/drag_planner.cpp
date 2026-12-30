@@ -28,7 +28,7 @@ DragPlanner::DragPlanner(const RaceSimulation& sim, int attempt) : sim_(sim) {
     probe_steps_ = kLook[size_t(attempt) % std::size(kLook)];
 }
 
-VehicleControls DragPlanner::controls(const Vehicle& car, const Pedals& pedals, bool brake) const {
+VehicleControls DragPlanner::controls(const Vehicle& car, const Pedals& pedals, bool brake) {
     VehicleControls c;
     const bool hot = car.engine_heat() >= kHeatLift;
     const int gear = car.gear();

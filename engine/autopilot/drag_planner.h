@@ -36,7 +36,7 @@ private:
     // Metres plan gains in the look ahead, less when something goes wrong.
     float probe(const Plan& plan) const;
     // Throttle, brake, shifting and nitrous for this state of the car.
-    VehicleControls controls(const Vehicle& car, const Pedals& pedals, bool brake) const;
+    static VehicleControls controls(const Vehicle& car, const Pedals& pedals, bool brake);
 
     const RaceSimulation& sim_;
     int probe_steps_;  // physics steps of the look ahead
