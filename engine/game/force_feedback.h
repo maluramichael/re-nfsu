@@ -29,7 +29,7 @@ class ForceFeedback {
 public:
     // While the player drives in the running race.
     FeedbackSignal update(const FeedbackInput& in, float dt);
-    // In the pause menu, before the start and after the finish: the wheel only centres itself (0x405ba2).
+    // In the menus, before the start and after the finish: the wheel only centres itself (0x405ba2).
     static FeedbackSignal parked();
 
 private:

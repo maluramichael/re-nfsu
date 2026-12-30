@@ -2,6 +2,7 @@
 #include <memory>
 
 #include "check.h"
+#include "frontend/menu_wheel.h"
 #include "game/force_feedback.h"
 #include "game/player_input.h"
 
@@ -77,4 +78,27 @@ NFSU_TEST(force_feedback_signals) {
     input.add_source(std::make_unique<Recorder>(&got));
     input.feedback(ForceFeedback::parked());
     check(got.spring == 7000, "the signal reaches the sources of the player");
+}
+
+NFSU_TEST(force_feedback_menu_spring) {
+    FeedbackSignal got;
+    int opened = 0;
+    frontend::MenuWheel wheel([&] {
+        ++opened;
+        return std::make_unique<Recorder>(&got);
+    });
+    wheel.update(false);
+    check(opened == 0 && got.spring == 0, "vibration off or a hidden run: no device is opened");
+
+    wheel.update(true);
+    wheel.update(true);
+    check(opened == 1 && got.spring == 7000, "the menu keeps one device open and centres the wheel");
+    check(!got.damper && !got.steer && !got.shake && !got.jolt, "nothing but the spring");
+
+    got = {};
+    wheel.update(false);
+    wheel.update(false);
+    check(opened == 1 && got.spring == 0, "switched off: no signal any more");
+    wheel.update(true);
+    check(opened == 2 && got.spring == 7000, "switched on again: the device is opened again");
 }

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "frontend/front_end.h"
+#include "frontend/menu_wheel.h"
 #include "fx/enhanced_picture.h"
 #include "fx/lamp_flares.h"
 #include "gfx/border_fill.h"
@@ -37,6 +38,7 @@ public:
 
 private:
     void press_scripted(float dt);
+    void update_wheel();
     void update_car(float dt);
     void load_car(const std::string& wanted, const CarOptions& options);
     FeCameraParams camera_goal() const;
@@ -57,6 +59,7 @@ private:
     Context& ctx_;
     frontend::FrontEnd menu_;
     OnlinePlay online_;
+    frontend::MenuWheel wheel_;
     float key_timer_ = 1.5f;
     // Auto der Autowahl und Garage, erst beim ersten Bedarf geladen.
     std::unique_ptr<TextureCache> car_textures_;

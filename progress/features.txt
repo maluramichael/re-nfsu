@@ -40,8 +40,7 @@ Display | Background mode for test runs | display_background_foreground
 Input | Keyboard, focus loss releases keys | display_alt_enter_and_keys,player_input_mapping
 Input | Wheel and gamepad (DirectInput 8) | input_joystick_mapping
 Input | Gamepad vibration and force feedback | force_feedback_signals,pause_menu_flow
-# NFS-7658
-Input | Centring spring of a wheel in the menus | -
+Input | Centring spring of a wheel in the menus | force_feedback_menu_spring
 Interface | Main menu and quick race flow | frontend_package_main,frontend_navigation
 Interface | Text without artefacts | frontend_glyph_uv
 Interface | Animated car on the road behind the menu | fe_scene_camera_and_motion,fe_scene_render

@@ -9,6 +9,7 @@
 #include "career_direct.h"
 #include "career_store.h"
 #include "config/settings.h"
+#include "core/background.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "display.h"
@@ -28,6 +29,7 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     : ctx_(ctx),
       menu_(ctx.device.get(), ctx.options.data_dir, ctx.language.name),
       online_(ctx, menu_.flow()),
+      wheel_([&ctx] { return std::make_unique<JoystickSource>(ctx.window.handle()); }),
       border_(ctx.device.get()) {
     menu_.flow().set_settings(&ctx.settings);
     ctx.window.take_mouse();              // a click from before belongs to what was there before
@@ -96,9 +98,16 @@ void MenuMode::press_scripted(float dt) {
     menu_.press(key);
 }
 
+// Hidden and scripted runs and the autopilot leave the wheel of whoever sits at the machine alone.
+void MenuMode::update_wheel() {
+    const bool person = !background_mode() && ctx_.options.keys.empty() && !ctx_.pad;
+    wheel_.update(ctx_.settings.options.vibration && person);
+}
+
 void MenuMode::update(float dt) {
     press_scripted(dt);
     menu_.handle_input(ctx_.window);
+    update_wheel();
     if (const std::optional<int> song = ctx_.audio.take_new_song()) menu_.show_song(ctx_.audio.song_name(*song));
     menu_.update(dt);
     for (const MenuSound s : menu_.flow().take_ui_sounds()) ctx_.audio.menu_sound(s);
