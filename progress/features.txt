@@ -23,6 +23,16 @@ Graphics | Start scene: camera and rolling cars | start_scene_clip_packing,start
 Race | Countdown as long as the start scene says | start_scene_countdown_step,start_scene_countdown_of_the_files,start_scene_countdown_of_the_race,start_scene_places_known_before_the_race
 # NFS-6438
 Graphics | Brake discs, hood and spoiler paint, door lines of body kits | car_brake_mount,car_brake_discs,car_door_line_of_body_kits,car_hood_spoiler_layer_has_no_data
+# NFS-7668
+Graphics | Detail levels of the original graphics page | -
+# NFS-7657
+Graphics | Car shadow grows and fades in a jump | -
+# NFS-7659
+Graphics | Car lights and particles in the wet road and the paint reflection | -
+# NFS-7660
+Graphics | Car lights: none on broken lamps, none below 4 pixels, own flames hidden from inside | -
+# NFS-7665
+Graphics | Nitrous blow-off | -
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect
 Display | Window, borderless and Alt+Enter | display_window_modes,display_alt_enter_and_keys
 Display | Blurred or black borders around the menu | display_borders
@@ -31,6 +41,8 @@ Display | Background mode for test runs | display_background_foreground
 Input | Keyboard, focus loss releases keys | display_alt_enter_and_keys,player_input_mapping
 Input | Wheel and gamepad (DirectInput 8) | input_joystick_mapping
 Input | Gamepad vibration and force feedback | force_feedback_signals,pause_menu_flow
+# NFS-7658
+Input | Centring spring of a wheel in the menus | -
 Interface | Main menu and quick race flow | frontend_package_main,frontend_navigation
 Interface | Text without artefacts | frontend_glyph_uv
 Interface | Animated car on the road behind the menu | fe_scene_camera_and_motion,fe_scene_render
@@ -50,6 +62,30 @@ Interface | Choosing the gauges of the race display, saved per profile | hud_set
 Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | disclaimer_screen,frontend_font_kerning,frontend_race_map_pulse,frontend_race_map_scroll,frontend_car_row,car_list_order,car_select_bar_style_reputation,customize_ride_bar_style_reputation,garage_name_plate,career_shop_and_dialog_screens
 Interface | Menu pages fade in part by part | feng_broadcast_reaches_all_objects,feng_broadcast_keeps_the_highlight,feng_pages_fade_in
 Interface | Movie subtitles, drag and drift explainer movies | movie_subtitle_format,movie_subtitle_line,movie_explainers,menu_mouse_explainer
+# NFS-7645
+Interface | Pause menu asks before Restart and Leave Race | -
+# NFS-7646
+Interface | Pause menu: display options by race type | -
+# NFS-6490
+Interface | Pause menu, Customize: the original page with the graphics details | -
+# NFS-7647
+Interface | Lap text beside the lap number on open routes | -
+# NFS-6487
+Interface | Garage car turned with the mouse, help texts at the pointer, mouse wheel | -
+# NFS-7648
+Interface | Road behind the menu slows down in rim and paint choice | -
+# NFS-7661
+Interface | Light streaks in the scene behind the menu | -
+# NFS-7662
+Interface | Platform under the car in the magazine screen | -
+# NFS-7655
+Interface | Splash screen of the start sequence | -
+# NFS-7669
+Interface | Drift display: colours of the running points, total never behind | -
+# NFS-7670
+Interface | Loading screen with tips before a race | -
+# NFS-7671
+Interface | Tuned Skyline behind the profile page and the main menu | -
 Career | Movie before the briefing of events 7, 15 and 92 | movie_order_around_briefing
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous,surface_table,surface_physics,rigid_body_square_axes
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
@@ -72,8 +108,7 @@ Race | Quick race: track map, reverse, several tracks and race options | quick_r
 Race | Split times, leaderboard views, nitrous colours, drift points and milestones | hud_split_time,hud_split_time_of_laps,hud_leaderboard_order,hud_leaderboard_views,hud_nitrous_colors,hud_drift_milestone,hud_drift_points,hud_drift_colours,lap_time_table
 # NFS-6416
 Race | Wall and car contact search as in the original | collision_hull_overlap,collision_car_shapes
-# NFS-6448
-Race | Simpler physics of opponents and hit traffic, as in the original | -
+Race | Simpler physics of opponents and hit traffic, as in the original | mellow_mover_like_the_original,mover_switch_keeps_the_ride,mover_choice_time,mover_in_races
 Race | Drag crossing traffic, drag cameras and track line | traffic_drag_crossing,drag_ai_race,drag_way_around_obstacles,drag_camera_keys_of_tracks,drag_camera_by_distance,drag_camera_places,pause_menu_drag_cameras,drag_track_line,drag_track_line_cars
 Race | Freight train across 14th and Vine Construction | train_parts_and_way,train_hits_player,train_waits_for_player,train_pushes_car_outside_drag,train_opponents_wait,train_sound
 Race | Plane that takes off at Terminal | plane_data,plane_flies_once,plane_stands_without_trigger
@@ -90,6 +125,10 @@ Career | Tournaments with stage points, overall standings and next race | career
 Career | Opponents drive the preset cars, skills and rubber band of each event | career_opponent_presets
 Career | Opponent car ratings, blocking by aggression class, safety race skills | career_opponent_ratings,career_opponents_match_the_player,career_race_tunes_opponents,opponent_block_starts_and_ends,opponent_block_and_traffic,career_safety_race_skills
 Race | Quick race opponents tuned to the player's car, and they block | quick_race_tunes_opponents,quick_race_opponents_block
+# NFS-7663
+Race | Car body touches the road: roof, side and floor | -
+# NFS-7666
+Race | Drag: throttle limit of the opponents from the event | -
 Career | Performance part shop, reward unlocks, tournament lock and safety races | career_rewards_and_unlocks,career_locks_and_safety_race,career_shop_and_dialog_screens
 Career | Brands of the performance parts, the brand of the turbo picks its sound | part_packages,career_turbo_brand,brand_page,brand_page_autopilot
 Career | A performance level needs the one below it, with the messages of the shop | shop_level_order,shop_level_messages,shop_level_no_money,shop_level_old_save,shop_level_autopilot
@@ -110,7 +149,17 @@ Customise | Rims and tyres | parts_shop_categories,garage_all_parts_assemble,dyn
 Customise | Paint and body parts colours | livery_paint_rules,livery_car_assembly,garage_paint_screens
 Customise | Vinyls and decals | livery_vinyl_rules,livery_hidden_uniques,livery_decal_rules,garage_vinyl_screens,garage_decal_screens,garage_livery_icons
 Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,garage_all_parts_assemble,garage_icons
+# NFS-7649
+Customise | Customize Ride: Performance entry | -
+# NFS-7650
+Customise | Part brands outside the career | -
+# NFS-7651
+Customise | Customize Ride: presets | -
+# NFS-7652
+Customise | Garage: mark of newly unlocked parts and level icon | -
 Game | Save and load | career_rules_and_save
+# NFS-7673
+Game | Cheat codes | -
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
 Audio | Tyres, wind, collisions and menu sounds | audio_tyres_wheelspin,audio_tyres_slide,audio_tyres_brake,audio_tyres_sides,audio_tyre_samples,audio_tyre_pitch,audio_race_events,audio_race_collisions,audio_scrape_contacts,audio_scrape_strength,audio_scrape_samples,audio_scrape_from_race,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
 Audio | Speech in the menus | speech_table,speech_picker,speech_original_table,speech_player,speech_screen_cues
@@ -122,6 +171,14 @@ Audio | Road, turbo, exhaust, ambience and other cars' sounds | audio_road_noise
 Audio | Landing, bottoming out, tunnels, passing objects and wind | audio_landing,audio_bottom_out,audio_tunnel_place,audio_tunnel_rush,audio_tunnel_reflection,audio_passing_objects,audio_wind_noise,audio_places_paused,audio_places_on_track,audio_places_from_race,audio_race_mix
 Audio | Blown engine and totaled car in a drag race | special_streams_once_per_race,special_streams_two_voices,special_streams_two_players,special_streams_engine_in_a_race,special_streams_crash_in_a_race
 Audio | Plane at Terminal | plane_sound_in_a_race,plane_sound_once_in_reach,plane_sound_volume
+# NFS-7654
+Audio | Garage and career menu sounds of their own | -
+# NFS-7653
+Audio | Album of each song in the popup and on the EA Trax screen | -
+# NFS-7656
+Audio | Song popup in the look of the radio brand | -
+# NFS-7664
+Audio | Roof and floor hits and scraping on the road | -
 Extras | Installer | installer_silent_install_and_uninstall
 Extras | Launcher with all settings | launcher_covers_every_switch_and_ini_key,launcher_command_line_reaches_the_engine,launcher_reads_and_keeps_nfsu_ini
 Extras | Connection between games: join, leave, lost partner, LAN search | net_addresses,net_join_and_leave,net_refusals,net_bad_line,net_sequence_wraps,net_lost_partner,net_broken_packets,net_forged_and_flooding,net_lan_search,net_two_processes
