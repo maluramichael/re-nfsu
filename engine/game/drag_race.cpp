@@ -17,7 +17,7 @@ constexpr float kTotaledHeat = 1.5f;                    // 0x465d00
 constexpr float kAiHeatLift = 0.7f;                     // 0x45ffb0: Gegner gehen vom Gas
 constexpr float kHumanWindow[3] = {3.0f, 1.5f, 1.0f};   // 0x6b70e0: Fensterfaktor des Menschen je Schwierigkeit
 constexpr float kAiClutch[3] = {0.4f, 0.8f, 1.0f};      // 0x6b70ec: Kupplungsfaktor der Gegner
-constexpr float kAiThrottle[3] = {0.93f, 0.97f, 1.0f};  // 0x6b7c20: Gasgrenze der Gegner
+constexpr float kAiThrottle[3] = {0.93f, 0.97f, 1.0f};  // 0x6b7c20: pedal limit of the opponents
 
 // Eigene Werte (Spurfolger und Ausweichen, im Spiel fährt die Aktions-KI auf dem Straßennetz).
 constexpr float kLookPerSpeed = 0.6f, kLookMin = 8.0f, kLookMax = 45.0f;
@@ -65,6 +65,7 @@ DragRace::DragRace(const ChunkFile& trackb, const Route& route, const TrackColli
       settings_(settings),
       rng_(settings.seed * 2654435761u | 1u) {
     settings_.difficulty = std::clamp(settings_.difficulty, 0, 2);
+    settings_.pedal_limit_row = std::clamp(settings_.pedal_limit_row, 0, 2);
 }
 
 std::vector<int> DragRace::grid_slots(int racers, bool career, uint32_t seed) {
@@ -229,10 +230,10 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
             c.launch_gas = std::clamp(c.launch_gas + e * dt * 3.0f, 0.0f, 1.0f);
             out.throttle = std::clamp(c.launch_gas + e, 0.0f, 1.0f);
         } else {
-            out.throttle = settings_.career ? 1.0f : kAiThrottle[settings_.difficulty];
-            // Eigene Regel: beim Anfahren Vollgas. Mit 0.93 und Kupplungsfaktor 0.4 würgen kleine Fronttriebler (GOLF,
-            // CIVIC) den Motor ab und bleiben in der Ruhedämpfung hängen.
-            if (v.speed() < kLaunchSpeed) out.throttle = 1.0f;
+            out.throttle = kAiThrottle[settings_.pedal_limit_row];
+            // Own rule: full throttle at the launch of a quick race. With 0.93 and the clutch factor 0.4 small cars
+            // (GOLF, CIVIC) stall and stay stuck. The career has no clutch factor and does not need the rule.
+            if (!settings_.career && v.speed() < kLaunchSpeed) out.throttle = 1.0f;
             if (v.engine_heat() >= kAiHeatLift) out.throttle = 0, v.stop_nitrous();
             // Eigene Regel: im höchsten Gang knapp unter der Redline bleiben. Nach dem Gaswegnehmen bei 0.7 allein
             // fällt die Drehzahl hier zu langsam, die Gegner verlören auf der Meile ihre Motoren.

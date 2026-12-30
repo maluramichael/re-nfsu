@@ -70,6 +70,7 @@ RaceSetup career_race_setup(const CareerRun& run, const std::array<int, 11>& lev
     setup.traffic_level = race_traffic_level(int(e.traffic_level), setup.mode == DriveMode::Drift, -1);
     setup.rubber_strength = e.rubber_band;
     setup.drift_factor = e.ai_factor[run.difficulty()];
+    setup.career_pedal_limit_row = int(e.pedal_limit_row);
     UpgradeSpec spec;
     spec.level = levels;
     spec.junkman = junkman;

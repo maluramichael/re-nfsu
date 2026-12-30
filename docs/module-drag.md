@@ -30,7 +30,7 @@ Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
 
 Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_shift`, `drag_engine_blows`),
 `tests/test_drag_race.cpp` (`drag_setup`, `drag_lane_change`, `drag_player_race`, `drag_ai_race`, `drag_ai_setups`,
-`drag_career_pilot`, `drag_way_around_obstacles`), `tests/test_traffic_race.cpp` (`traffic_drag_race`,
+`drag_career_pilot`, `drag_event_pedal_limit`, `drag_way_around_obstacles`), `tests/test_traffic_race.cpp` (`traffic_drag_race`,
 `traffic_drag_crossing`), `tests/test_drag_camera.cpp`, `tests/test_drag_hud.cpp` (`drag_hud_model`, `drag_track_line`,
 `drag_track_line_cars`), `tests/test_pause_results.cpp` (`pause_menu_drag_cameras`,
 `pause_menu_drag_damage`), `tests/test_car_damage.cpp`.
@@ -47,8 +47,9 @@ Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_sh
   change of lane has a cost, and a rival beside them counts as staying in the lane, so nobody pushes. Without a gap they
   brake. Street props are a cost in the same grid: no crash, but the drivers go around them where that is cheaper
   ([module-street-props.md](module-street-props.md#the-test-driver)).
-- **Gegner** halten an der Linie die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte. Unter 8 m/s geben sie Vollgas (mit
-  0.93 und Kupplungsfaktor 0.4 würgen GOLF und CIVIC ab). Im höchsten Gang bleiben sie knapp unter der Redline, sonst
+- **Gegner** halten an der Linie die Anfahrdrehzahl, gestreut wie ihre Schaltpunkte. Unter 8 m/s geben sie im
+  Schnellrennen Vollgas (mit 0.93 und Kupplungsfaktor 0.4 würgen GOLF und CIVIC ab), in der Karriere gilt die Gasgrenze
+  des Events wie im Original ab dem Start. Im höchsten Gang bleiben sie knapp unter der Redline, sonst
   gehen auf der Meile die Motoren kaputt. Hängende Gegner werden wie im Straßenrennen zurückgesetzt.
 - **Nadel:** Bogen von -45 bis +45 Grad um den Drehpunkt, an den Zifferblättern abgemessen. Die Wahl der Bilder
   `3RDPERSONDRAG_*` nach den Schwellen des runden Tachos ist gefolgert, ebenso die Farben des Schaltlichts.
@@ -63,8 +64,6 @@ Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_sh
 - **Damage** (`drag_damage`): the pause menu keeps Shift Assist and Stability Control above the row, the original has only
   "Damage" there. That it is on by default is a guess, the start value was not found.
 - **Hitze** bleibt über ein Zurücksetzen erhalten (im Spiel offen). Beim Zurücksetzen kommt das Auto auf seine Spur.
-- Die Faktoren der Karriere hängen nur an "Karriere ja oder nein"; EventDesc +0x148 (Gasgrenze 0.93 auf vier Events)
-  wird nicht gelesen.
 - **Karriere:** Jeder Gegner fährt mit seinem Können aus dem Event (Schaltversätze, Nitro-Wartezeit). Wer mit Motor-
   oder Totalschaden ausscheidet, ist nicht im Ziel und hat die Etappe verloren.
 - **Countdown:** Zusätzlich zur Startlinie hält die Fahrphysik jedes Auto über den Impuls (PhysicsMover 0x477e09,

@@ -42,7 +42,10 @@ struct RaceSetup {
     // Quick race from the menu: opponents without a skill of their own roll one by the difficulty (0x4b42a1).
     bool roll_skills = false;
     float rubber_strength = 1.0f;  // S des Gummibands ([0x78a404] = EventDesc +0x12c, Schnellrennen 1.0)
-    float drift_factor = 1.0f;     // Punktefaktor der Drift-Gegner ([0x78a380] = EventDesc +0x13c[Schwierigkeit])
+    // Drag in the career: row 0..2 of the opponents' pedal limits (EventDesc +0x148), a quick race takes its
+    // difficulty.
+    int career_pedal_limit_row = 2;
+    float drift_factor = 1.0f;  // Punktefaktor der Drift-Gegner ([0x78a380] = EventDesc +0x13c[Schwierigkeit])
     // Level 0..3 of all paths of the player's car (BuildCarPhysicsInfo 0x575960).
     int tune = 0;
     // Levels per path from the garage, replace tune when set.

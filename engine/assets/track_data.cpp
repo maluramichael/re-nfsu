@@ -285,7 +285,8 @@ std::vector<CareerEvent> load_career_events(const ChunkFile& frontb) {
             e.host = p.read<uint32_t>(o + 0x130);
             e.traffic_level = p.read<uint32_t>(o + 0x134);
             e.start_position = p.read<uint32_t>(o + 0x138);
-            e.drag_value = p.read<uint32_t>(o + 0x148);
+            e.pedal_limit_row = p.read<uint32_t>(o + 0x148);
+            if (e.pedal_limit_row > 2) throw std::runtime_error(where(frontb, "event with an unknown pedal limit"));
             const uint32_t stages = p.read<uint32_t>(o + 0x98);
             if (stages > 8) throw std::runtime_error(where(frontb, "Event mit mehr als 8 Etappen"));
             for (uint32_t k = 0; k < stages; ++k) {

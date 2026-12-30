@@ -185,7 +185,8 @@ struct CareerEvent {
     uint32_t traffic_level = 0;
     uint32_t start_position = 1;  // +0x138 Startplatz des Spielers
     float ai_factor[3] = {};      // +0x13c je Schwierigkeit
-    uint32_t drag_value = 0;      // +0x148
+    // +0x148 row 0..2 of the pedal limits of the AI drivers (0x6b7c20). The same for every difficulty, 0x4b5f73.
+    uint32_t pedal_limit_row = 2;
 };
 
 std::vector<CareerEvent> load_career_events(const ChunkFile& frontb);

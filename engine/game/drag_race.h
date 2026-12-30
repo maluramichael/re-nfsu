@@ -17,9 +17,10 @@
 namespace nfsu {
 
 struct DragSettings {
-    int difficulty = 1;   // [0x78a3fc] 0..2
-    bool career = false;  // Karriere: keine Schwierigkeitsfaktoren (0x476d97), Spieler auf der Pole
-    uint32_t seed = 1;    // Startplatz-Tausch und Streuung der Gegner
+    int difficulty = 1;       // [0x78a3fc] 0..2
+    int pedal_limit_row = 1;  // row 0..2 of the pedal limits of the opponents (0x6b7c20)
+    bool career = false;      // Karriere: keine Schwierigkeitsfaktoren (0x476d97), Spieler auf der Pole
+    uint32_t seed = 1;        // Startplatz-Tausch und Streuung der Gegner
 };
 
 // Ausgeschieden (HudRaceOver, Status des Teilnehmers).

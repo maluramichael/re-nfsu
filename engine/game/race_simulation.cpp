@@ -125,6 +125,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
         DragSettings d;
         d.difficulty = setup.difficulty;
         d.career = setup.career;
+        d.pedal_limit_row = setup.career ? setup.career_pedal_limit_row : setup.difficulty;
         d.seed = setup.seed;
         drag_ = std::make_unique<DragRace>(trackb, race_->route(), *collision_, ai_tuning_, d);
         drag_->set_props(props_->obstacles());

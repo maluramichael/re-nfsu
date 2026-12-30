@@ -19,6 +19,7 @@ Globale Variablen stehen mit der Abbild-Adresse, die Ghidra-Adresse in Klammern.
 | 0x7361a0 | 0x7361a8 | Dragrennen, zweiter Schalter, V 0x42fdb8 (I: online) |
 | 0x78a326 | 0x78a336 | option "Damage", V 0x4bedb0 |
 | 0x78a3ec | 0x78a3fc | Schwierigkeit 0..2, V 0x476d97 |
+| 0x78a3fc | 0x78a40c | row 0..2 of the pedal limits of the AI drivers, V 0x422523 |
 | 0x78a377 + 0x38 p | 0x78a387 + 0x38 p | Getriebe je Spieler (0 Automatik, 1 Hand), V 0x460324, 0x4b56ac |
 | 0x777b3c | 0x777b4c | Hauptmenü (1 Karriere, 2 Schnellrennen), V 0x476d8f |
 | 0x736084 | 0x73608c | freies Lenken im Drag (Entwicklerschalter, 0), V 0x4605e0 |
@@ -194,7 +195,15 @@ comes with both values.
 
 ### 6. Gegner (V, soweit nachgebaut)
 
-Gasgrenze 0.93 / 0.97 / 1.0 je Schwierigkeit (0x6b7c20), ab Hitze 0.7 kein Gas und kein Nitro (0x45ffb0).
+**Pedal limit** (V): a table with three rows, 0.93 / 0.97 / 1.0 (0x6b7c20). When an AI driver is created he gets the
+value of the row in [0x78a3fc] (0x422523), and the last step of his pedal calculation cuts the throttle to it (0x45fffe).
+Who sets the row:
+
+- Quick race drag: the difficulty (0x4b5951). Every other quick race: row 2, so no limit.
+- Career: EventDesc +0x148, the same for all three difficulties (0x4b5f73). Row 0 in the drag events 4, 9, 11 and 17,
+  row 2 in every other event (F).
+
+From heat 0.7 on no throttle and no nitrous (0x45ffb0).
 
 The original plans a route over several lanes (0x45cff0, search 0x45afd0). Ours does the same with rules of its own, see
 "Abweichungen".

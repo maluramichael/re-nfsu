@@ -5,9 +5,14 @@
 #include <string>
 #include <vector>
 
+#include "assets/car_presets.h"
+#include "assets/chunk.h"
+#include "assets/track_data.h"
 #include "check.h"
+#include "core/file.h"
 #include "core/hash.h"
 #include "fpu24.h"
+#include "game/career_race.h"
 #include "game/race_simulation.h"
 #include "physics/drag_shift.h"
 #include "pilot_drive.h"
@@ -332,6 +337,39 @@ NFSU_TEST_DATA(drag_ai_race) {
         std::printf(" Wände %d, Autos %d\n", sim.wall_contacts(), sim.car_contacts());
         check(home == 4, std::to_string(track) + ": " + std::to_string(home) + " Autos im Ziel, " +
                              std::to_string(out) + " ausgeschieden");
+    }
+}
+
+// EventDesc +0x148 is the row of 0x6b7c20 (0x4b5f73, 0x422523): four drags of the career hold their opponents back.
+NFSU_TEST_DATA(drag_event_pedal_limit) {
+    const Fpu24 fpu;
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    const std::vector<CareerEvent> events = load_career_events(frontb);
+    const std::vector<CarPreset> presets = load_car_presets(frontb);
+    std::vector<uint32_t> held_back;
+    for (const CareerEvent& e : events)
+        if (e.pedal_limit_row != 2) held_back.push_back(e.id);
+    check(held_back == std::vector<uint32_t>{4, 9, 11, 17}, "only the drags 4, 9, 11 and 17 limit the pedal");
+
+    for (const auto& [id, limit] : {std::pair{4u, 0.93f}, std::pair{21u, 1.0f}}) {
+        const CareerEvent* e = find_career_event(events, id);
+        check(e != nullptr, "event " + std::to_string(id));
+        if (!e) continue;
+        RaceSetup setup = career_race_setup(CareerRun(*e, 1, career_entrants(*e, "GOLF", presets)), {});
+        setup.autodrive = true;
+        RaceSimulation sim(game_dir, setup);
+        float hardest = 0;
+        for (int i = 0; i < 60 * 90 && sim.race().state() != RaceState::Finished; ++i) {
+            sim.update(kDt);
+            if (sim.race().state() != RaceState::Running) continue;
+            for (size_t k = 1; k < sim.racer_count(); ++k)
+                hardest = std::max(hardest, sim.racer(k).last_controls.throttle);
+        }
+        bool home = true;
+        for (size_t k = 1; k < sim.racer_count(); ++k)
+            home = home && sim.race().racer(k).finished && !sim.race().racer(k).retired;
+        check(hardest == limit && home, "event " + std::to_string(id) + ": opponents press the pedal to " +
+                                            std::to_string(hardest) + " at most and reach the finish");
     }
 }
 
