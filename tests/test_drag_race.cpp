@@ -5,9 +5,11 @@
 #include <string>
 #include <vector>
 
+#include "assets/car_parts.h"
 #include "assets/car_presets.h"
 #include "assets/chunk.h"
 #include "assets/track_data.h"
+#include "career_before.h"
 #include "check.h"
 #include "core/file.h"
 #include "core/hash.h"
@@ -227,6 +229,30 @@ NFSU_TEST_DATA(drag_career_pilot) {
         }
         check(won, std::to_string(track) + ": Autopilot gewinnt (Platz/Ausfall je Versuch:" + tried + ")");
     }
+}
+
+// Without the over-car, in the car the autopilot trades to for a drag. Event 11 with these places at the start is the
+// one a driver with fixed shift points and throttle lost in each of five attempts (NFS-6481).
+NFSU_TEST_DATA(drag_pilot_stock_car) {
+    const Fpu24 fpu;
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    const std::vector<CarTypeInfo> types = load_car_types(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const auto car = std::find_if(types.begin(), types.end(), [](const CarTypeInfo& t) { return t.name == "MIATA"; });
+    check(car != types.end(), "MIATA is a car of the game");
+    if (car == types.end()) return;
+    const Career career = nfsu::test::career_before(frontb, *car, 11);
+    const CareerEvent& event = *career.event(11);
+    const CareerRun run(event, 1, career_entrants(event, career.car(), load_car_presets(frontb)));
+    RaceSetup setup = career_race_setup(run, career.levels());
+    setup.seed = uint32_t(setup.track_id + 5);
+    bool won = false;
+    int attempt = 0;
+    for (; attempt < 3 && !won; ++attempt) {
+        RaceSimulation sim(game_dir, setup);
+        nfsu::test::drive_with_pilot(sim, true, 90, attempt);
+        won = career_stage_won(run, career_stage_rows(sim, run));
+    }
+    check(won, "event 11 won without the over-car, attempts: " + std::to_string(attempt));
 }
 
 NFSU_TEST_DATA(drag_ai_setups) {

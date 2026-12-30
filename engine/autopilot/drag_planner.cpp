@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <optional>
 #include <vector>
 
@@ -11,43 +12,43 @@ namespace nfsu::autopilot {
 namespace {
 
 constexpr float kStep = RaceSimulation::kStep;
-constexpr int kDecide = 9;             // Bilder zwischen zwei Entscheidungen
-constexpr int kPress = 2;              // Bilder, die eine Spurtaste gedrückt bleibt
-constexpr int kSecond = 18;            // Schritt der zweiten Spurtaste in der Probefahrt
-constexpr int kProbeSteps = 180;       // 3 s Vorausschau
-constexpr float kHeatLift = 0.6f;      // heißer Motor, vom Gas
-constexpr float kShiftEarly = 150.0f;  // U/min vor der Schaltdrehzahl (das Über-Auto dreht schnell hoch)
-constexpr float kShiftSpin = 4.0f;     // m/s Schlupf der Antriebsräder, darüber kein Hochschalten (traction)
+constexpr int kDecide = 9;           // frames between two decisions
+constexpr int kPress = 2;            // frames a lane key stays pressed
+constexpr int kSecond = 18;          // step of the second lane key in the probe run
+constexpr float kHeatLift = 0.6f;    // hot engine, off the throttle
+constexpr float kShiftSpin = 4.0f;   // m/s slip of the driven wheels, no shifting up above it
+constexpr float kLaneGain = 1.5f;    // m a lane key or the brake has to gain, else the car weaves and loses speed
+constexpr float kPedalGain = 0.02f;  // m other pedals have to gain
 
 }  // namespace
 
+// Every retry looks ahead for another time, so it drives another race.
 DragPlanner::DragPlanner(const RaceSimulation& sim, int attempt) : sim_(sim) {
-    static const Style kStyles[] = {{1.0f, false}, {0.6f, false}, {1.0f, true},  {0.6f, true},
-                                    {0.8f, false}, {0.75f, true}, {0.5f, false}, {0.9f, true}};
-    style_ = kStyles[size_t(attempt) % (sizeof(kStyles) / sizeof(kStyles[0]))];
+    static constexpr int kLook[] = {180, 240, 150, 210, 270, 120, 300, 165};
+    probe_steps_ = kLook[size_t(attempt) % std::size(kLook)];
 }
 
-VehicleControls DragPlanner::pedals(const Vehicle& car, bool brake) const {
+VehicleControls DragPlanner::controls(const Vehicle& car, const Pedals& pedals, bool brake) const {
     VehicleControls c;
     const bool hot = car.engine_heat() >= kHeatLift;
     const int gear = car.gear();
     const int gears = car.info().transmission.gear_count;
     const bool limit = gear >= gears && car.rpm() >= car.info().engine.redline_rpm - 60.0f;
-    c.throttle = !brake && !(hot && car.speed() > 10.0f) && !limit ? style_.gas : 0.0f;
+    c.throttle = !brake && !(hot && car.speed() > 10.0f) && !limit ? pedals.throttle : 0.0f;
     c.brake = brake ? 1.0f : 0.0f;
-    // Durchdrehende Räder treiben die Drehzahl hoch: mit traction dann nicht schalten, sonst klettert der Wagen fast
-    // im Stand in den höchsten Gang und kriecht.
+    // Spinning wheels drive the revs up: do not shift then, else the car climbs into the highest gear almost at a
+    // standstill and crawls.
     float spin = 0;
-    for (int i = 0; style_.traction && i < 4; ++i)
+    for (int i = 0; i < 4; ++i)
         if (car.wheel(i).drive_share > 0) spin = (std::max)(spin, car.wheel(i).slip_speed);
     if (gear >= 1 && !car.shifting()) {
-        if (gear < gears && car.rpm() >= car.shift_up_rpm(gear) - kShiftEarly && spin < kShiftSpin)
+        if (gear < gears && car.rpm() >= car.shift_up_rpm(gear) - pedals.shift_early && spin < kShiftSpin)
             c.shift = 1;
-        else if (style_.traction && gear >= 2 && car.rpm() < car.downshift_floor_rpm(gear))
+        else if (gear >= 2 && car.rpm() < car.downshift_floor_rpm(gear))
             c.shift = -1;
     }
-    c.nitrous =
-        !brake && !hot && car.nitrous_left() > 0 && !car.nitrous_on() && gear >= 2 && car.wheels_on_ground() == 4;
+    c.nitrous = pedals.nitrous && !brake && !hot && car.nitrous_left() > 0 && !car.nitrous_on() && gear >= 2 &&
+                car.wheels_on_ground() == 4;
     return c;
 }
 
@@ -61,10 +62,10 @@ float DragPlanner::probe(const Plan& plan) const {
     float penalty = 0, travelled = 0;
     float at = route.project(car.position()).distance;
     car.set_pre_race(false);
-    for (int i = 0; i < kProbeSteps; ++i) {
-        VehicleControls in = pedals(car, i < plan.brake);
+    for (int i = 0; i < probe_steps_; ++i) {
+        VehicleControls in = controls(car, plan.pedals, i < plan.brake);
         const int key = i < kPress ? plan.first : (i >= kSecond && i < kSecond + kPress) ? plan.second : 0;
-        in.steer = float(-key);  // Lenktaste rechts (negativ) wählt die Spur mit größerer Querablage
+        in.steer = float(-key);  // steering right (negative) picks the lane with the larger lateral
         car.step(drag.controls(0, in, true, false, kStep), kStep);
         const float wall = resolve_track_contacts(sim_.collision(), car, scratch, contacts);
         drag.impact(0, std::max(wall, car.road_impulse()), CrashInto::Wall);
@@ -87,10 +88,10 @@ float DragPlanner::probe(const Plan& plan) const {
             if (std::fabs(route.wrap_distance(distance, me.distance)) > half_length + 2.4f) return false;
             return std::fabs(lateral - me.lateral) < half_width + 1.1f;
         };
-        // Verkehr und Gegner mit gleichem Tempo weitergedacht. Verkehr voraus heißt meist Totalschaden.
+        // Traffic and opponents go on at the same speed. Traffic ahead mostly means a total loss.
         for (const RoadObstacle& o : sim_.obstacles())
             if (meet(o.distance + o.speed * t, o.lateral + o.lateral_speed * t, o.height, o.half_length, o.half_width))
-                return travelled - 500.0f + t * 100.0f;  // je später, desto eher lässt es sich noch vermeiden
+                return travelled - 500.0f + t * 100.0f;  // the later, the easier to avoid
         for (size_t k = 1; k < sim_.racer_count(); ++k) {
             const Vehicle& other = *sim_.racer(k).vehicle;
             const RouteSample s = route.project(other.position() + other.velocity() * t);
@@ -100,29 +101,43 @@ float DragPlanner::probe(const Plan& plan) const {
     return travelled + car.forward_speed() - penalty;
 }
 
+DragPlanner::Plan DragPlanner::best_of(const std::vector<Plan>& plans, float margin) const {
+    std::vector<float> scores(plans.size());
+    parallel_probes(plans.size(), [&](size_t i) { scores[i] = probe(plans[i]); });
+    size_t best = 0;
+    for (size_t i = 1; i < plans.size(); ++i)
+        if (scores[i] > scores[best] + (best == 0 ? margin : 0.0f)) best = i;
+    return plans[best];
+}
+
+DragPlanner::Plan DragPlanner::choose_plan() const {
+    std::vector<Plan> plans;
+    for (const int brake : {0, 30, 90})
+        for (const int first : {0, -1, 1})
+            for (const int second : {0, -1, 1}) plans.push_back({first, second, brake, plan_.pedals});
+    const Plan lane = best_of(plans, kLaneGain);
+
+    plans = {lane};
+    for (const float throttle : {1.0f, 0.8f, 0.6f})
+        for (const float shift_early : {300.0f, 150.0f, 75.0f, 25.0f, -50.0f})
+            for (const bool nitrous : {true, false})
+                plans.push_back({lane.first, lane.second, lane.brake, {throttle, shift_early, nitrous}});
+    return best_of(plans, kPedalGain);
+}
+
 ActionState DragPlanner::drive() {
     if (frame_ % kDecide == 0) {
-        std::vector<Plan> plans;
-        for (const int brake : {0, 30, 90})
-            for (const int first : {0, -1, 1})
-                for (const int second : {0, -1, 1}) plans.push_back({first, second, brake});
-        std::vector<float> scores(plans.size());
-        parallel_probes(plans.size(), [&](size_t i) { scores[i] = probe(plans[i]); });
-        Plan best = plans.front();
-        float best_score = scores.front() + 0.5f;  // ohne Not weder Taste noch Bremse
-        for (size_t i = 1; i < plans.size(); ++i)
-            if (scores[i] > best_score) best_score = scores[i], best = plans[i];
-        plan_ = best;
+        plan_ = choose_plan();
         frame_ = 0;
     }
-    const VehicleControls c = pedals(*sim_.racer(0).vehicle, plan_.brake > 0);
+    const VehicleControls c = controls(*sim_.racer(0).vehicle, plan_.pedals, plan_.brake > 0);
     ActionState s;
     s.value[static_cast<size_t>(GameAction::Throttle)] = c.throttle;
     s.value[static_cast<size_t>(GameAction::Brake)] = c.brake;
     s.steer_axis = frame_ < kPress ? float(-plan_.first) : 0.0f;
     s.has_steer_axis = true;
     ++frame_;
-    // Schalten und Nitro sind Tasten: einmal drücken, dann loslassen.
+    // Shifting and nitrous are keys: press once, then let go.
     shift_held_ = c.shift != 0 && !shift_held_;
     s.value[static_cast<size_t>(c.shift < 0 ? GameAction::ShiftDown : GameAction::ShiftUp)] = shift_held_ ? 1.0f : 0.0f;
     nitro_held_ = c.nitrous && !nitro_held_;
