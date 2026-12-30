@@ -23,7 +23,7 @@ struct BodyContact {
     bool with_car = false;  // car against car (surface CAR)
     // Car against a street prop: StreetPropClass::surface. 0 without with_car: a wall.
     uint32_t prop_surface = 0;
-    std::optional<RoadPolygonHit> road;
+    std::optional<RoadPolygonHit> road{};  // {}: clang wants it for BodyContact{point, ...}
 };
 
 // A car against a street prop.
