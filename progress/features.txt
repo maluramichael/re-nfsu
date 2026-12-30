@@ -163,8 +163,6 @@ Audio | Blown engine and totaled car in a drag race | special_streams_once_per_r
 Audio | Plane at Terminal | plane_sound_in_a_race,plane_sound_once_in_reach,plane_sound_volume
 Audio | Garage and career menu sounds of their own | audio_menu_sounds_by_screen,audio_menu_banks,audio_garage_events
 Audio | Album of each song in the popup and on the EA Trax screen | audio_song_titles,frontend_song_chyron,options_trax_screen
-# NFS-7656
-Audio | Song popup in the look of the radio brand | -
 # NFS-7664
 Audio | Roof and floor hits and scraping on the road | -
 Extras | Installer | installer_silent_install_and_uninstall

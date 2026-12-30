@@ -105,7 +105,7 @@ Read in Speed.exe 1.4 (US); there the list lies at 0x758b58 and the masks at 0x7
 
 Changing the place plays the next song of the new place, restarting a race keeps the running song. Tests: `audio_playlist`, `audio_playlist_rounds`, `audio_playlist_saved`, `audio_music_player`, `options_trax_screen`, `options_trax_order`.
 
-Assumptions: that RANDOM leads to the random choice above (the branch from the switch to it was not found), one place shared by menu and race, Enter for the play mode. Different from the original: a song already heard in this round can still be listened to. Missing: the variants of the package for the radio brand.
+Assumptions: that RANDOM leads to the random choice above (the branch from the switch to it was not found), one place shared by menu and race, Enter for the play mode. Different from the original: a song already heard in this round can still be listened to. The variants of the package for a radio brand never show in the original either (see "Now playing").
 
 ### Music folder
 
@@ -124,4 +124,12 @@ Folder and file names are UTF-8 inside the engine, so names outside the code pag
 
 **Title, artist and album (V, card 3524, NFS-7653).** `audio/song_titles` holds the first three columns of the song table 0x6f4d08 (26 rows of {title, artist, album, "IG"/"FE"}, read by 0x51c7b0). The titles carry the quotes from the exe, songs 4 and 23 have no album. The language files name the songs only in the credits, without a number and partly spelled differently ("Two - Lane Blacktop"). A song of a music folder has no album: the tag reader gives title and artist only.
 
-**Now playing.** When a song starts in a menu or a race, `frontend/song_chyron` shows title, artist and album on `Chyron.fng` (GLOBALB.BUN): 5.2 s, then script "Hide" and gone after 1 s (0x4d74c0, 0x6b6adc, 0x6b6ae0). Without sound (`-mute`, background mode) no song plays, so nothing appears. The variants `Chyron_alpine/kenwood/audiobahn.fng` (choice of radio, 0x4d76a0) are missing.
+**Now playing.** When a song starts in a menu or a race, `frontend/song_chyron` shows title, artist and album on `Chyron.fng` (GLOBALB.BUN): 5.2 s, then script "Hide" and gone after 1 s (0x4d74c0, 0x6b6adc, 0x6b6ae0). Without sound (`-mute`, background mode) no song plays, so nothing appears.
+
+**The radio brands never show (Speed.exe 1.4, NFS-7656).** The original has code for a popup per radio brand, and the packages `Chyron_Alpine.fng`, `Chyron_Kenwood.fng` and `Chyron_audiobahn.fng` are in GLOBALB.BUN, but the shipped game always takes the plain `Chyron.fng`:
+
+- 0x4d76a0 picks the package by a number in the player profile at 0x758918: 1 Alpine, 2 Kenwood, 3 Audiobahn, anything else the plain one. The EA Trax screen picks its `EA_Trax_Jukebox` package by the same number (0x4d46ba, table 0x6fb6e8).
+- These two places are the only ones that name the address, and both only read it. The profile starts at 0x7588b4, so the number is its field +0x64.
+- The constructor of the profile sets the field to 0 (0x4aa212). After that only the profile file writes it: saving (0x4aaad0) and loading (0x4aac70) copy the block +0x38 to +0x73 as it is, so a 0 stays a 0. The save game (0x4ab120) leaves the field out.
+- The audio code gets a pointer to the volumes at 0x7588ec, where the number would be +0x2c. The writes to +0x2c found in the audio and options code belong to other objects.
+- No menu, car part or region sets the number. Only a profile file changed by hand could show a brand, so this engine does not build the choice.
