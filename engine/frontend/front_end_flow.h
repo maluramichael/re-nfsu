@@ -155,8 +155,6 @@ public:
     const GarageScreens& garage() const { return garage_; }
     const RewardScreens& reward() const { return reward_; }
     GarageView car_view() const;
-    // The road behind the car almost stands still meanwhile, so that the wheels can be looked at.
-    [[nodiscard]] bool choosing_rims() const { return screen_ == Screen::Garage && garage_.choosing_rims(); }
     const std::array<int, 11>& levels() const { return levels_; }
     int tuning_row() const { return tuning_row_; }
 

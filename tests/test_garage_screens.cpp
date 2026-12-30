@@ -271,18 +271,18 @@ NFSU_TEST_DATA(garage_choosing_rims) {
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     flow.set_career(&c);
     flow.update(3000);
-    check(!flow.choosing_rims(), "not in the main menu");
+    check(!flow.garage().choosing_rims(), "not in the main menu");
     open_career_garage(flow);
     c.win_event(1, 1);  // prize money for the rims
     auto expect = [&](const char* package, bool rims) {
         const std::string open = flow.garage().package();
-        check(open == package && flow.choosing_rims() == rims, std::string(package) + ", open is " + open);
+        check(open == package && flow.garage().choosing_rims() == rims, std::string(package) + ", open is " + open);
     };
     press(flow, {MenuKey::Accept, MenuKey::Accept});
     expect("MU_GaragePartsCategoryVisual.fng", false);
 
     press(flow, {MenuKey::Back, MenuKey::Right});
-    check(!flow.choosing_rims(), "the entry Rims alone does not count");
+    check(!flow.garage().choosing_rims(), "the entry Rims alone does not count");
     press(flow, {MenuKey::Accept});
     expect("MU_GarageRimsBrandBrowser.fng", true);
     press(flow, {MenuKey::Accept, MenuKey::Right});
@@ -291,7 +291,7 @@ NFSU_TEST_DATA(garage_choosing_rims) {
     check(part_choice(c.garage().career, uint8_t(CarSlot::Wheel)) != 0, "rims bought");
 
     press(flow, {MenuKey::Back, MenuKey::Back});
-    check(!flow.choosing_rims(), "back on the page of the categories");
+    check(!flow.garage().choosing_rims(), "back on the page of the categories");
     press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Accept, MenuKey::Accept});
     expect("PC_ColorPicker.fng", false);  // paint of the body
     press(flow, {MenuKey::Back, MenuKey::Right});

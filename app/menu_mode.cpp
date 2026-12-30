@@ -211,7 +211,7 @@ void MenuMode::update_car(float dt) {
     const frontend::FrontEndFlow& flow = menu_.flow();
     const bool selecting = flow.shows_car();
     // km/h, 0x6b6b28 to 0x6b6b30 in Speed.exe 1.4
-    const float road_speed = flow.choosing_rims() ? 1.0f : selecting ? 20.0f : 50.0f;
+    const float road_speed = flow.garage().choosing_rims() ? 1.0f : selecting ? 20.0f : 50.0f;
     if (scene_) scene_->motion().update(dt, road_speed);
     std::string wanted = flow.shown_car();
     CarOptions options;

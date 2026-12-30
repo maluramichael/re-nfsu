@@ -98,7 +98,7 @@ public:
     CarPartChoices preview() const;
     GarageView view() const;
     // The open page chooses rims: their brands, the rims of a brand or their paint. The paint of other areas does not
-    // count (Speed.exe 1.4, 0x50cd34 and 0x4dabc3).
+    // count (Speed.exe 1.4, 0x50cd34 and 0x4dabc3). The road behind the car almost stands still meanwhile.
     bool choosing_rims() const;
     // The highlighted car while trading, else nullptr.
     const TradeOffer* offer() const;
