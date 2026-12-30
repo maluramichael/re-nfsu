@@ -63,13 +63,15 @@ void FrontEndScene::draw_reflection(GfxDevice* device, const FeView& view, const
         draw_car();
         device->set_render_target(shaders_->reflection_target());
     }
-    // Lamp flares in mode 2: at the mirrored height (record +0x1c = -z), 0x6b6358/5c.
+    // Lamp flares in mode 2: at the mirrored height (record +0x1c = -z) and with the mirrored axis (0x5449d0). Their
+    // size goes by the width of the screen, not by that of the target (0x40dcb0 reads 0x701034).
     std::vector<fx::FlareLight> mirrored = lamps(kSideSides);
-    for (fx::FlareLight& l : mirrored) l.position.z = -l.position.z;
-    FeView target = view;
-    target.width = float(shaders_->reflection_target()->width());
+    for (fx::FlareLight& l : mirrored) {
+        l.position.z = -l.position.z;
+        l.direction.z = -l.direction.z;
+    }
     std::vector<fx::FlareQuad> quads;
-    add_flares(target, 2, mirrored, quads);
+    add_flares(view, 2, mirrored, quads);
     flares_->draw_flares(device, quads, view.view * view.projection);
     device->restore_state(saved);
     reflection_ = shaders_->reflection_texture();
