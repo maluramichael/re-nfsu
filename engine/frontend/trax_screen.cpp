@@ -16,7 +16,6 @@ constexpr const char* kDark = "UnHighLight";
 constexpr uint32_t kSequential = 0x0197392b, kRandom = 0x1a4e8ad1;
 constexpr uint32_t kModeLabels[] = {0x9cce9f86, 0x36a174a0, 0x36a42006, 0x9cce64c4};  // Off, Menu, Race, All
 
-// The texts of a row; album is the fourth column of the song table, which this engine does not carry.
 constexpr const char* kRowTexts[] = {"ArtistName_DATA_0", "TrackTitle_DATA_0", "AlbumTitle_DATA_0", "ToggleOnOff_0"};
 
 std::string row_name(const char* prefix, int row) {
@@ -81,7 +80,7 @@ void TraxScreen::show_row(int row, PackagePlayer& player, const LanguageTable& l
     set_named_text(player, row_name("TrackNumber_DATA_0", row), std::string(number));
     set_named_text(player, row_name("ArtistName_DATA_0", row), text.artist);
     set_named_text(player, row_name("TrackTitle_DATA_0", row), text.title);
-    set_named_text(player, row_name("AlbumTitle_DATA_0", row), std::string());
+    set_named_text(player, row_name("AlbumTitle_DATA_0", row), text.album);
     set_named_text(player, row_name("ToggleOnOff_0", row),
                    language_text(language, kModeLabels[size_t(entry.mode)], u""));
 }

@@ -395,7 +395,7 @@ void open_trax(FrontEndFlow& flow, Settings& settings, const std::vector<std::st
     texts.reserve(count);
     for (size_t k = 0; k < count; ++k)
         texts.push_back({widen("title " + std::to_string(k)), widen("artist " + std::to_string(k)),
-                         own_files.empty() ? std::string() : own_files[k]});
+                         widen("album " + std::to_string(k)), own_files.empty() ? std::string() : own_files[k]});
     flow.set_songs(std::move(texts));
     flow.update(3000);
     press(flow, MenuKey::Down, 3);
@@ -415,7 +415,7 @@ NFSU_TEST_DATA(options_trax_screen) {
     open_trax(flow, settings);
     check(flow.take_option_changes().preview == 0, "the first song is played");
     check(text_of(flow, "TrackNumber_DATA_01") == "01" && text_of(flow, "TrackTitle_DATA_01") == "title 0" &&
-              text_of(flow, "ArtistName_DATA_04") == "artist 3" && text_of(flow, "AlbumTitle_DATA_01").empty(),
+              text_of(flow, "ArtistName_DATA_04") == "artist 3" && text_of(flow, "AlbumTitle_DATA_01") == "album 0",
           "rows show songs 1 to 4");
     const std::string race = text_of(flow, "ToggleOnOff_01");
 

@@ -24,7 +24,7 @@ void SongChyron::show(const SongText& song) {
     player_ = std::make_unique<PackagePlayer>(*package_);
     set_named_text(*player_, "TrackTitle", song.title);
     set_named_text(*player_, "ArtistName", song.artist);
-    set_named_text(*player_, "AlbumTitle", std::string());
+    set_named_text(*player_, "AlbumTitle", song.album);
     run_all("Show");
     age_ = 0;
 }

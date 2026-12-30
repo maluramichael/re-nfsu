@@ -1,6 +1,6 @@
 #pragma once
-// Title and artist of a song as the fonts of the game can show them: on the "now playing" display (song_chyron) and on
-// the EA TRAX screen (trax_screen). The songs of a music folder have any characters and any length.
+// Title, artist and album of a song as the fonts of the game can show them: on the "now playing" display (song_chyron)
+// and on the EA TRAX screen (trax_screen). The songs of a music folder have any characters and any length.
 #include <string>
 #include <vector>
 
@@ -9,12 +9,12 @@
 namespace nfsu::frontend {
 
 struct SongName {
-    std::string title, artist;  // UTF-8
-    std::string file;           // name in the music folder; empty: a song of the game, shown as in the original
+    std::string title, artist, album;  // UTF-8; a song of a music folder has no album
+    std::string file;                  // name in the music folder; empty: a song of the game, shown as in the original
 };
 
 struct SongText {
-    std::u16string title, artist;
+    std::u16string title, artist, album;
     std::string file;  // as in SongName
 };
 

@@ -112,8 +112,8 @@ std::u16string fit_text(const std::string& utf8, const Font& font, float width) 
 
 SongText song_text(const SongName& name, const std::vector<Font>& fonts, const SongFields& fields) {
     const Font* const font = name.file.empty() ? nullptr : find_font(fonts, feng_hash("CONDUITMDITC_TT21I"));
-    if (!font) return {widen(name.title), widen(name.artist), name.file};
-    return {fit_text(name.title, *font, fields.title), fit_text(name.artist, *font, fields.artist), name.file};
+    if (!font) return {widen(name.title), widen(name.artist), widen(name.album), name.file};
+    return {fit_text(name.title, *font, fields.title), fit_text(name.artist, *font, fields.artist), {}, name.file};
 }
 
 }  // namespace nfsu::frontend

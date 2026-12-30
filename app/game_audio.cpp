@@ -129,9 +129,12 @@ void GameAudio::set_songs(const GameOptions& options) {
 }
 
 frontend::SongName GameAudio::song_name(int song) const {
-    if (!own_music_) return {audio::song_info(song).title, audio::song_info(song).artist, {}};
+    if (!own_music_) {
+        const audio::SongInfo& info = audio::song_info(song);
+        return {info.title, info.artist, info.album, {}};
+    }
     const audio::OwnSong& own = own_music_->songs().at(size_t(song));
-    return {'"' + own.title + '"', own.artist, own.file};  // in quotes like the songs of the game
+    return {'"' + own.title + '"', own.artist, {}, own.file};  // in quotes like the songs of the game
 }
 
 std::vector<frontend::SongName> GameAudio::song_names() const {

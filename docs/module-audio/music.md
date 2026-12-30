@@ -105,7 +105,7 @@ Read in Speed.exe 1.4 (US); there the list lies at 0x758b58 and the masks at 0x7
 
 Changing the place plays the next song of the new place, restarting a race keeps the running song. Tests: `audio_playlist`, `audio_playlist_rounds`, `audio_playlist_saved`, `audio_music_player`, `options_trax_screen`, `options_trax_order`.
 
-Assumptions: that RANDOM leads to the random choice above (the branch from the switch to it was not found), one place shared by menu and race, Enter for the play mode. Different from the original: a song already heard in this round can still be listened to. Missing: the album line, the variants of the package for the radio brand.
+Assumptions: that RANDOM leads to the random choice above (the branch from the switch to it was not found), one place shared by menu and race, Enter for the play mode. Different from the original: a song already heard in this round can still be listened to. Missing: the variants of the package for the radio brand.
 
 ### Music folder
 
@@ -122,6 +122,6 @@ Folder and file names are UTF-8 inside the engine, so names outside the code pag
 
 ### Titles
 
-**Titel und Interpret (V, Karte 3524).** `audio/song_titles` hält die ersten zwei Spalten der Liedtabelle 0x6f4d08 (26 Einträge {Titel, Interpret, Album, "IG"/"FE"}, gelesen von 0x51c7b0). Die Titel tragen die Anführungszeichen aus der Exe. Die Sprachdateien nennen die Lieder nur im Abspann, ohne Liednummer und teils anders geschrieben ("Two - Lane Blacktop"). Das Album ist nicht übernommen.
+**Title, artist and album (V, card 3524, NFS-7653).** `audio/song_titles` holds the first three columns of the song table 0x6f4d08 (26 rows of {title, artist, album, "IG"/"FE"}, read by 0x51c7b0). The titles carry the quotes from the exe, songs 4 and 23 have no album. The language files name the songs only in the credits, without a number and partly spelled differently ("Two - Lane Blacktop"). A song of a music folder has no album: the tag reader gives title and artist only.
 
-**Einblendung.** Beginnt im Menü oder Rennen ein Lied, zeigt `frontend/song_chyron` Titel und Interpret auf `Chyron.fng` (GLOBALB.BUN): 5,2 s, dann Skript "Hide" und nach 1 s weg (0x4d74c0, 0x6b6adc, 0x6b6ae0). Das Feld für das Album bleibt leer. Ohne Ton (`-mute`, Hintergrundmodus) läuft kein Lied, also erscheint nichts. Die Varianten `Chyron_alpine/kenwood/audiobahn.fng` (Wahl des Radios, 0x4d76a0) fehlen.
+**Now playing.** When a song starts in a menu or a race, `frontend/song_chyron` shows title, artist and album on `Chyron.fng` (GLOBALB.BUN): 5.2 s, then script "Hide" and gone after 1 s (0x4d74c0, 0x6b6adc, 0x6b6ae0). Without sound (`-mute`, background mode) no song plays, so nothing appears. The variants `Chyron_alpine/kenwood/audiobahn.fng` (choice of radio, 0x4d76a0) are missing.

@@ -106,7 +106,7 @@ Fehler werfen `std::runtime_error` mit Pfad und Position. Stimmen-Einstellungen 
 | `audio_device_live` | nur mit `NFSU_AUDIO_LIVE=1`: 3 s über DirectSound, Puffer wird gefüllt |
 | `audio_group_volumes` | Regler je Gruppe und Gesamtregler |
 | `audio_playlist`, `audio_music_player` | Vorgabe, Reihenfolge, Schalter, nächstes Lied, Probehören |
-| `audio_song_titles`, `frontend_song_chyron` | Titel und Interpret je Lied; Einblendung auf Chyron.fng und ihre Dauer |
+| `audio_song_titles`, `frontend_song_chyron` | Title, artist and album of each song; the popup on Chyron.fng and how long it stays |
 | `audio_tyres_*`, `audio_race_events`, `audio_race_collisions` | Befehle der Fahrgeräusche aus künstlichen Eingaben |
 | `audio_menu_sounds`, `audio_menu_events` | Plätze der Menütöne; welche Taste im Menü welchen Ton verlangt |
 | `audio_race_banks` | alle Bänke je Auto, Stufe und Rennart haben die benutzten Plätze |

@@ -1,7 +1,7 @@
 #pragma once
-// Einblendung des laufenden Lieds auf Chyron.fng (Global/GLOBALB.BUN): Titel und Interpret, 5,2 s, dann 1 s
+// Einblendung des laufenden Lieds auf Chyron.fng (Global/GLOBALB.BUN): Titel, Interpret und Album, 5,2 s, dann 1 s
 // Ausblenden (Chyron-Bildschirm 0x4d74c0, Zeiten 0x6b6adc und 0x6b6ae0). Die Texte reicht der Aufrufer herein
-// (audio/song_titles.h). Das Album bleibt leer. Ohne Grafik; gezeichnet wird player().
+// (audio/song_titles.h). Ohne Grafik; gezeichnet wird player().
 #include <memory>
 
 #include "frontend/feng_player.h"

@@ -74,7 +74,7 @@ The repository holds no game files. Rules and data are read from the installatio
 | Surface grip, slide and rolling resistance | 0x6ef2f0 | `physics/surface_table.cpp` |
 | Parts that count for reputation stars | 0x6ee3d8 | `game/car_reputation.cpp` |
 | Unique vinyls the shop never offers | 0x4e2680 | `game/livery_shop.cpp` |
-| EA Trax titles and artists | 0x6f4d08 | `audio/song_titles.cpp` |
+| EA Trax titles, artists and albums (26 rows of 3) | 0x6f4d08 | `audio/song_titles.cpp` |
 | Menu situation to speech event (NFS-5784) | 0x6f6bc8, 0x6fa5d0, 0x6fa738, 0x6fa7f0 | `audio/speech_data.cpp` |
 | Part of the city to ambience (NFS-6433) | 0x6f4f78 to 0x6f6ec8, 0x704e50 | `audio/ambience_data.cpp` |
 | Online reputation bonus per track (NFS-6683) | 0x438b60 | `game/online_reputation.cpp` |

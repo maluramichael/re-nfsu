@@ -424,7 +424,7 @@ NFSU_TEST(audio_device_live) {
           fmt("Tongerät: %.2f s in den Puffer gemischt, %.0f Unterläufe", seconds, dev.underruns()));
 }
 
-// Liedtabelle 0x6f4d08: Titel und Interpret je Lied.
+// Song table 0x6f4d08: title, artist and album of each song.
 NFSU_TEST(audio_song_titles) {
     using audio::song_info;
     int titled = 0;
@@ -433,6 +433,12 @@ NFSU_TEST(audio_song_titles) {
         titled += title.size() > 2 && title.front() == '"' && title.back() == '"' && *song_info(song).artist != 0;
     }
     check(titled == 26, "26 Lieder mit Titel in Anführungszeichen und Interpret");
+    int albums = 0;
+    for (int song = 0; song < kSongCount; ++song) albums += *song_info(song).album != 0;
+    check(albums == 24 && *song_info(4).album == 0 && *song_info(23).album == 0, "two songs have no album");
+    check(std::string(song_info(0).album) == "Wreckage" && std::string(song_info(25).album) == "Trap Muzik" &&
+              *song_info(26).album == 0,
+          "album of the first and last song");
     check(std::string(song_info(0).artist) == "Overseer" && std::string(song_info(0).title) == "\"Doomsday\"",
           "Lied 0: Overseer, Doomsday");
     check(std::string(song_info(kFirstMenuSong).title) == "\"Get Low\"",
