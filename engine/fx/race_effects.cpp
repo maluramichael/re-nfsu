@@ -295,19 +295,19 @@ void RaceEffects::draw_reflected_flares(const Mat4& view, const Mat4& projection
     renderer_->draw_flares(device_, flare_quads_scratch_, view * projection);
 }
 
-void RaceEffects::draw_flares(const FlareView& fv, const Mat4& view_proj) {
+void RaceEffects::draw_flares(const FlareView& view, const Mat4& view_proj) {
     flare_quads_scratch_.clear();
     for (size_t i = 0; i < cars_.size() && i < markers_.size(); ++i) {
         if (!cars_[i].vehicle) continue;
         const Mat4 world = cars_[i].vehicle->world_matrix();
         for (const CarLightMarker& m : markers_[i].lights) {
             const float intensity = car_light_intensity(m.type, cars_[i].brake, cars_[i].traffic);
-            build_flare(place_car_light(m, world, intensity), fv, flare_quads_scratch_);
+            build_flare(place_car_light(m, world, intensity), view, flare_quads_scratch_);
         }
     }
     // LampFlares_Draw 0x544f30 für die Spieleransicht (Modus 0). Das Spiel geht nur die Lampen der Sektionen des
     // Grenzpolygons um die Kamera durch (0x544e90); hier alle der Strecke, die Abstandsgrenze (200 m) blendet aus.
-    for (const FlareLight& lamp : lamps_) build_flare(lamp, fv, flare_quads_scratch_);
+    for (const FlareLight& lamp : lamps_) build_flare(lamp, view, flare_quads_scratch_);
     flare_quads_ = flare_quads_scratch_.size();
     // 0x409b70: with light streaks the flares go into the fading target instead of the scene.
     flare_layer([&] { renderer_->draw_flares(device_, flare_quads_scratch_, view_proj); });
