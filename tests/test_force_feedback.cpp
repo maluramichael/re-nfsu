@@ -147,6 +147,13 @@ NFSU_TEST(force_feedback_effects) {
     check(fit_effect(square, no_sine)->kind == EffectKind::Triangle, "no sine: triangle");
     check(!fit_effect(square, constant_only), "no waves: no shaking");
     check(!fit_effect({FeedbackSlot::Spring, EffectKind::Spring, 100}, constant_only), "no spring: left out");
+    EffectSupport self_centring = constant_only, both = all;
+    self_centring.autocenter = both.autocenter = true;
+    const EffectChange spring{FeedbackSlot::Spring, EffectKind::Spring, 7000, 7000};
+    check(fit_effect(spring, self_centring)->kind == EffectKind::Autocenter, "no spring: the wheel centres itself");
+    check(fit_effect(spring, self_centring)->level == 7000, "as strong as the spring");
+    check(fit_effect(spring, both)->kind == EffectKind::Spring, "a spring effect goes before self-centring");
+    check(!fit_effect({FeedbackSlot::Damper, EffectKind::Damper, 100}, self_centring), "self-centring is no damper");
     check(!fit_effect({FeedbackSlot::Damper, EffectKind::Damper, 100}, constant_only), "no damper: left out");
     check(fit_effect({FeedbackSlot::Steer, EffectKind::Constant, -100}, constant_only)->level == -100,
           "the side force stays");

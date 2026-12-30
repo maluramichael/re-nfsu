@@ -15,8 +15,22 @@ namespace {
 
 constexpr Uint32 kRumbleMs = 200;  // renewed every frame, so a hanging game stops shaking by itself
 
+EffectSupport support_of(SDL_Haptic* h) {
+    const unsigned has = SDL_HapticQuery(h);
+    return {(has & SDL_HAPTIC_SPRING) != 0, (has & SDL_HAPTIC_DAMPER) != 0,   (has & SDL_HAPTIC_CONSTANT) != 0,
+            (has & SDL_HAPTIC_SINE) != 0,   (has & SDL_HAPTIC_TRIANGLE) != 0, (has & SDL_HAPTIC_AUTOCENTER) != 0};
+}
+
+// A wheel without a spring effect centres itself instead (Logitech on Linux, hid-lg4ff). That is a setting of the
+// device which stays after the program, and SDL does not switch it off when a device is opened from its joystick.
+void stop_self_centring(SDL_Haptic* h) {
+    const EffectSupport has = support_of(h);
+    if (has.constant && has.autocenter && !has.spring) SDL_HapticSetAutocenter(h, 0);
+}
+
 struct CloseHaptic {
     void operator()(SDL_Haptic* h) const {
+        stop_self_centring(h);
         SDL_HapticClose(h);  // takes its effects with it
         SDL_QuitSubSystem(SDL_INIT_HAPTIC);
     }
@@ -33,13 +47,8 @@ Haptic open_wheel(SDL_Joystick* j) {
     }
     Haptic h(raw);
     if (!(SDL_HapticQuery(raw) & SDL_HAPTIC_CONSTANT)) return nullptr;
+    stop_self_centring(raw);
     return h;
-}
-
-EffectSupport support_of(SDL_Haptic* h) {
-    const unsigned has = SDL_HapticQuery(h);
-    return {(has & SDL_HAPTIC_SPRING) != 0, (has & SDL_HAPTIC_DAMPER) != 0, (has & SDL_HAPTIC_CONSTANT) != 0,
-            (has & SDL_HAPTIC_SINE) != 0, (has & SDL_HAPTIC_TRIANGLE) != 0};
 }
 
 // DirectInput units 0..10000 on the scale of an SDL field.
@@ -119,6 +128,10 @@ struct Joystick::Feedback {
         for (const EffectChange& change : effect_changes(last, s)) {
             const auto c = fit_effect(change, support);
             if (!c) continue;
+            if (c->kind == EffectKind::Autocenter) {
+                SDL_HapticSetAutocenter(wheel.get(), c->level / 100);  // percent; macOS only knows on and off
+                continue;
+            }
             Effect& effect = effects[size_t(c->slot)];
             if (c->length_ms || !c->level) effect.stop(wheel.get());  // a pulse that has run out starts anew
             if (c->level) effect.play(wheel.get(), sdl_effect(*c));

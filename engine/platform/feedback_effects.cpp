@@ -30,7 +30,9 @@ std::vector<EffectChange> effect_changes(const FeedbackSignal& last, const Feedb
 std::optional<EffectChange> fit_effect(EffectChange c, const EffectSupport& support) {
     switch (c.kind) {
         case EffectKind::Spring:
-            if (!support.spring) return std::nullopt;
+            if (support.spring) return c;
+            if (!support.autocenter) return std::nullopt;
+            c.kind = EffectKind::Autocenter;
             return c;
         case EffectKind::Damper:
             if (!support.damper) return std::nullopt;

@@ -47,7 +47,7 @@ In re-nfsu `MenuWheel` (`engine/frontend/menu_wheel`) keeps the first controller
 
 - **Wheel or pad with DirectInput force feedback (Windows):** the effects above, on the steering axis. The game takes the device exclusively when the first effect plays.
 - **XInput pad (Windows):** the original leaves it still. re-nfsu uses the strong motor for the pulse and the light motor for the surface. The n-th game controller is taken to be XInput user n (assumption).
-- **Wheel under macOS and Linux (SDL):** a device whose `SDL_Haptic` reports a constant force plays the same effects on the steering axis. It gets what it reports and nothing else: without a spring or damper these are left out. SDL 2 has no square wave, so the pulse and the rough road swing as a sine there.
+- **Wheel under macOS and Linux (SDL):** a device whose `SDL_Haptic` reports a constant force plays the same effects on the steering axis. It gets what it reports: without a damper that is left out, and without a spring its built-in self-centring (`SDL_HapticSetAutocenter`, on macOS only on or off) takes the strength of the spring. That is the case for Logitech wheels on Linux, whose driver `hid-lg4ff` reports only constant force and self-centring (Linux 7.4, `drivers/hid/hid-lg4ff.c` 88). The self-centring is switched off when the game takes the wheel and when it lets go; after a crash it stays on. SDL 2 has no square wave, so the pulse and the rough road swing as a sine there.
 - **Pad under macOS and Linux (SDL):** the two motors through `SDL_JoystickRumble`.
 
 ## Not built or not read

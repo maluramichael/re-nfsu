@@ -12,7 +12,8 @@ namespace nfsu {
 enum class FeedbackSlot { Spring, Damper, Steer, Shake, Jolt };
 constexpr int kFeedbackSlots = 5;
 
-enum class EffectKind { Spring, Damper, Constant, Sine, Square, Triangle };
+// Autocenter is the self-centring built into a device, only fit_effect asks for it.
+enum class EffectKind { Spring, Damper, Constant, Sine, Square, Triangle, Autocenter };
 
 // One change of one effect. level 0 stops it. Strengths are 0..10000, the constant force and the damper signed.
 struct EffectChange {
@@ -30,10 +31,11 @@ struct EffectChange {
 
 // The effects a device reports. SDL 2 knows no square wave at all.
 struct EffectSupport {
-    bool spring = false, damper = false, constant = false, sine = false, triangle = false;
+    bool spring = false, damper = false, constant = false, sine = false, triangle = false, autocenter = false;
 };
 
-// The change as this device can play it: a wave it lacks becomes another one, an effect it lacks is left out.
+// The change as this device can play it: a wave it lacks becomes another one, a spring it lacks its self-centring, any
+// other effect it lacks is left out.
 [[nodiscard]] std::optional<EffectChange> fit_effect(EffectChange change, const EffectSupport& support);
 
 }  // namespace nfsu
