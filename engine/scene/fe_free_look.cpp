@@ -33,12 +33,12 @@ FeCameraParams fe_camera_settled(const FeCameraParams& camera, float dt) {
     rest.yaw = camera.yaw;
     rest.elevation = camera.elevation;
     // The distance is our own addition: in the original it is 6 in every view, ours come closer to the parts.
-    const float seconds =
+    const double seconds =
         std::max({std::fabs(rest.roll - camera.roll) / kRollPerSecond, std::fabs(rest.fov - camera.fov) / kFovPerSecond,
                   distance_of(rest.offset - camera.offset) / kMetresPerSecond,
                   distance_of(rest.target - camera.target) / kMetresPerSecond,
                   std::fabs(rest.distance - camera.distance) / kMetresPerSecond});
-    return seconds <= dt ? rest : FeCameraParams::blend(camera, rest, dt / seconds);
+    return seconds <= dt ? rest : FeCameraParams::blend(camera, rest, float(dt / seconds));
 }
 
 }  // namespace nfsu
