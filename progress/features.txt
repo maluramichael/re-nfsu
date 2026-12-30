@@ -29,6 +29,10 @@ Graphics | Car shadow grows and fades in a jump | car_render_shadow_height
 Graphics | Car lights and particles in the wet road and the paint reflection | effects_reflected_car_lights,effects_cube_map_lamps,world_reflection_view_rules
 Graphics | Car lights: none on lamps tried on in the garage, none below 4 pixels, own flames hidden from inside | garage_tried_lamps,effects_small_cars_without_lights,effects_flames_from_inside
 Graphics | Nitrous blow-off | effects_nitrous_blowoff
+# NFS-8807
+Graphics | Nitrous flames and purge smoke shown in a race | -
+# NFS-8808
+Graphics | Car particles leave in the direction of the original | -
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect
 Display | Window, borderless and Alt+Enter | display_window_modes,display_alt_enter_and_keys
 Display | Blurred or black borders around the menu | display_borders
@@ -99,6 +103,8 @@ Race | Split times, leaderboard views, nitrous colours, drift points and milesto
 # NFS-6416
 Race | Wall and car contact search as in the original | collision_hull_overlap,collision_car_shapes
 Race | Simpler physics of opponents and hit traffic, as in the original | mellow_mover_like_the_original,mover_switch_keeps_the_ride,mover_choice_time,mover_in_races
+# NFS-8809
+Race | Nitrous burns only while the key is held | -
 Race | Drag crossing traffic, drag cameras and track line | traffic_drag_crossing,drag_ai_race,drag_way_around_obstacles,drag_camera_keys_of_tracks,drag_camera_by_distance,drag_camera_places,pause_menu_drag_cameras,drag_track_line,drag_track_line_cars
 Race | Freight train across 14th and Vine Construction | train_parts_and_way,train_hits_player,train_waits_for_player,train_pushes_car_outside_drag,train_opponents_wait,train_sound
 Race | Plane that takes off at Terminal | plane_data,plane_flies_once,plane_stands_without_trigger
