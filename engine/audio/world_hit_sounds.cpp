@@ -52,14 +52,15 @@ WorldHitSounds::WorldHitSounds(std::shared_ptr<const SoundPatch> rules, uint32_t
                Voice(LoopChannel::WorldHit4), Voice(LoopChannel::WorldHit5)}} {}
 
 // 0x531ff0: a car on the road meets one polygon after the other. It stays silent when it is hit from below or above as
-// at the last sound, or on its side as by another contact it still has.
+// at the last sound, or on its side as by another contact it still has. Two cars have no such rule.
 bool WorldHitSounds::repeats(const WorldHitSound& hit) const {
+    if (hit.other != WorldHitSound::kWall) return false;
     const Vec3 way = hit.position - last_.position;
     if (std::fabs(hit.direction.z) > kVertical && dot(hit.direction, last_.direction) > kSameImpulse &&
         dot(way, way) < kSamePlace * kSamePlace)
         return true;
     return hit.part == HitPart::Side && std::any_of(contacts_.begin(), contacts_.end(), [&hit](const Contact& c) {
-               return c.hit.part == HitPart::Side && c.hit.car == hit.car &&
+               return c.hit.part == HitPart::Side && c.hit.other == WorldHitSound::kWall && c.hit.car == hit.car &&
                       std::fabs(dot(c.hit.direction, hit.direction)) > kSameDirection;
            });
 }

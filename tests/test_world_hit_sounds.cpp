@@ -140,6 +140,10 @@ NFSU_TEST(audio_world_hit_road) {
           "floor: samples 0 to 2 in turn");
     check(frame(sounds, {wall_hit(HitPart::Side)}).at(0).sample.slot == 38, "a side counts on where the roof was");
 
+    WorldHitSound rival = car_hit(HitPart::Side);
+    rival.direction = wall_hit(HitPart::Side).direction;
+    check(frame(sounds, {rival}).size() == 1, "a car beside it sounds, whatever the wall did");
+
     const float roof = loudness(rules, road_hit(HitPart::Roof)), floor = loudness(rules, road_hit(HitPart::Floor));
     check(std::fabs(roof - 22000 / 32767.0f) < 0.001f && std::fabs(floor - 20000 / 32767.0f) < 0.001f,
           "full at 3 t*m/s: 22000 for the roof, 20000 for the floor");
