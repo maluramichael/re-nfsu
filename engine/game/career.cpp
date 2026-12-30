@@ -190,9 +190,10 @@ bool Career::part_unlocked(int row, int level) const {
 int Career::new_part_level(int row) const {
     const CareerEvent* won = news_.event >= 0 ? event(uint32_t(news_.event)) : nullptr;
     if (!won || row < 0) return 0;
-    const bool performance = row >= kFirstPerformanceRow;
-    for (const CareerReward& r : won->rewards)
-        if (r.kind == 0 && r.value == uint32_t(row) && !(performance && r.arg == kUniqueLevel)) return int(r.arg);
+    for (const CareerReward& r : won->rewards) {
+        const bool counts = row < kFirstPerformanceRow || r.arg != kUniqueLevel;
+        if (counts && r.kind == 0 && r.value == uint32_t(row)) return int(r.arg);
+    }
     return 0;
 }
 
