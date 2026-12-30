@@ -340,6 +340,7 @@
   "effects_lamp_flares",
   "effects_landing",
   "effects_landing_from_a_drop",
+  "effects_nitrous_blowoff",
   "effects_particle_defs",
   "effects_particle_emission",
   "effects_reflected_car_lights",
