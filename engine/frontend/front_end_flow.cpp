@@ -38,6 +38,7 @@ constexpr const char* kUgMapBack = "MU_TrackMapScroller.fng";  // unter der Kart
 constexpr const char* kDialog = "GenericOKDialogMedium.fng";
 constexpr const char* kUgBriefing = "MU_UG_EventBriefing.fng";  // 3D-Bühne der Garage: Name, Wertebalken (0x4af620)
 constexpr const char* kRideSelect = "MU_MainMenuCarCustomize.fng";
+constexpr const char* kSplash = "LS_Splash_PC.fng";
 constexpr const char* kProfile = "MU_UG_NewOrLoad_PC2.fng";
 constexpr const char* kCredits = "Credits.fng";
 constexpr const char* kUgRank = "MU_UG_RankScreen.fng";
@@ -262,6 +263,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::Garage         ? garage_.package()
                        : screen == Screen::UgReward       ? reward_.package()
                        : screen == Screen::Profile        ? kProfile
+                       : screen == Screen::Splash         ? kSplash
                        : screen == Screen::Credits        ? kCredits
                        : screen == Screen::LoadSave       ? kLoadSave
                                                           : kTuning;
@@ -317,6 +319,7 @@ void FrontEndFlow::show(Screen screen) {
     } else if (screen == Screen::Credits) {
         // Das Paket setzt auch Leiste und Überschrift selbst.
         credits_.setup(*player_, language_);
+    } else if (screen == Screen::Splash) {  // open_splash fills it
     } else if (is_online_screen(screen)) {
         online_.set_data(&tracks_, &language_);
         online_.setup(screen, *player_);
@@ -995,6 +998,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::OnlineGames:
         case Screen::OnlineRoom:
         case Screen::LoadSave:  // press_load_save
+        case Screen::Splash:    // press_splash
         case Screen::UgStats:
         case Screen::UgCover:  // Titelseite: nur Zurück (Zeile mit UgCover in press)
             break;             // eigene Tasten (press_options, press_profile)
@@ -1020,6 +1024,7 @@ void FrontEndFlow::press(MenuKey key) {
     // Die Titelseite kennt nur Zurück (0x513c90).
     if (screen_ == Screen::UgCover && !dialog_ && key != MenuKey::Back) return;
     if (screen_ == Screen::UgReward && !dialog_) return press_reward(key);
+    if (screen_ == Screen::Splash) return press_splash(key);
     // Auf der Profilseite gibt es kein Zurück und beim Tippen keine Pfeiltöne.
     const bool on_profile = screen_ == Screen::Profile && !dialog_;
     const bool silent = on_profile && (key == MenuKey::Back || (arrow && profiles_.typing()));
@@ -1324,6 +1329,8 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::UgExplained:
         case Screen::UgMagazine:
             return point_buttons(mouse);
+        case Screen::Splash:
+            return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
         case Screen::UgCover:
         case Screen::Credits:
             break;  // only the bar
@@ -1353,8 +1360,9 @@ void FrontEndFlow::update(float dt_ms) {
     if (middle_) middle_->update(dt_ms);
     if (bar_) bar_->update(dt_ms);
     if (dialog_) dialog_->update(dt_ms);
-    chyron_.update(dt_ms / 1000.0f);
+    if (!song_waits()) chyron_.update(dt_ms / 1000.0f);
     player_->update(dt_ms);
+    if (screen_ == Screen::Splash && splash_.update(dt_ms)) movie_ = MenuMovie{"e3_title", false, 0, false, true};
     if (screen_ == Screen::Profile) profiles_.update(dt_ms, *player_);
     if (screen_ == Screen::LoadSave) load_save_.update(dt_ms, *player_);
     if (is_online_screen(screen_)) online_.update(screen_, dt_ms, *player_);

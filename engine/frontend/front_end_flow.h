@@ -28,6 +28,7 @@
 #include "frontend/reward_screens.h"
 #include "frontend/screen.h"
 #include "frontend/song_chyron.h"
+#include "frontend/splash_screen.h"
 #include "frontend/stats_screen.h"
 #include "frontend/track_table.h"
 #include "frontend/tuning_page.h"
@@ -64,7 +65,7 @@ public:
     // Window over the screen or nullptr: a message (Accept and Back close it) or a question (Left and Right choose).
     const PackagePlayer* dialog() const { return dialog_.get(); }
     void show_song(const SongText& song) { chyron_.show(song); }  // new song (song_chyron.h)
-    const PackagePlayer* chyron() const { return chyron_.player(); }
+    const PackagePlayer* chyron() const { return song_waits() ? nullptr : chyron_.player(); }
     const LanguageTable& language() const { return language_; }
     RaceMode mode() const { return mode_; }
     // Strecken des gewählten Modus (Maske +0x74) mit Namen im Sprachtext.
@@ -81,11 +82,11 @@ public:
     // Cues of the original's menu speech since the last call (audio/speech.h), "leave" where the screen changed.
     std::vector<std::string> take_speech_cues() { return std::exchange(speech_, {}); }
 
-    // Karriere (game/career.h, career_screens.h). Ohne Karriere hat GO UNDERGROUND kein Ziel.
-    void set_career(Career* career);
+    void set_career(Career* career);  // without one GO UNDERGROUND leads nowhere (career_screens.h)
     // Player profiles (game/profiles.h, profile_screens.h), call after set_career. With none loaded the menu begins
     // with USER PROFILE (0x6fa1a4), Back in the main menu logs off after a question. Without the call: no profiles.
     void set_profiles(Profiles* profiles);
+    void open_splash();  // the title page before the open screen, call after set_profiles (splash_screen.h)
     // Namenseingabe: true, solange Zeichen (type_char) statt Menütasten zählen; links/rechts bewegen die Schreibmarke.
     bool typing() const {
         return !dialog_ && ((screen_ == Screen::Profile && profiles_.typing()) ||
@@ -118,8 +119,7 @@ public:
     const std::string& career_start_car() const { return career_start_car_; }
     uint32_t map_event() const { return career_.map_event(); }  // gewähltes Event der Karte, 0 = keins
 
-    // OPTIONS (options_screens.h). settings gehört dem Aufrufer.
-    void set_settings(Settings* settings) { options_.set_settings(settings); }
+    void set_settings(Settings* settings) { options_.set_settings(settings); }  // for OPTIONS, the caller owns them
     OptionsChanges take_option_changes() { return options_.take_changes(); }
     void set_songs(std::vector<SongText> songs) { options_.set_songs(std::move(songs)); }
     const OptionsScreens& options() const { return options_; }
@@ -220,6 +220,8 @@ private:
     void open_question(Question question, const std::u16string& text);  // OK and Cancel, the cursor on Cancel
     void press_dialog(MenuKey key);
     void press_profile(MenuKey key);
+    void press_splash(MenuKey key);
+    bool song_waits() const { return screen_ == Screen::Splash && splash_.locked(); }  // the popup, not the music
     void open_load_save(bool saving);
     void press_load_save(MenuKey key);
     void load_save_result(const LoadSaveScreen::Outcome& outcome);
@@ -243,10 +245,7 @@ private:
     SongChyron chyron_;
     LanguageTable language_;
     std::vector<TrackInfo> tracks_;
-    std::unique_ptr<PackagePlayer> player_;
-    std::unique_ptr<PackagePlayer> background_;
-    std::unique_ptr<PackagePlayer> middle_;
-    std::unique_ptr<PackagePlayer> dialog_;
+    std::unique_ptr<PackagePlayer> player_, background_, middle_, dialog_;
     std::unique_ptr<MenuBar> bar_;
     unsigned presses_ = 0;
     Screen screen_ = Screen::MainMenu;
@@ -276,6 +275,7 @@ private:
     GarageScreens garage_;
     std::shared_ptr<const CarRatings> ratings_;  // for the bars, shared with garage_
     ProfileScreens profiles_;
+    SplashScreen splash_;
     LoadSaveScreen load_save_;
     OnlineScreens online_;
     bool online_car_ = false;  // the car selection was opened from PLAY ONLINE

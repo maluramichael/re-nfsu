@@ -6,9 +6,21 @@ Dateien: `engine/frontend/profile_screens.*`, `text_entry.h`, `engine/game/profi
 
 ### Ablauf
 
-- Die Startfolge des Originals (Tabelle 0x6fa1a4) endet mit `LS_Splash_PC.fng` und `MU_UG_NewOrLoad_PC2.fng`: die Profilwahl kommt vor dem Hauptmenü. `LS_Splash_PC` ist nicht gebaut.
+- Die Startfolge des Originals (Tabelle 0x6fa1a4) endet mit `LS_Splash_PC.fng` und `MU_UG_NewOrLoad_PC2.fng`: die Profilwahl kommt vor dem Hauptmenü.
 - Zurück (Rücktaste oder Escape) im Hauptmenü fragt in `GenericDialog.fng` (0xea9cda09, "This will log you out of the game", Cancel vorgewählt) und führt zur Profilwahl. `GenericDialog.fng` und `GenericOKDialog.fng` liegen in `Global/GLOBALB.BUN`.
 - Nach einem Rennen bleibt das Profil geladen.
+
+### Title page (NFS-7655)
+
+`LS_Splash_PC.fng` stands between the title film and the profile choice, in both start sequences (0x6fa1a4 and 0x6fa1bc). Speed.exe 1.4: constructor 0x4df1d0, messages 0x4df400.
+
+- The constructor writes the version 1.4.0 (0x449f20) and hides `LicenseBlurb`. The region is hidden in the package.
+- "Press enter to continue" fades in for 4.8 s. Until then the page locks all input of the menus: its messages 0x5d4ce32d and 0x59bed120 switch the flag that keyboard and mouse check (0x4f0ba0, 0x4eff32). The song popup starts at the end of the fade too (0x35f8620b, 0x4df41e).
+- Enter or a click anywhere goes on, with the sound `FE_SOUND_MENU_START`, which has the same id as Select. Escape and the other keys do nothing.
+- After 30 s without a key (0x6ccac0) the title film starts again and leads back to this page, without end.
+- The original has no switch that skips it. Here `skip_intro` leaves it out together with the films (the default); `-intro` shows it.
+
+Engine: `engine/frontend/splash_screen.*` and `start_flow.cpp`, `ModeRequest::splash` for the way from the film. Without profiles (test switches) the main menu follows. Tests: `frontend_splash_before_profiles`, `frontend_splash_waits`.
 
 ### Bildschirm
 

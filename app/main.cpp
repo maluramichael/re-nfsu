@@ -143,7 +143,8 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     // -movie spielt einen Film, sonst läuft vor dem Menü der Vorspann, wenn skip_intro aus ist. Danach Menü.
     const bool intro = !skip_intro && (opt.mode.empty() || opt.mode == "menu");
     if (!opt.movie.empty() || intro) {
-        const ModeRequest menu{"menu", "", false, false};
+        ModeRequest menu{"menu", "", false, false};
+        menu.splash = opt.movie.empty();
         const ModeRequest r = opt.movie.empty() ? intro_request(opt.data_dir, ctx.language, menu)
                                                 : with_movies(opt.data_dir, ctx.language, {opt.movie}, menu);
         if (r.mode != "menu") return make_mode(ctx, r);

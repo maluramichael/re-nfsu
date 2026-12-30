@@ -29,6 +29,8 @@ std::string step_of(const autopilot::Scene& scene) {
     if (scene.menu) {
         using frontend::Screen;
         switch (scene.menu->screen()) {
+            case Screen::Splash:
+                return "Title page";
             case Screen::Profile:
                 return "Profil";
             case Screen::MainMenu:

@@ -52,6 +52,7 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     menu_.set_songs(ctx.audio.song_names());
     if (request.online) menu_.flow().open_online();
     if (request.trailers) menu_.flow().open_trailers();
+    if (request.splash) menu_.flow().open_splash();
     if (!request.explainer.empty()) menu_.flow().open_mode_list(request.explainer);
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
@@ -156,7 +157,8 @@ bool MenuMode::start_movie() {
     if (!movie) return false;
     ModeRequest back;
     back.mode = "menu";
-    back.career_return = !movie->tutorial;
+    back.career_return = !movie->tutorial && !movie->splash;
+    back.splash = movie->splash;
     if (movie->tutorial) back.explainer = movie->name;
     back.open_garage = movie->garage;
     back.open_briefing = movie->briefing;
@@ -415,8 +417,10 @@ void MenuMode::draw() {
     const ScreenRect ui = ctx_.display.ui_rect(ctx_.device);
     // Titelseite eines Magazins: 4:3 ohne Werkstatt, Auto mit stehenden Rädern vor dem Hintergrundbild.
     const CoverPose* cover = menu_.flow().cover_pose();
-    // MAGAZINES: Tunnel aus (0x4e9662) und deckender Hintergrund im Paket, also ganz ohne 3D.
-    const bool in_3d = (scene_ || car_) && menu_.flow().screen() != frontend::Screen::UgMagazineList;
+    // MAGAZINES (tunnel off, 0x4e9662) and the title page have an opaque background in the package: no 3D at all.
+    const frontend::Screen screen = menu_.flow().screen();
+    const bool opaque = screen == frontend::Screen::UgMagazineList || screen == frontend::Screen::Splash;
+    const bool in_3d = (scene_ || car_) && !opaque;
     if (in_3d) enhanced_.begin(*ctx_.device.get(), clear_color());
     if (cover) menu_.draw_behind(ui);
     const bool wide = !cover && in_3d && sw * kVirtualHeight > sh * kVirtualWidth;

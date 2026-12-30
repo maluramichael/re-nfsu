@@ -84,6 +84,7 @@ struct ModeRequest {
     bool open_garage = false;    // menu: into the career garage, after its first movie
     bool online = false;         // menu: back in PLAY ONLINE after a race between games
     bool trailers = false;       // menu: back in OPTIONS, TRAILERS after one was played
+    bool splash = false;         // menu: begin with the title page, after the title film
     // Nur "movie" (movie_mode.h, with_movies): Filmdateien der Reihe nach, danach then. "disclaimer" has a then too.
     std::vector<std::string> movies{};
     std::vector<std::string> movie_names{};  // NOLINT(readability-redundant-member-init): base names, subtitles

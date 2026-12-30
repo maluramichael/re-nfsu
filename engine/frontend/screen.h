@@ -40,6 +40,7 @@ enum class Screen {
     OnlineModes,  // race to host
     OnlineGames,  // list of games to join
     OnlineRoom,   // the players wait for the host
+    Splash,       // the title page after the intro (splash_screen.h)
 };
 
 // Name für Logzeilen.
@@ -49,7 +50,7 @@ inline const char* screen_name(Screen s) {
         "UgMap",       "UgBriefing",  "UgShop",         "UgBrand",     "UgRank",      "UgStats",     "UgExplained",
         "UgChooseCar", "UgMagazine",  "UgMagazineList", "UgCover",     "Options",     "OptionsList", "OptionsControls",
         "OptionsTrax", "OptionsHud",  "RideSelect",     "Garage",      "Profile",     "Credits",     "UgReward",
-        "LoadSave",    "RaceOptions", "OnlineMenu",     "OnlineModes", "OnlineGames", "OnlineRoom"};
+        "LoadSave",    "RaceOptions", "OnlineMenu",     "OnlineModes", "OnlineGames", "OnlineRoom",  "Splash"};
     return kNames[static_cast<int>(s)];
 }
 

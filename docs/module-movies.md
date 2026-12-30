@@ -84,6 +84,8 @@ Beleg: Der Bildschirmablauf (Konstruktor 0x4de1e0) nimmt aus der Zeigertabelle a
 
 **Disclaimer** (NFS-6431): between THX and the title film the game shows `LS_Disclaimer_PC.fng`, a page and no film (screen 0x4de600). Its handler 0x4de880 goes on after more than 7.0 seconds (0x6b6ad4) and reads no key, so it cannot be skipped here either. Texts and font come from the language file and `GLOBALA.BUN`, the background is `PC_LOAD`. Test: `disclaimer_screen`.
 
+**Title page** (NFS-7655): `LS_Splash_PC.fng` follows the title film and starts it again after 30 s without a key, see [frontend/spielerprofile.md](frontend/spielerprofile.md#title-page-nfs-7655).
+
 **Story-Filme** der Karriere aus den Eventdaten (`CareerEvent::movie_before/lost/won`): vor dem Rennstart `movie_before`, beim Verlassen des Rennens (Ergebnis, Aufgeben) `movie_won` oder `movie_lost`. Die Events 7, 15, 16, 78, 92, 111, 112 und 113 haben solche Filme.
 
 Offen oder anders als im Original:

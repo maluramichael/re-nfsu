@@ -326,3 +326,52 @@ NFSU_TEST_DATA(frontend_escape) {
     flow.press(MenuKey::Accept);
     check(flow.take_quit_request(), "Q und OK beenden");
 }
+
+// The title page of the start sequence (LS_Splash_PC.fng, 0x4df1d0 and 0x4df400) comes before the profile choice.
+NFSU_TEST_DATA(frontend_splash_before_profiles) {
+    using Screen = FrontEndFlow::Screen;
+    const TempFolder dir("nfsu_test_fe_splash");
+    Career career = load_career(game_dir);
+    Profiles profiles(dir.path(), dir.file("none.txt"));
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.set_profiles(&profiles);
+    flow.open_splash();
+    flow.show_song({widen("Title"), widen("Artist"), widen("Album"), {}});
+    check(flow.screen() == Screen::Splash && flow.player().package().name == "LS_Splash_PC.fng", "the title page");
+    check(text(flow.player(), "VERSION_DATA") == "1.4.0" && !shown(flow.player(), "LicenseBlurb") &&
+              !shown(flow.player(), "REGION_DATA"),
+          "version of the original, no licence line and no region");
+    check(!flow.bar(), "no bar");
+    MenuPointer click{};
+    click.inside = click.clicked = true;
+    flow.update(4700);
+    flow.press(MenuKey::Accept);
+    flow.point(click, nullptr);
+    check(flow.screen() == Screen::Splash && !flow.chyron() && flow.take_ui_sounds().empty(),
+          "no key, no click and no song popup while the page fades in");
+    flow.update(200);
+    check(flow.chyron() != nullptr, "then the song popup starts");
+    for (const MenuKey key : {MenuKey::Back, MenuKey::Down, MenuKey::Quit}) flow.press(key);
+    check(flow.screen() == Screen::Splash && !flow.dialog() && flow.take_ui_sounds().empty(), "only Enter counts");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::Profile && flow.take_ui_sounds() == std::vector<UiSound>{UiSound::Select},
+          "Enter leads to USER PROFILE, with one sound");
+
+    flow.open_splash();
+    flow.update(5000);
+    flow.point(click, nullptr);
+    check(flow.screen() == Screen::Profile, "so does a click anywhere");
+}
+
+NFSU_TEST_DATA(frontend_splash_waits) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.open_splash();
+    for (int i = 0; i < 29; ++i) flow.update(1000);
+    check(!flow.take_movie_request(), "29 s without a key: still the title page");
+    flow.update(1100);
+    const std::optional<MenuMovie> film = flow.take_movie_request();
+    check(film && film->name == "e3_title" && film->splash, "after 30 s the title film again, then this page");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == FrontEndFlow::Screen::MainMenu, "without profiles Enter leads to the main menu");
+}

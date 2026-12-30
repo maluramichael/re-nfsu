@@ -46,6 +46,7 @@ struct MenuMovie {
     bool garage = false;
     uint32_t briefing = 0;  // back into the briefing of this event
     bool tutorial = false;  // explainer of drag or drift: back into the quick race mode list
+    bool splash = false;    // title film: back to the title page
 };
 
 }  // namespace nfsu::frontend

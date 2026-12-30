@@ -291,6 +291,8 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
     }
     if (career.finished() && finale_seen_) to_credits_ = true;
     switch (menu.screen()) {
+        case Screen::Splash:
+            return {MenuKey::Accept};
         case Screen::Profile:
             return profile(menu);
         case Screen::MainMenu:
