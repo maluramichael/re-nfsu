@@ -634,7 +634,8 @@ void RaceSession::update(float dt) {
     const std::vector<BodyContact> contacts = sim_->take_body_contacts();
     for (size_t p = 0; p < players_; ++p) {
         views_[p].fx->update(game_dt, fx_cars_, views_[p].chase->eye(), views_[p].chase->view());
-        for (const BodyContact& c : contacts) views_[p].fx->contact(c);
+        for (const BodyContact& c : contacts)
+            if (!c.road) views_[p].fx->contact(c);  // the sparks on the road are not rebuilt yet
     }
     update_damage();
 

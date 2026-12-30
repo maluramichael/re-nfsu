@@ -623,10 +623,13 @@ void RaceSimulation::physics_step(bool running) {
 }
 
 void RaceSimulation::collect_body_contacts() {
-    auto take = [this](Vehicle& v) {
-        const BodyContacts c = v.take_contacts();
+    auto keep = [this](const BodyContacts& c) {
         for (int i = 0; i < c.count && body_contacts_.size() < kKeptContacts; ++i)
             body_contacts_.push_back(c.list[static_cast<size_t>(i)]);
+    };
+    auto take = [&keep](Vehicle& v) {
+        keep(v.take_contacts());
+        keep(v.take_road_contacts());
     };
     for (const SimRacer& r : racers_) take(*r.vehicle);
     if (drag_) collect_hits();

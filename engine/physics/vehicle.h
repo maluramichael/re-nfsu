@@ -132,11 +132,9 @@ public:
     void set_pose(Vec3 center_of_mass, Vec3 forward, Vec3 left);
 
     // Contacts that pushed the car since the last call (walls; car against car is noted on car a only).
-    BodyContacts take_contacts() {
-        const BodyContacts c = contacts_;
-        contacts_.count = 0;
-        return c;
-    }
+    BodyContacts take_contacts() { return std::exchange(contacts_, {}); }
+    // The same for the body on the road. Apart, so that a car that slides on its roof does not crowd out the walls.
+    BodyContacts take_road_contacts() { return std::exchange(road_contacts_, {}); }
     // Ends that touched a wall, a car, a prop or the train since the last call, also without an impulse.
     EndTouches take_end_touches() { return std::exchange(end_touches_, {}); }
     // Impulses on this car since the last call, for the damage one sees (scene/car_damage).
@@ -349,7 +347,7 @@ private:
     void settle();        // of the full physics: parts, bump stops and forces of a new state
     void refit_parts();   // the same with the physics the car has now
     [[nodiscard]] BodyPose pose() const;
-    void take_road_contact(BodyPath& path, const RoadTouch& touch, rigid::ContactMaterial material);
+    void take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon, rigid::ContactMaterial material);
     void frame_setup(float dt);
     void integrate(float h);
     void derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) const;
@@ -450,7 +448,7 @@ private:
     float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0
     float engine_torque_ = 0;
     int wheels_on_ground_ = 0;
-    BodyContacts contacts_;
+    BodyContacts contacts_, road_contacts_;
     BodyHits hits_;
     EndTouches end_touches_;
     float bottom_out_total_ = 0;  // only read by the effects, never by the physics

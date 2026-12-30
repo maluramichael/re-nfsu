@@ -3,10 +3,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "core/math.h"
 
 namespace nfsu {
+
+// The part of the track collision a body touched, a polygon without flag 2: road or ceiling.
+struct RoadPolygonHit {
+    uint32_t polygon = 0;  // index in the collision data
+    Vec3 direction;        // of the impulse, length 1
+};
 
 struct BodyContact {
     Vec3 point;             // world
@@ -16,6 +23,7 @@ struct BodyContact {
     bool with_car = false;  // car against car (surface CAR)
     // Car against a street prop: StreetPropClass::surface. 0 without with_car: a wall.
     uint32_t prop_surface = 0;
+    std::optional<RoadPolygonHit> road;
 };
 
 // A car against a street prop.

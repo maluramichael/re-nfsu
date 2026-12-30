@@ -13,8 +13,8 @@ Die Zuordnung Klasse zu Bank folgt daraus, dass der Klassenname im Modul steht (
 | Menus | Banks `FE_COMMON` and `FE_MB`, by screen and key | see [Menu sounds](../module-audio.md#menu-sounds) |
 | Tyres | Banks `SKID_PAV` and `SKIDS_DRIFT`, class `FX_SKID` | see [Tyres](#tyres) |
 | Fahrtwind | Bank `WIND_00` | nichts, siehe [Springs, tunnels, passing objects, wind](impacts-and-wind.md#springs-tunnels-passing-objects-wind) |
-| Hits on walls and cars | Bank `IMPACT`, class `IMPACT_WORLD`, places 35 to 38 and 39 to 41 | see [Hits on walls and cars](impacts-and-wind.md#hits-on-walls-and-cars) |
-| Scraping along a wall | Bank `SCRAPE`, class `SCRAPE_WORLD`, place 1 | see [Scraping along walls](impacts-and-wind.md#scraping-along-walls) |
+| Hits on walls, the road and cars | Bank `IMPACT`, class `IMPACT_WORLD`, places 30 to 32, 35 to 38 and 39 to 41 | see [Hits](impacts-and-wind.md#hits-on-walls-the-road-and-cars) |
+| Scraping along a wall or on the road | Bank `SCRAPE`, class `SCRAPE_WORLD`, place 1 | see [Scraping](impacts-and-wind.md#scraping-along-walls-and-on-the-road) |
 | Nitro | Bank `Nitrous_00` bis Stufe 1, sonst `_01` (0x6f7fc4); Start und Ende folgen dem Brennen (0x5278e0); volume from the record of the car (CarTypeInfo+0x9c0, +0x06, 0x52776e) by its engine level (0x527220) | Platz 1 Schleife, 3 Zünden, 2 Ende |
 | Schalten | `FX_SHIFTING_01` mit Index 1 beim Auskuppeln (0x528d70), 0 beim Einkuppeln (0x528f80); Namen `SHIFTING_SML/MED/MED/LRG` je Stufe (0x6f7fec) | Widerspruch offen: laut sound.md Abschnitt 4 wird die Klasse 0xa (Schaltbank) nie angefordert und die Schalttöne kommen aus der Motorbank; `FX_SHIFTING_01` steht aber nur in den `SHIFTING`-Bänken, deshalb werden diese gespielt. Index k auf Platz k + 1. Volume 21000 (0x6f4ef8) |
 | Countdown | nichts gefunden: weder die Rennanzeige (0x4a8020) noch der Kamerawechsel (0x47ee50) noch der Rennzustand (0x434b50) rufen einen Ton | Menüton "hoch" für 3, 2, 1 und "Auswahl" für LOS |

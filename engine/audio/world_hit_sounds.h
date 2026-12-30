@@ -1,7 +1,7 @@
 #pragma once
-// The sound of a car that hits a wall or another car (class IMPACT_WORLD of IMPACT_MB.abk). Speed.exe 1.4: 0x465830
-// (the contact), 0x531350 (starts the sound), 0x530f80 (strength), 0x531f60 and 0x531d10 (sample), 0x531ff0 (is it
-// played); docs/module-audio.md "Hits on walls and cars".
+// The sound of a car that hits a wall, the road or another car (class IMPACT_WORLD of IMPACT_MB.abk). Speed.exe 1.4:
+// 0x465830 (the contact), 0x531350 (starts the sound), 0x530f80 (strength), 0x531f60 and 0x531d10 (sample), 0x531ff0
+// (is it played); docs/module-audio/impacts-and-wind.md "Hits on walls, the road and cars".
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -36,16 +36,18 @@ private:
         WorldHitSound hit;
         float rest = 0;  // s until it is over
     };
-    static constexpr size_t kKinds = 4;  // wall or car, side or not
+    static constexpr size_t kTurns = 5;  // counters of the samples
 
     bool begins(const WorldHitSound& hit);
+    [[nodiscard]] bool repeats(const WorldHitSound& hit) const;
     void play(Voice& voice, const WorldHitSound& hit, const RaceSoundInput& in, std::vector<SoundCommand>& out);
 
     std::shared_ptr<const SoundPatch> rules_;
     SoundRandom random_;
     std::array<Voice, 5> voices_;  // 0x6f7e94
     std::vector<Contact> contacts_;
-    std::array<int, kKinds> turn_{};
+    WorldHitSound last_;  // that sounded, of any car (0x736720, 0x736730)
+    std::array<int, kTurns> turn_{};
 };
 
 }  // namespace nfsu::audio

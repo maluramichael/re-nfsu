@@ -1,7 +1,8 @@
 #pragma once
-// The sound of a car that scrapes along a wall (class SCRAPE_WORLD of SCRAPE_MB.abk). Two cars that rub against each
-// other and street props have none in the original either. Speed.exe 1.4: 0x531080 (starts the sound), 0x531030
-// (strength), 0x530e80 (each frame), 0x5307e0 (end); docs/module-audio.md "Scraping along walls".
+// The sound of a car that scrapes along a wall or on the road (class SCRAPE_WORLD of SCRAPE_MB.abk). Two cars that rub
+// against each other and street props have none in the original either. Speed.exe 1.4: 0x531080 (starts the sound),
+// 0x531030 (strength), 0x530e80 (each frame), 0x5307e0 (end); docs/module-audio/impacts-and-wind.md "Scraping along
+// walls and on the road".
 #include <array>
 #include <cstdint>
 #include <memory>

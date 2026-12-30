@@ -10,6 +10,7 @@
 #include "audio/world_hit_sounds.h"
 #include "check.h"
 #include "game/race_simulation.h"
+#include "road_drop.h"
 #include "sound_module.h"
 
 using namespace nfsu;
@@ -26,6 +27,13 @@ WorldHitSound wall_hit(HitPart part, float impulse = 30, Vec3 direction = {-1, 0
     hit.impulse = impulse;
     hit.part = part;
     hit.by_player = true;
+    return hit;
+}
+
+WorldHitSound road_hit(HitPart part, uint32_t polygon = 0, float x = 0) {
+    WorldHitSound hit = wall_hit(part, 3, {0, 0, 1});
+    hit.road_polygon = polygon;
+    hit.position = {x, 0, 0};
     return hit;
 }
 
@@ -101,6 +109,40 @@ NFSU_TEST(audio_world_hit_contacts) {
     silence(sounds, 21);
     check(frame(sounds, {wall}).size() == 1, "after 0.3 s apart it is a new contact");
     check(places(nullptr, wall, 1).empty(), "silent without the program of the bank");
+}
+
+// 0x531dd0
+NFSU_TEST(audio_world_hit_road_parts) {
+    const Vec3 forward{1, 0, 0}, from_below{0.3f, 0, 0.95f};
+    check(app::part_on_track(forward, {0, 0, 1}, from_below) == HitPart::Floor, "upright on the road: the floor");
+    check(app::part_on_track(forward, {0, 0, -1}, from_below) == HitPart::Roof, "upside down: the roof");
+    check(app::part_on_track(forward, {0, 1, 0}, from_below) == HitPart::Roof, "on its side: sounds like the roof");
+    check(app::part_on_track(forward, {0, 0.87f, 0.5f}, from_below) == HitPart::End, "tilted by 60 degrees: the nose");
+    check(app::part_on_track(forward, {0, 0, -1}, {-1, 0, 0}) == HitPart::End, "a steep face in front: the nose");
+    check(app::part_on_track(forward, {0, 0, 1}, {0, 1, 0}) == HitPart::Side, "a steep face beside it: the side");
+}
+
+NFSU_TEST(audio_world_hit_road) {
+    using List = std::vector<int>;
+    const auto rules = test::plain_impact();
+    check(places(rules, road_hit(HitPart::Floor), 1) == List{31}, "floor: starts with sample 1");
+    WorldHitSounds sounds(rules, 1);
+    const auto next = [&](HitPart part, uint32_t polygon, float x) {
+        const std::vector<SoundCommand> c = frame(sounds, {road_hit(part, polygon, x)});
+        return c.empty() ? 0 : c[0].sample.slot;
+    };
+    check(next(HitPart::Roof, 1, 0) == 36, "roof: samples 5 to 8, as the side at a wall");
+    check(next(HitPart::Roof, 1, 5) == 0, "the same polygon is the same contact, however far the car slides");
+    check(next(HitPart::Roof, 2, 0.5f) == 0, "the next polygon within 1 m of the last sound: silent");
+    check(next(HitPart::Roof, 2, 5) == 0, "and silent until that contact is over");
+    check(next(HitPart::Roof, 3, 5) == 37, "a polygon further on sounds");
+    check(next(HitPart::Floor, 4, 10) == 31 && next(HitPart::Floor, 5, 15) == 32 && next(HitPart::Floor, 6, 20) == 30,
+          "floor: samples 0 to 2 in turn");
+    check(frame(sounds, {wall_hit(HitPart::Side)}).at(0).sample.slot == 38, "a side counts on where the roof was");
+
+    const float roof = loudness(rules, road_hit(HitPart::Roof)), floor = loudness(rules, road_hit(HitPart::Floor));
+    check(std::fabs(roof - 22000 / 32767.0f) < 0.001f && std::fabs(floor - 20000 / 32767.0f) < 0.001f,
+          "full at 3 t*m/s: 22000 for the roof, 20000 for the floor");
 }
 
 NFSU_TEST(audio_world_hit_volume) {
@@ -194,4 +236,20 @@ NFSU_TEST_DATA(audio_world_hit_from_race) {
           "all of them are the player's, on a wall");
     check(hits.front().part == HitPart::End && hits.front().impulse > 10, "at first steeply, with its nose");
     check(hits.back().part == HitPart::Side, "then it slides along the wall with its side");
+}
+
+// The bridge: the player's car comes down on its roof with 20 m/s, or on its nose.
+NFSU_TEST_DATA(audio_world_hit_road_from_race) {
+    const std::vector<WorldHitSound> roof = test::road_drop(game_dir, {-1, 0.05f}).hits;
+    check(!roof.empty(), "the roof on the road pushes " + std::to_string(roof.size()) + " times");
+    check(std::all_of(roof.begin(), roof.end(),
+                      [](const WorldHitSound& h) { return h.other == WorldHitSound::kWall && h.by_player; }),
+          "all of them are the player's");
+    if (!roof.empty())
+        check(roof.front().road_polygon && roof.front().part == HitPart::Roof && roof.front().sliding > 10,
+              "it lands on the roof and slides with " + std::to_string(roof.front().sliding) + " m/s");
+    const std::vector<WorldHitSound> nose = test::road_drop(game_dir, {1, 0.4f}).hits;
+    check(std::any_of(nose.begin(), nose.end(),
+                      [](const WorldHitSound& h) { return h.road_polygon && h.part == HitPart::Floor; }),
+          "nose down on its wheels: the floor touches the road");
 }

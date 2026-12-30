@@ -11,6 +11,9 @@ namespace {
 constexpr float kParallel = 0.707f;  // cosine, 0x6ccc68
 constexpr float kAtTheEnd = 0.8f;    // cosine, 0x6cc95c
 constexpr float kHeadOn = 0.707f;    // cosine, 0x6ccc70
+constexpr float kVertical = 0.707f;  // z of the impulse, 0x6ccc68
+constexpr float kOnRoof = 0.1f;      // z of the car's up axis below which it lies on its roof, 0x6ccc3c
+constexpr float kOnFloor = 0.707f;   // the same, above: on its floor, 0x6ccc68
 constexpr float kWallSearch = 0.5f;  // m around the contact, own value: the car has moved on a little since
 
 constexpr size_t kNone = static_cast<size_t>(-1);
@@ -73,6 +76,13 @@ audio::HitPart part_hit(const HeadedCar& a, const HeadedCar& b, Vec3 point) {
     return at_the_end(a) && at_the_end(b) ? audio::HitPart::End : audio::HitPart::Side;
 }
 
+audio::HitPart part_on_track(Vec3 forward, Vec3 up, Vec3 impulse) {
+    if (std::fabs(impulse.z) <= kVertical)
+        return std::fabs(dot(forward, impulse)) > kHeadOn ? audio::HitPart::End : audio::HitPart::Side;
+    if (up.z < kOnRoof) return audio::HitPart::Roof;
+    return up.z > kOnFloor ? audio::HitPart::Floor : audio::HitPart::End;
+}
+
 void fill_world_hits(audio::RaceSoundInput& in, const RaceSimulation& sim, const std::vector<BodyContact>& contacts) {
     in.world_hits.clear();
     if (contacts.empty()) return;
@@ -92,9 +102,9 @@ void fill_world_hits(audio::RaceSoundInput& in, const RaceSimulation& sim, const
             hit.other = static_cast<int>(other);
             hit.part = part_hit(pose_of(*cars[car]), pose_of(*cars[other]), contact.point);
         } else {
-            hit.direction = wall_impulse(sim.collision(), contact, *cars[car]);
-            const bool head_on = std::fabs(dot(cars[car]->forward(), hit.direction)) > kHeadOn;  // 0x531dd0
-            hit.part = head_on ? audio::HitPart::End : audio::HitPart::Side;
+            if (contact.road) hit.road_polygon = contact.road->polygon;
+            hit.direction = contact.road ? contact.road->direction : wall_impulse(sim.collision(), contact, *cars[car]);
+            hit.part = part_on_track(cars[car]->forward(), cars[car]->up(), hit.direction);
         }
         in.world_hits.push_back(hit);
     }

@@ -1,5 +1,6 @@
 #pragma once
-// Bridge from the contacts of the simulation to the sound of hits on walls and cars (audio/world_hit_sounds.h).
+// Bridge from the contacts of the simulation to the sound of hits on walls, the road and cars
+// (audio/world_hit_sounds.h).
 #include <vector>
 
 #include "audio/sound_commands.h"
@@ -16,5 +17,8 @@ struct HeadedCar {
     Vec3 center, forward;
 };
 audio::HitPart part_hit(const HeadedCar& a, const HeadedCar& b, Vec3 point);
+
+// The part of a car a polygon of the track hits (0x531dd0), from its axes and the direction of the impulse.
+audio::HitPart part_on_track(Vec3 forward, Vec3 up, Vec3 impulse);
 
 }  // namespace nfsu::app

@@ -139,9 +139,9 @@ BodyPose Vehicle::pose() const {
 }
 
 // 0x46b5e0. The spin is not taken back with the rest. The parts follow before and after the impulse (0x46b744,
-// 0x46b75a): the second time the wheels stand still, so the springs do not take the jump for a movement. The sounds and
-// sparks of 0x465830 are missing (NFS-7664).
-void Vehicle::take_road_contact(BodyPath& path, const RoadTouch& touch, rigid::ContactMaterial material) {
+// 0x46b75a): the second time the wheels stand still, so the springs do not take the jump for a movement.
+void Vehicle::take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon,
+                                rigid::ContactMaterial material) {
     const BodyPose at = path.before_end(touch.back);
     body_.pos = at.position + touch.push;
     for (int k = 0; k < 3; ++k) body_.axis[k] = at.axis[k];
@@ -151,10 +151,18 @@ void Vehicle::take_road_contact(BodyPath& path, const RoadTouch& touch, rigid::C
     ++collision_contacts_;
 
     const Vec3 r = touch.point - body_.pos, closing = body_.vel + cross(body_.omega, r);
-    if (dot(closing, touch.normal) < 0) {
+    const float approach = dot(closing, touch.normal);
+    if (approach < 0) {
         const rigid::ContactMass mass{collision_term(r, touch.normal), collision_inv_mass()};
         const Vec3 impulse = rigid::contact_impulse(touch.normal, closing, mass, against_fixed(material));
-        road_impulse_ = std::max(road_impulse_, rigid::length(impulse));
+        BodyContact contact;
+        contact.point = touch.point;
+        contact.velocity = body_.vel;
+        contact.impulse = rigid::length(impulse);
+        contact.sliding = rigid::length(closing - touch.normal * approach);
+        contact.road = RoadPolygonHit{polygon, normalize(impulse)};
+        road_contacts_.add(contact);
+        road_impulse_ = std::max(road_impulse_, contact.impulse);
         apply_fixed_impulse(r, impulse);
     }
     refit_parts();
@@ -181,7 +189,7 @@ void Vehicle::meet_road(const TrackCollision& collision) {
         }
         if (!first) break;
         ++first->contacts;
-        take_road_contact(path, earliest, first->polygon->is_ground() ? kRoadMaterial : kCeilingMaterial);
+        take_road_contact(path, earliest, first->index, first->polygon->is_ground() ? kRoadMaterial : kCeilingMaterial);
     }
     held_sides_.clear();
     for (const NearPolygon& n : near)

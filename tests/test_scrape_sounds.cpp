@@ -12,6 +12,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/race_simulation.h"
+#include "road_drop.h"
 #include "sound_module.h"
 
 using namespace nfsu;
@@ -91,6 +92,21 @@ NFSU_TEST(audio_scrape_contacts) {
     check(run(none, {wall(20)}, 10).empty(), "silent without the program of the bank");
 }
 
+// Each polygon of the road is a contact of its own, with the sound of a wall.
+NFSU_TEST(audio_scrape_road) {
+    const auto rules = test::plain_scrape();
+    WorldHitSound first = wall(20, {0, 0, 1});
+    first.road_polygon = 1;
+    WorldHitSound second = first;
+    second.road_polygon = 2;
+    ScrapeSounds sounds(rules, 1);
+    std::vector<SoundCommand> c = run(sounds, {first}, 60);
+    check(count(c, SoundOp::Start) == 1 && c.front().sample.slot == 1, "on the road: one loop, place 1");
+    check(c.back().volume == loudness(rules, wall(20)), "as loud as along a wall at the same speed");
+    c = run(sounds, {second}, 30);
+    check(count(c, SoundOp::Start) == 1 && count(c, SoundOp::Stop) == 1, "the next polygon takes over from the last");
+}
+
 NFSU_TEST(audio_scrape_strength) {
     const auto rules = test::plain_scrape();
     const float half = loudness(rules, wall(20)), full = loudness(rules, wall(40));
@@ -146,4 +162,14 @@ NFSU_TEST_DATA(audio_scrape_from_race) {
     check(fastest > 15, "the car scrapes along the wall with " + std::to_string(fastest) + " m/s");
     const int starts = count(all, SoundOp::Start);
     check(starts >= 1 && starts < 10, "and is heard, started " + std::to_string(starts) + " times");
+}
+
+NFSU_TEST_DATA(audio_scrape_road_from_race) {
+    ScrapeSounds sounds(SoundPatch::load(path_join(game_dir, "Sound/IG_GLOBAL/SCRAPE_MB.abk"), "SCRAPE_WORLD"), 1);
+    const std::vector<SoundCommand> all = test::road_drop(game_dir, {-1, 0.05f}, &sounds).scrape;
+    float loudest = 0;
+    for (const SoundCommand& c : all) loudest = (std::max)(loudest, c.volume);
+    const int starts = count(all, SoundOp::Start);
+    check(starts >= 1 && loudest > 0.01f, "a car that slides on its roof scrapes, started " + std::to_string(starts) +
+                                              " times, volume " + std::to_string(loudest));
 }

@@ -76,11 +76,11 @@ Assumptions:
 
 Tests (`tests/test_place_sounds.cpp`): `audio_landing`, `audio_bottom_out`, `audio_tunnel_place`, `audio_tunnel_rush`, `audio_tunnel_reflection` (real bank, mixed offline), `audio_passing_objects`, `audio_wind_noise`, `audio_places_paused`, `audio_places_on_track`, `audio_places_from_race`. `audio_race_mix` names each of these sounds with its trigger. The programs of the banks (`tests/test_sound_modules.cpp`): `audio_patch_nodes`, `audio_patch_flag`, `audio_patch_first_parameter`, `audio_patch_refused` on made-up modules, `audio_wind_samples`, `audio_wind_gusts`, `audio_impact_strength`, `audio_wind_and_impact_damaged` with the player's banks.
 
-### Hits on walls and cars
+### Hits on walls, the road and cars
 
-NFS-6935. Code: `audio/world_hit_sounds`, filled by `app/hit_sound_input` from the contacts the simulation already collects for the sparks. Addresses are from Speed.exe 1.4 (US).
+NFS-6935, the road NFS-7664. Code: `audio/world_hit_sounds`, filled by `app/hit_sound_input` from the contacts the simulation already collects for the sparks. Addresses are from Speed.exe 1.4 (US).
 
-A contact (0x465830) gets one of three classes of sound by the two bodies in it (0x530100): street prop, car against car, everything else (wall). It starts its sound with the first impulse (0x531350).
+A contact (0x465830) gets one of three classes of sound by the two bodies in it (0x530100): street prop, car against car, everything else (wall and road). It starts its sound with the first impulse (0x531350).
 
 **The sample depends on the side of the car, not on the strength.** Samples are taken in turn, the counter moves on before it plays.
 
@@ -88,38 +88,41 @@ A contact (0x465830) gets one of three classes of sound by the two bodies in it 
 |---|---|---|---|---|
 | wall, nose or tail | 9 to 11 | 39 to 41 | 32767 | 51 t*m/s |
 | wall, side | 5 to 8 | 35 to 38 | 22000 | 39 t*m/s |
+| road, roof or side of the car | 5 to 8 | 35 to 38 | 22000 | 3 t*m/s |
+| road, floor | 0 to 2 | 30 to 32 | 20000 | 3 t*m/s |
+| road, car tilted in between | 9 to 11 | 39 to 41 | 32767 | 51 t*m/s |
 | car, nose or tail | 9 to 11 | 39 to 41 | 32767 | 36 t*m/s |
 | car, side | 5 to 8 | 35 to 38 | 22500 | 3 t*m/s |
 
 - **Which side, wall** (0x531dd0, sample 0x531f60): the angle between the car's forward direction and the impulse. A cosine above 0.707 is nose or tail.
+- **Which side, road** (the same 0x531dd0): when the impulse points up or down (z above 0.707), only the up axis of the car counts. Its z below 0.1 is the roof, so a car on its side sounds like one on its roof. Above 0.707 it is the floor, in between it counts as the nose. A steep face without the wall flag, such as a kerb, counts like a wall. The roof and the side at a wall share one counter for the samples (0x78ea90).
 - **Which side, car** (0x531ac0, sample 0x531d10): a hit on the side needs two cars that point the same or the opposite way (cosine above 0.707) and a contact that is not in front of or behind both of them (cosine 0.8 from the centre of a car).
 - **Strength** (0x530f80): the impulse divided by the last column, 0 to 1, handed to the program of the bank as 0 to 127. The last column is 3 (0x6b642c, 0x6b644c) times a factor per side (0x6b6450). Volume and pitch follow from the program, see [Hits](#springs-tunnels-passing-objects-wind).
 - **There is no threshold.** A weak hit is only quiet.
 - **Repeats**: a contact sounds once and ends 0.3 s after its last impulse (0x530a50, 0x7000d8). A new contact with a wall is silent while the car still rubs along one with nearly the same direction (cosine above 0.8, 0x531ff0).
+- **Repeats on the road**: every polygon is a contact of its own, so a car that slides on its roof hits again at each one. A new contact with an impulse up or down is silent when the last hit that sounded, of any car, had nearly the same direction (cosine above 0.95) and was less than 1 m away (0x531ff0). It stays silent until it is over (0x531150).
 - **Distance**: full up to 10 m, silent at 80 m in front and at 30 m beside and behind (0x6f47a0). Hits of opponents and traffic are heard too.
 - **Voices**: five (0x6f7e94). The player's own hits come first, then the nearest (0x52fb60).
-
-The original also knows hits on the roof (samples 5 to 8) and on the ground (samples 0 to 2, 0x531f60). Our walls push sideways only, so they do not occur here.
 
 Assumptions and own values:
 
 - The simulation does not name the cars of a contact. The nearest ones to its point are taken.
 - The direction at a wall comes from the wall polygon nearest to the point, with the friction of the contact formula.
-- In the original every wall polygon is a body of its own. Here two hits of a car are the same wall when their directions are within the 0.8 above, for nose hits too. The latest hit counts, so a wall that bends stays one wall.
+- In the original every wall polygon is a body of its own, as those of the road are here too. Here two hits of a car are the same wall when their directions are within the 0.8 above, for nose hits too. The latest hit counts, so a wall that bends stays one wall.
 - The five voices are shared with the street props in the original, here each has five.
 - A sound counts as sounding for 1 s.
 
-Tests (`tests/test_world_hit_sounds.cpp`): `audio_world_hit_contacts`, `audio_world_hit_volume`, `audio_world_hit_voices`, `audio_world_hit_sides`, and with the player's files `audio_world_hit_bank` and `audio_world_hit_from_race`.
+Tests (`tests/test_world_hit_sounds.cpp`): `audio_world_hit_contacts`, `audio_world_hit_volume`, `audio_world_hit_voices`, `audio_world_hit_sides`, `audio_world_hit_road_parts`, `audio_world_hit_road`, and with the player's files `audio_world_hit_bank`, `audio_world_hit_from_race` and `audio_world_hit_road_from_race`.
 
-### Scraping along walls
+### Scraping along walls and on the road
 
-NFS-6945. Code: `audio/scrape_sounds`, from the same contacts as the hits (`app/hit_sound_input`). Addresses are from Speed.exe 1.4 (US).
+NFS-6945, the road NFS-7664. Code: `audio/scrape_sounds`, from the same contacts as the hits (`app/hit_sound_input`). Addresses are from Speed.exe 1.4 (US).
 
-**Only walls scrape, and all of them sound the same.** The bank `SCRAPE_MB` holds one sample, and the game always asks for index 0. The kind of the contact (0x52f6f0) decides:
+**Only walls and the road scrape, and they all sound the same.** The bank `SCRAPE_MB` holds one sample, and the game always asks for index 0. The kind of the contact (0x52f6f0) decides:
 
 | Contact | Scraping |
 |---|---|
-| wall, ground | index 0, place 1 (0x531470) |
+| wall, road | index 0, place 1 (0x531470) |
 | car against car | none: the function that starts the sound (0x531080) returns at once |
 | street prop | none: its test whether it may scrape (0x5314d0) always says no. A class for it exists (0x6f8188), but no caller gets there and the bank does not have it |
 
@@ -141,9 +144,8 @@ What the program gets (starter 0x52f380, each frame 0x530e80 and 0x530d80):
 
 Assumptions and own values:
 
-- In the original every wall polygon is a body with a sound of its own, so two can overlap for a moment where one ends. Here a wall that goes on is one sound, by the same rule as for the hits (`audio/world_contact`).
+- In the original every wall polygon is a body with a sound of its own, so two can overlap for a moment where one ends. Here a wall that goes on is one sound, by the same rule as for the hits (`audio/world_contact`). On the road each polygon has its own, as in the original.
 - The original has no limit for the number of these sounds, here there are five.
-- Scraping with the roof or the floor on the ground is missing: the simulation reports walls only.
 - Nobody has compared it with a recording of the original yet.
 
-Tests (`tests/test_scrape_sounds.cpp`): `audio_scrape_contacts`, `audio_scrape_strength`, and with the player's files `audio_scrape_samples` and `audio_scrape_from_race`. Damaged files: `broken_engine_sounds`.
+Tests (`tests/test_scrape_sounds.cpp`): `audio_scrape_contacts`, `audio_scrape_strength`, `audio_scrape_road`, and with the player's files `audio_scrape_samples`, `audio_scrape_from_race` and `audio_scrape_road_from_race`. Damaged files: `broken_engine_sounds`.

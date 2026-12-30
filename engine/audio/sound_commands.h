@@ -148,18 +148,19 @@ struct PropHitSound {
     float car_speed = 0;  // m/s
 };
 
-// Where a car is hit: its nose or tail, or its side.
-enum class HitPart : uint8_t { End, Side };
+// Where a car is hit: its nose or tail, its side, or by the road on its roof or floor.
+enum class HitPart : uint8_t { End, Side, Roof, Floor };
 
-// A car pushes against a wall or another car.
+// A car pushes against a wall, the road or another car.
 struct WorldHitSound {
     static constexpr int kWall = -1;
 
     int car = 0, other = kWall;  // together the contact: it sounds once
     Vec3 position;
-    Vec3 direction;     // of the impulse, length 1. Only for a wall: tells one from the next
-    float impulse = 0;  // t*m/s
-    float sliding = 0;  // m/s along the surface
+    std::optional<uint32_t> road_polygon;  // the body on the road, other is kWall then
+    Vec3 direction;                        // of the impulse, length 1. Not for two cars: tells one wall from the next
+    float impulse = 0;                     // t*m/s
+    float sliding = 0;                     // m/s along the surface
     HitPart part = HitPart::End;
     bool by_player = false;
 };
