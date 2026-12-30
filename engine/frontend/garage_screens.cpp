@@ -75,6 +75,7 @@ void GarageScreens::close() {
 const std::string& GarageScreens::car() const {
     static const std::string none;
     if (const TradeOffer* o = offer()) return o->car.name;
+    if (kind() == Kind::Presets) return preset() ? preset()->car : none;  // an empty slot shows no car (0x4e7d55)
     return shop_ ? shop_->car().name : none;
 }
 
@@ -126,6 +127,8 @@ const char* GarageScreens::package() const {
             return "MU_PerformanceStats.fng";
         case Kind::TradeConfirm:
             return "MU_UG_TradeCarConfirm.fng";
+        case Kind::Presets:
+            return "MU_GaragePresets.fng";
     }
     return "MU_Garage.fng";
 }
@@ -137,7 +140,8 @@ bool GarageScreens::own_bar() const {
 
 bool GarageScreens::is_list(Kind k) const {
     return k != Kind::Parts && k != Kind::Paint && k != Kind::VinylLayers && k != Kind::VinylList &&
-           k != Kind::DecalBrands && k != Kind::Trade && k != Kind::TradeStats && k != Kind::TradeConfirm;
+           k != Kind::DecalBrands && k != Kind::Trade && k != Kind::TradeStats && k != Kind::TradeConfirm &&
+           k != Kind::Presets;
 }
 
 std::vector<GarageScreens::Entry> GarageScreens::entries() const {
@@ -158,7 +162,11 @@ std::vector<GarageScreens::Entry> GarageScreens::entries() const {
             // In every mode and never locked (0x504dcb).
             page(kPerformance, "BROWSER_PERFORMANCE", Kind::Hub);
             out.back().performance = true;
-            if (shop_->career_mode() && ratings_) page(kTradeIn, "BROWSER_TRADE_IN", Kind::Trade);
+            if (shop_->career_mode()) {
+                if (ratings_) page(kTradeIn, "BROWSER_TRADE_IN", Kind::Trade);
+                break;
+            }
+            add_preset_entries(out);
             break;
         case Kind::Visual:
             page(kBody, "VISUAL_PART_BODY", Kind::Body);
@@ -232,6 +240,7 @@ const std::vector<ShopItem>& GarageScreens::items() const {
 size_t GarageScreens::count() const {
     if (kind() == Kind::VinylLayers) return kVinylMenuLayers;
     if (kind() == Kind::DecalBrands) return brands().size() + 1;
+    if (kind() == Kind::Presets) return kPresetSlots;
     return is_list(kind()) ? entries().size() : items().size();
 }
 
@@ -405,6 +414,8 @@ GarageScreens::Result GarageScreens::accept() {
         case Kind::TradeStats:
         case Kind::TradeConfirm:
             return accept_trade();
+        case Kind::Presets:
+            return accept_preset();
         default:
             break;
     }
@@ -522,6 +533,12 @@ GarageScreens::Result GarageScreens::answer(bool yes) {
             changed();
             return back();  // the original leaves the page (0x512900, then 0x507020 as for the Back key)
         }
+        case Ask::StorePreset:
+            store_preset();
+            break;
+        case Ask::RestorePreset:
+            restore_preset();
+            break;
         case Ask::ReplaceVinyl:
         case Ask::None:
             break;
@@ -568,6 +585,7 @@ CarPartChoices GarageScreens::preview() const {
     if (!shop_) return {};
     if (const TradeOffer* o = offer()) return o->parts;
     const Kind k = kind();
+    if (k == Kind::Presets) return preset() ? preset()->parts : CarPartChoices();
     if (k == Kind::VinylList || k == Kind::DecalBrands) return livery_preview();
     const ShopItem* item = selected();
     if (!item) return shop_->installed();
@@ -712,6 +730,9 @@ void GarageScreens::show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer*
         case Kind::TradeStats:
         case Kind::TradeConfirm:
             show_trade(page, language);
+            break;
+        case Kind::Presets:
+            show_presets(page, language);
             break;
         default:
             show_list(page, language);

@@ -22,6 +22,7 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 | `engine/frontend/garage_screens.h/.cpp` | `GarageScreens`: die Seiten der Garage auf den Paketen, Tasten, Rückfrage |
 | `engine/frontend/garage_livery_screens.cpp`, `engine/frontend/garage_paint_screens.cpp` | die Vinyl- und Aufkleberseiten; die Farbwahl |
 | `engine/game/car_trade.h/.cpp`, `engine/frontend/garage_trade_screens.cpp` | Trading the career car: offer, price, parts; the three screens |
+| `engine/frontend/garage_presets.cpp` | [Store and Restore Custom Car](#store-and-restore-custom-car): the ten slots |
 | `engine/gfx/car_skin.*` | Teilefarben in der Lackhaut, gefärbte Radtextur |
 | `engine/scene/car_model.*` | Tönung (115), Neon (116) und Teilefarben (37 bis 41) am Auto |
 | `tests/test_parts_shop.cpp`, `tests/test_garage_screens.cpp`, `tests/test_livery.cpp`, `tests/test_car_trade.cpp` | Regeln, Spielstand, Weg durch die Pakete, Zusammenbau |
@@ -32,7 +33,8 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 
 | Seite | Paket | Einträge |
 |---|---|---|
-| Knoten | `MU_Garage.fng` | Visual, Performance (führt auf die Übersicht der Leistungsteile, von dort zu den [Marken](#brands-of-a-performance-part); [in CUSTOMIZE RIDE](#performance-in-customize-ride)), Trade In (nur Karriere, "Trading the career car") |
+| Knoten | `MU_Garage.fng` | Visual, Performance (führt auf die Übersicht der Leistungsteile, von dort zu den [Marken](#brands-of-a-performance-part); [in CUSTOMIZE RIDE](#performance-in-customize-ride)), Trade In (nur Karriere, "Trading the career car"), außerhalb der Karriere Restore und Store Custom Car |
+| Store, Restore Custom Car | `MU_GaragePresets.fng` | zehn Plätze für ein Auto aus CUSTOMIZE RIDE |
 | Visual | `MU_GaragePartsChooseVisual.fng` | Body, Rims, Accessories, Paint, Decals, Vinyl |
 | Karosserie | `MU_GaragePartsCategoryVisual.fng` | Frontstoßstange, Heckstoßstange, Schweller, Spoiler, Haube, Dachhutze |
 | Zubehör | `MU_GarageAccessoriesCategory.fng` | Neon, Scheinwerfer, Rückleuchten, Endrohr, Scheibentönung |
@@ -55,7 +57,7 @@ Tasten: Pfeile wählen, Enter öffnet oder kauft, Rücktaste zurück (verwirft d
 - **Preis (V, 0x5a03d0, 0x5a08f0):** Preisliste FrontB 0x34a01, Zeile je Slot, Stufe 1 bis 3. Serienteile kosten nichts. Gekauftes wird nur einmal bezahlt.
 - **Sperre (V, 0x5a1550):** Eine Stufe ist frei, wenn kein Event sie als Belohnung nennt oder das nennende Event gewonnen ist; nach dem Finale ist alles frei. Der Browser kennt Sonderfälle für einzelne Stufen (0x507831), die mit den Daten nichts ändern, weil kein Event diese Stufen als Belohnung führt.
 - **Kauf (V, 0x508620, 0x5089b0):** Reicht das Geld nicht, erscheint "Your bankroll is too low to buy this part"; sonst die Rückfrage "Install this part now?" (Rücktaste = nein).
-- **CUSTOMIZE RIDE (V, `[0x745e40]` = 2):** kostenlos, Teile über Stufe 1 nur nach dem Finale oder wenn schon gekauft; Farben der Stufen 2 und 3 nur, wenn die Stufe in der Karriere gekauft ist (0x4d8440). Jedes Auto behält seinen eigenen Stand, das Schnellrennen fährt damit.
+- **CUSTOMIZE RIDE (V, `[0x745e30]` = 2):** kostenlos, Teile über Stufe 1 nur nach dem Finale oder wenn schon gekauft; Farben der Stufen 2 und 3 nur, wenn die Stufe in der Karriere gekauft ist (0x4d8440). Jedes Auto behält seinen eigenen Stand, das Schnellrennen fährt damit.
 
 ## Lack, Vinyls und Aufkleber (Karte 3555)
 
@@ -236,13 +238,30 @@ NFS-7649. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 
 The rebuild opens the overview that key C has in the car list, held to these levels as long as the garage is open. Accept leads to the [brands](#brands-of-a-performance-part). Different from the original: the levels belong to all cars of the quick race together and are not saved, there every car keeps its own (0x5047db). A level set with key C stays on the car even if the garage does not list it.
 
+## Store and Restore Custom Car
+
+NFS-7651. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the running original. The two entries `BROWSER_PRESETS` of the hub keep up to ten cars of CUSTOMIZE RIDE and bring one back later.
+
+| Rule | Source |
+|---|---|
+| Outside the career (`[0x745e30]` is not 1) the hub has, after Performance, "Restore Custom Car" (index 2) and "Store Custom Car" (index 3). Both open `MU_GaragePresets.fng`; the index sets the mode of the page, 1 for Restore, 0 for Store (`[0x735dcc]`) | 0x504e02 to 0x504e76, 0x505224 |
+| The page has ten slots. Each is a record of 0x338 bytes in the table of the customizable cars at 0x758c18 (+8), named `PRESET_SLOT_<n>`; a slot is used when its first word is not 0 | 0x4ac460, 0x4e7c38 |
+| A slot holds the car, every part, the turbo brand (+0xc) and the performance levels (+0x2e0) | 0x4ac750 |
+| The slots are part of the save game | 0x4ab120 (+0x364, 0x62d0 bytes) |
+| Title: the name of the mode in `ModeTitle`. Under the row of pictures (`car_thumb`, all `GENERIC_STOCK`) the text `Presets`: the name of the car, or "Empty" | 0x4e7c80 |
+| The garage shows the car of the highlighted slot; an empty slot shows none | 0x4e7cf0 |
+| Store into an empty slot: at once. Into a used one: "Do you really want to replace this custom car?" first | 0x4e7e74, 0x4e7eb0 |
+| Restore from a used slot: "Restoring this custom car will replace the currently tuned version of the car in the Car Select screen. Would you like to continue?". From an empty one: nothing | 0x4e7e0e, 0x4e7e1f |
+| Restore writes the slot over the customization of its car and makes that car the current one, so the car selection shows it afterwards | 0x4e7f60, 0x4abe90 |
+
+In the rebuild a slot is a `CustomCarPreset` in `Garage::presets`, saved as `preset <slot> <car> <brand> <parts>`. Different from the original: it keeps no performance levels, because this engine shares them between all cars of the quick race and does not save them ([Performance in CUSTOMIZE RIDE](#performance-in-customize-ride)). The question windows of the original (`GenericDialog.fng`) have OK and Cancel with Cancel chosen at first (`0xb8a7c6cd` is the hash of `button2`); the rebuild uses its usual garage question, where Accept confirms. Tests: `garage_presets`, `garage_presets_save_lines`.
+
 ## Nicht nachgebaut
 
 - Die erste Freischaltung liegt bei 5000 Style-Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
 - **Engine bay:** its part (slot 12) does not follow the tuning.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
 - **Wide body and all parts of level 4:** built, they come from TJ and Samantha ([frontend/reward-screens.md](frontend/reward-screens.md)).
-- **Presets** at the hub of CUSTOMIZE RIDE: the original has two entries of that kind behind Performance (0x504e3a, 0x504e76).
 - Key C in the car list of the quick race opens the overview of the performance parts. In the original it opens the hub of CUSTOMIZE RIDE (0x4bd0c0).
 - Der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
 

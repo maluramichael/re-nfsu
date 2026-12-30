@@ -75,7 +75,26 @@ void set_part_choice(CarPartChoices& choices, uint8_t slot, uint32_t hash) {
 
 bool Garage::empty() const {
     return career.empty() && owned.empty() && brands.empty() && turbo_brands.empty() && paint_levels == 0 &&
-           std::all_of(rides.begin(), rides.end(), [](const auto& r) { return r.second.empty(); });
+           std::all_of(rides.begin(), rides.end(), [](const auto& r) { return r.second.empty(); }) &&
+           std::none_of(presets.begin(), presets.end(), [](const auto& p) { return p.has_value(); });
+}
+
+void Garage::store_preset(size_t slot, const std::string& car) {
+    const auto parts = rides.find(car);
+    const auto brand = turbo_brands.find(car);
+    presets.at(slot) = CustomCarPreset{car, parts == rides.end() ? CarPartChoices() : parts->second,
+                                       brand == turbo_brands.end() ? 0 : brand->second};
+}
+
+std::optional<std::string> Garage::restore_preset(size_t slot) {
+    const std::optional<CustomCarPreset>& preset = presets.at(slot);
+    if (!preset) return std::nullopt;
+    rides[preset->car] = preset->parts;
+    if (preset->turbo_brand)
+        turbo_brands[preset->car] = preset->turbo_brand;
+    else
+        turbo_brands.erase(preset->car);
+    return preset->car;
 }
 
 void Garage::new_career() {
@@ -108,14 +127,29 @@ std::string Garage::save() const {
         if (!parts.empty()) out += "ride " + car + " " + list(parts) + "\n";
     for (const auto& [car, brand] : turbo_brands) out += "rideturbobrand " + car + " " + std::to_string(brand) + "\n";
     if (paint_levels) out += "paintlevels " + std::to_string(int(paint_levels)) + "\n";
+    for (size_t slot = 0; slot < presets.size(); ++slot) {
+        const std::optional<CustomCarPreset>& p = presets[slot];
+        if (p)
+            out += "preset " + std::to_string(slot) + " " + p->car + " " + std::to_string(p->turbo_brand) + " " +
+                   part_list(p->parts) + "\n";
+    }
     return out;
 }
 
 bool Garage::load_line(const std::string& key, std::istream& in, bool& known) {
     known = key == "parts" || key == "owned" || key == "ride" || key == "paintlevels" || key == "brands" ||
-            key == "rideturbobrand";
+            key == "rideturbobrand" || key == "preset";
     if (!known) return true;
     std::string car, text;
+    if (key == "preset") {
+        size_t slot = 0;
+        CustomCarPreset preset;
+        if (!(in >> slot >> preset.car >> preset.turbo_brand >> text) || slot >= presets.size() ||
+            preset.turbo_brand < 0 || preset.turbo_brand > UINT8_MAX || !parse_part_list(text, preset.parts))
+            return false;
+        presets[slot] = std::move(preset);
+        return true;
+    }
     if (key == "paintlevels") {
         int bits = 0;
         if (!(in >> bits) || bits < 0 || bits > 3) return false;

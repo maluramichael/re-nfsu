@@ -5,7 +5,8 @@
 // Tasten aus; welches Paket läuft, steht in package(). Ohne Grafik, belegt in docs/module-garage.md.
 // garage_screens.cpp: Teile; garage_paint_screens.cpp: Farben; garage_livery_screens.cpp: Vinyls und Aufkleber;
 // garage_trade_screens.cpp:
-// trading the career car (MU_UG_TradeCareerCar, MU_PerformanceStats, MU_UG_TradeCarConfirm).
+// trading the career car (MU_UG_TradeCareerCar, MU_PerformanceStats, MU_UG_TradeCarConfirm);
+// garage_presets.cpp: the ten slots of Store and Restore Custom Car (MU_GaragePresets).
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -20,6 +21,7 @@
 #include "frontend/language.h"
 #include "frontend/menu_bar.h"
 #include "frontend/menu_mouse.h"
+#include "game/car_customization.h"
 #include "game/car_trade.h"
 #include "game/livery_shop.h"
 #include "game/parts_shop.h"
@@ -131,6 +133,7 @@ private:
         Trade,
         TradeStats,    // index 0: the car traded in, 1: the new one
         TradeConfirm,  // index 0: OK, 1: Cancel
+        Presets,       // index: slot
     };
     struct Page {
         Kind kind = Kind::Hub;
@@ -151,6 +154,7 @@ private:
         DecalZone zone = DecalZone::Windshield;
         int layout = 0, place = 0;
         std::set<uint32_t> black_brands;  // switched to black while the page is open (0x512900)
+        bool store = false;               // Presets: Store Custom Car, else Restore Custom Car
     };
     // Eintrag einer Auswahlseite.
     struct Entry {
@@ -173,6 +177,8 @@ private:
         RemoveHood,
         ClearZone,
         Decal,
+        StorePreset,
+        RestorePreset,
     };
 
     Kind kind() const { return pages_.empty() ? Kind::Hub : pages_.back().kind; }
@@ -219,6 +225,14 @@ private:
     Result accept_trade();
     void trade_move(int dx);
     void show_trade(PackagePlayer& page, const LanguageTable& language);
+
+    // Store and Restore Custom Car
+    void add_preset_entries(std::vector<Entry>& hub) const;
+    const CustomCarPreset* preset() const;  // the slot highlighted on the page, nullptr if empty or elsewhere
+    Result accept_preset();
+    void store_preset();
+    void restore_preset();
+    void show_presets(PackagePlayer& page, const LanguageTable& language) const;
 
     void show_list(PackagePlayer& page, const LanguageTable& language);
     void show_parts(PackagePlayer& page, const LanguageTable& language);

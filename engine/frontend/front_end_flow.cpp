@@ -1217,9 +1217,15 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::Tuning);
             else if (screen_ == Screen::Tuning)
                 show(garage_.is_open() ? Screen::Garage : Screen::CarSelect);
-            else if (screen_ == Screen::Garage)
-                garage_result(garage_.back());
-            else if (screen_ == Screen::RideSelect)
+            else if (screen_ == Screen::Garage) {
+                // The car selection goes on with the car of the garage, also one changed by Restore Custom Car
+                // (Speed.exe 1.4, 0x4abe90).
+                const std::string car = garage_.car();
+                const GarageScreens::Result result = garage_.back();
+                for (size_t i = 0; i < cars_.size() && result == GarageScreens::Result::Leave && !garage_career_; ++i)
+                    if (cars_[i].kind == MenuCarKind::Customizable && cars_[i].name == car) car_index_ = i;
+                garage_result(result);
+            } else if (screen_ == Screen::RideSelect)
                 show(Screen::MainMenu);
             else if (screen_ == Screen::UgShop && garage_.is_open())
                 career_.back(screen_), show(Screen::Garage);  // back() merkt sich das Speichern
