@@ -58,6 +58,14 @@ inline std::string movie_before_race(const CareerEvent& event) {
     return movie_before_briefing(event.id) ? std::string() : event.movie_before;
 }
 
+// What the last race has unlocked, for the mark in the garage ([0x760270] to [0x760288] in Speed.exe 1.4). The start of
+// the next career race forgets all of it (0x5a0ce0).
+struct UnlockNews {
+    int event = -1;             // won event, its rewards are new (0x5a3f00)
+    int style_from = -1;        // style points before the last booking: what they reached since is new (0x49e9d0)
+    bool reward_vinyl = false;  // a unique vinyl taken as a reward (0x4c87ac)
+};
+
 class Career {
 public:
     explicit Career(std::vector<CareerEvent> events, std::vector<UpgradePrice> prices = {});
@@ -146,6 +154,11 @@ public:
     int part_price(int row, int level) const;
     bool part_unlocked(int row, int level) const;
     bool spend(int amount);  // false: nicht genug Bargeld
+    const UnlockNews& news() const { return news_; }
+    void mark_reward_vinyl() { news_.reward_vinyl = true; }
+    // Level that the last won event has unlocked in a row of the price list, 0 = none (0x5a4420). Unique performance
+    // parts do not count (0x5a3f46).
+    int new_part_level(int row) const;
     Garage& garage() { return garage_; }
     const Garage& garage() const { return garage_; }
 
@@ -189,7 +202,7 @@ public:
     // Options of the quick race per mode, as the records part of the profile and not of the career.
     const QuickRaceSettings& quick_race() const { return quick_race_; }
     QuickRaceSettings& quick_race() { return quick_race_; }
-    void add_style_points(int points) { style_points_ = style_points_ + points < 0 ? 0 : style_points_ + points; }
+    void add_style_points(int points);
 
     // Online reputation (game/online_reputation.h). Setting it also gives the magazines it has earned. Not part of a
     // career: a new one keeps it, but wins the magazines again.
@@ -227,6 +240,7 @@ private:
     int turbo_brand_ = 0;
     bool garage_movie_seen_ = false;
     uint32_t pending_reward_ = 0;
+    UnlockNews news_;
     uint8_t status_[256] = {};
     std::vector<uint32_t> open_;
     bool active_ = false;

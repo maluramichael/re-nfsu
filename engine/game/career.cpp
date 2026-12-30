@@ -11,6 +11,8 @@
 namespace nfsu {
 namespace {
 constexpr int kVersion = 1;
+constexpr int kFirstPerformanceRow = 16;  // rows of the price list from here on are performance parts
+constexpr uint32_t kUniqueLevel = 4;
 constexpr size_t kMaxOpen = 12;  // RefreshOpenEvents 0x5a2270: höchstens 12 Einträge auf der Karte
 
 uint32_t checksum(const std::string& s) {  // FNV-1a, nur gegen kaputte oder angefangene Dateien
@@ -63,6 +65,7 @@ void Career::begin_prolog(int difficulty) {
     turbo_brand_ = 0;
     garage_movie_seen_ = false;
     pending_reward_ = 0;
+    news_ = {};
     garage_.new_career();
     magazines_ = announce_ = 0;
     cover_of_.clear();
@@ -182,6 +185,21 @@ int Career::upgrade_price(int path, int level) const {
 
 bool Career::part_unlocked(int row, int level) const {
     return row < 0 || level <= 0 || unlocked(0, uint32_t(row), uint32_t(level));
+}
+
+int Career::new_part_level(int row) const {
+    const CareerEvent* won = news_.event >= 0 ? event(uint32_t(news_.event)) : nullptr;
+    if (!won || row < 0) return 0;
+    const bool performance = row >= kFirstPerformanceRow;
+    for (const CareerReward& r : won->rewards)
+        if (r.kind == 0 && r.value == uint32_t(row) && !(performance && r.arg == kUniqueLevel)) return int(r.arg);
+    return 0;
+}
+
+void Career::add_style_points(int points) {
+    news_.style_from = style_points_;
+    news_.reward_vinyl = false;
+    style_points_ = std::max(style_points_ + points, 0);
 }
 
 bool Career::spend(int amount) {
@@ -305,11 +323,13 @@ uint32_t Career::next_event() {
 
 void Career::start_event(uint32_t id) {
     if (id < 256) status_[id] = uint8_t(EventStatus::Started);
+    news_ = {};
 }
 
 void Career::win_event(uint32_t id, int difficulty) {
     if (id >= 256) return;
     status_[id] = uint8_t(EventStatus::Won);
+    news_.event = int(id);
     if (const CareerEvent* e = event(id)) {
         const float purse = e->purse[difficulty < 0 ? 0 : (difficulty > 2 ? 2 : difficulty)];
         cash_ += purse;  // WinEvent 0x5a0dc0: nur der Sieg zahlt, kein Geld für Platz 2 und 3
@@ -391,6 +411,8 @@ std::string Career::save() const {
     if (turbo_brand_) body << "turbobrand " << turbo_brand_ << "\n";  // missing in saves before NFS-6962
     if (garage_movie_seen_) body << "garagemovie 1\n";
     if (pending_reward_) body << "reward " << pending_reward_ << "\n";
+    if (news_.event >= 0 || news_.style_from >= 0 || news_.reward_vinyl)  // missing in saves before NFS-7652
+        body << "news " << news_.event << " " << news_.style_from << " " << news_.reward_vinyl << "\n";
     if (style_points_) body << "style " << style_points_ << "\n";
     if (online_reputation_ != kLowestReputation) body << "onlinereputation " << online_reputation_ << "\n";
     if (magazines_) body << "magazines " << magazines_ << " " << announce_ << "\n";
@@ -426,6 +448,7 @@ bool Career::load(const std::string& text) {
     int garage_movie = 0;
     int turbo_brand = 0;  // missing in saves before NFS-6962
     uint32_t pending_reward = 0;
+    UnlockNews news;
     Garage garage;
     RaceStats stats;  // fehlt in Ständen vor Karte 3367
     uint32_t magazines = 0, announce = 0;
@@ -463,6 +486,8 @@ bool Career::load(const std::string& text) {
             in >> garage_movie;
         else if (key == "reward")
             in >> pending_reward;
+        else if (key == "news")
+            in >> news.event >> news.style_from >> news.reward_vinyl;
         else if (key == "style")
             in >> style;
         else if (key == "onlinereputation")
@@ -512,6 +537,7 @@ bool Career::load(const std::string& text) {
     turbo_brand_ = turbo_brand;
     garage_movie_seen_ = garage_movie != 0;
     pending_reward_ = pending_reward;
+    news_ = news;
     cash_ = cash;
     earned_ = earned;
     spent_ = spent;

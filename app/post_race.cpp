@@ -192,7 +192,7 @@ std::optional<ModeRequest> PostRace::update(const frontend::ResultsKeys& keys, f
         ctx_.career->career->grant_magazine(record_slot_);
         ctx_.career->save();
     }
-    if (counted && style_points_ > 0) {
+    if (counted) {  // also without points: it makes the vinyls of the race before old (0x49ed3d)
         Career& career = *ctx_.career->career;
         const size_t unlocked = book_style_points(career, style_rewards_, style_points_).size();
         log_line("Style: +%d Punkte, jetzt %d, %u neu freigeschaltet", style_points_, career.style_points(),

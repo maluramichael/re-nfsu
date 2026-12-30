@@ -5,6 +5,7 @@
 
 #include "core/hash.h"
 #include "game/decal_brands.h"
+#include "game/reward_parts.h"
 
 namespace nfsu {
 namespace {
@@ -98,25 +99,56 @@ int decal_places(DecalZone zone, int layout) {
     return 0;
 }
 
-bool LiveryShop::reached(StyleRewardKind kind, uint32_t value) const {
-    const int points = shop_.career().style_points();
-    return std::any_of(rewards_.begin(), rewards_.end(), [&](const StyleReward& r) {
-        return r.kind == kind && r.value == value && r.threshold <= points;
-    });
+std::optional<LiveryShop::RewardKey> LiveryShop::reward_key(const CarPart& v) const {
+    if (v.sub <= 14) {
+        if (v.level < 1 || v.level > 3) return std::nullopt;
+        return RewardKey{StyleRewardKind::VinylGroup, string_hash(kGroupRewards[v.sub] + std::to_string(int(v.level)))};
+    }
+    if (v.sub != kBodyGroup) return RewardKey{StyleRewardKind::Vinyl, v.part_hash};
+    for (int n = 1; n <= 5; ++n)
+        if (v.part_hash == string_hash(shop_.car().name + "_BODY_" + std::to_string(n)))
+            return RewardKey{StyleRewardKind::Vinyl, string_hash("ALLCARS_BODY_" + std::to_string(n))};
+    return std::nullopt;
+}
+
+bool LiveryShop::reached(const std::optional<RewardKey>& key, int points, int more_than) const {
+    return key && std::any_of(rewards_.begin(), rewards_.end(), [&](const StyleReward& r) {
+               return r.kind == key->kind && r.value == key->value && r.threshold > more_than && r.threshold <= points;
+           });
 }
 
 bool LiveryShop::vinyl_unlocked(const CarPart& v) const {
-    if (v.sub <= 14)
-        return v.level >= 1 && v.level <= 3 &&
-               reached(StyleRewardKind::VinylGroup, string_hash(kGroupRewards[v.sub] + std::to_string(int(v.level))));
-    if (v.sub == kBodyGroup) {
-        for (int n = 1; n <= 5; ++n)
-            if (v.part_hash == string_hash(shop_.car().name + "_BODY_" + std::to_string(n)))
-                return reached(StyleRewardKind::Vinyl, string_hash("ALLCARS_BODY_" + std::to_string(n)));
-        return false;
-    }
-    return reached(StyleRewardKind::Vinyl, v.part_hash) ||
+    if (reached(reward_key(v), shop_.career().style_points())) return true;
+    return (v.sub == kUniqueGroup || v.sub == kMakerGroup) &&
            shop_.career().garage().owned.count(Garage::owned_key(kVinylType, v.part_hash)) != 0;
+}
+
+bool LiveryShop::style_new(const CarPart& v) const {
+    const int from = shop_.career().news().style_from;
+    return from >= 0 && reached(reward_key(v), shop_.career().style_points(), from);
+}
+
+bool LiveryShop::vinyl_new(const CarPart& v) const {
+    if (style_new(v)) return true;
+    return samantha_vinyl(v) && vinyl_unlocked(v) && !reached(reward_key(v), shop_.career().style_points());
+}
+
+bool LiveryShop::group_new(int group) const {
+    if (group == kUniqueGroup && shop_.career().news().reward_vinyl) return true;
+    const std::vector<CarPart>& parts = shop_.database().parts();
+    return std::any_of(parts.begin(), parts.end(),
+                       [&](const CarPart& p) { return p.slot == kVinylType && p.sub == group && style_new(p); });
+}
+
+bool LiveryShop::type_new(VinylType type) const {
+    const std::vector<int> groups = vinyl_groups(type);
+    return std::any_of(groups.begin(), groups.end(), [&](int g) { return group_new(g); });
+}
+
+bool LiveryShop::any_vinyl_new() const {
+    for (int t = 0; t < kVinylTypes; ++t)
+        if (type_new(VinylType(t))) return true;
+    return false;
 }
 
 std::vector<ShopItem> LiveryShop::vinyls(int group, int layer) const {

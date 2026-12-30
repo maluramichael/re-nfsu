@@ -536,9 +536,8 @@ int style_award(int total, float reputation) {
 
 std::vector<StyleReward> book_style_points(Career& career, const std::vector<StyleReward>& rewards, int points) {
     std::vector<StyleReward> unlocked;
-    if (points <= 0) return unlocked;
     const int before = career.style_points();
-    career.add_style_points(points);
+    career.add_style_points(std::max(points, 0));
     for (const StyleReward& r : rewards)
         if (r.threshold > before && r.threshold <= career.style_points()) unlocked.push_back(r);
     return unlocked;

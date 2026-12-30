@@ -710,6 +710,7 @@ void GarageScreens::show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer*
     for (const char* n : {"HelpIcon", "font_arial", "TopMenu(11", "TopMenu(72)"})
         if (kind() != Kind::VinylLayers) hide_prefixed(page, n);
     show_frame(bar, back, language);
+    if (bar) show_marks(*bar);
     switch (kind()) {
         case Kind::Parts:
             show_parts(page, language);

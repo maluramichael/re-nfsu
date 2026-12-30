@@ -146,8 +146,7 @@ Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,ga
 Customise | Customize Ride: Performance entry | garage_customize_ride,garage_customize_ride_performance,garage_customize_ride_bought_levels
 Customise | Part brands outside the career | brand_page_customize_ride,brand_page_customize_ride_order,brand_page_quick_race,brand_ride_save,menu_mouse_quick_race_parts
 Customise | Customize Ride: presets | garage_presets,garage_presets_save_lines
-# NFS-7652
-Customise | Garage: mark of newly unlocked parts and level icon | -
+Customise | Garage: mark of newly unlocked parts and level icon | garage_marks_new_parts,garage_marks_new_vinyls,garage_marks_decal_zones,career_unlock_news
 Game | Save and load | career_rules_and_save
 # NFS-7673
 Game | Cheat codes | -

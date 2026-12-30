@@ -6,6 +6,7 @@
 // garage_screens.cpp: Teile; garage_paint_screens.cpp: Farben; garage_livery_screens.cpp: Vinyls und Aufkleber;
 // garage_trade_screens.cpp:
 // trading the career car (MU_UG_TradeCareerCar, MU_PerformanceStats, MU_UG_TradeCarConfirm);
+// garage_marks.cpp: mark of what is new and the level icon in the bar;
 // garage_presets.cpp: the ten slots of Store and Restore Custom Car (MU_GaragePresets).
 #include <array>
 #include <cstdint>
@@ -17,6 +18,7 @@
 
 #include "assets/car_parts.h"
 #include "assets/style_rewards.h"
+#include "core/language.h"
 #include "frontend/feng_player.h"
 #include "frontend/language.h"
 #include "frontend/menu_bar.h"
@@ -50,6 +52,7 @@ public:
 
     void set_data(std::shared_ptr<const CarPartDatabase> parts, std::vector<CarTypeInfo> cars,
                   std::vector<StyleReward> rewards = {});
+    void set_language(const GameLanguage& language) { language_ = &language; }
     // Without them the garage has no "Trade In".
     void set_ratings(std::shared_ptr<const CarRatings> ratings) { ratings_ = std::move(ratings); }
     const std::shared_ptr<const CarPartDatabase>& part_database() const { return parts_; }
@@ -69,6 +72,8 @@ public:
     void show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language);
     // Bank of GarageMain and the empty bar over it, also for the reward screens.
     void show_frame(PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language) const;
+    // The level icon in the bar: 0 = stock, 1 to 3, 4 = unique (0x4f9b70).
+    void show_level_icon(PackagePlayer& bar, int level) const;
     // The five stars of GarageMain.fng and the way to the next one, for a car with these parts.
     void show_reputation(PackagePlayer& back, const CarPartChoices& choices,
                          const std::vector<UpgradePrice>& prices) const;
@@ -234,6 +239,13 @@ private:
     void restore_preset();
     void show_presets(PackagePlayer& page, const LanguageTable& language) const;
 
+    // Mark of what the last race has unlocked and the level icon (garage_marks.cpp)
+    bool is_new(const Entry& entry) const;
+    bool zone_new(DecalZone zone) const;
+    bool selection_new() const;
+    std::optional<int> level_shown() const;
+    void show_marks(PackagePlayer& bar) const;
+
     void show_list(PackagePlayer& page, const LanguageTable& language);
     void show_parts(PackagePlayer& page, const LanguageTable& language);
     void show_paint(PackagePlayer& page, const LanguageTable& language);
@@ -246,6 +258,7 @@ private:
     std::shared_ptr<const CarPartDatabase> parts_;
     std::vector<CarTypeInfo> cars_;
     std::vector<StyleReward> rewards_;
+    const GameLanguage* language_ = nullptr;  // nullptr: English
     std::shared_ptr<const CarRatings> ratings_;
     std::vector<TradeOffer> offers_;
     Career* career_ = nullptr;

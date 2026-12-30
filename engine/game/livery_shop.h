@@ -2,6 +2,7 @@
 // Regeln der Garage für Vinyls und Aufkleber: Angebot, Freischaltung, Einbau. Ohne Grafik, belegt in
 // docs/module-garage.md. Vinylmenü 0x4e2a00..0x4e6390, Aufklebermenü 0x50fb00..0x512900. Beides kostet nichts.
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -50,6 +51,11 @@ public:
 
     // Vinyls
     bool vinyl_unlocked(const CarPart& vinyl) const;
+    // Unlocked by the last race. A vinyl from Samantha keeps the mark for good (0x4e5c1b).
+    bool vinyl_new(const CarPart& vinyl) const;
+    bool group_new(int group) const;
+    bool type_new(VinylType type) const;
+    bool any_vinyl_new() const;
     // Liste einer Gruppe: Gruppen 0..14 und 17 zeigen in der Karriere alles mit Schloss, Marken und Einzelstücke nur
     // Freies; CUSTOMIZE RIDE nur Freies (0x4e5700).
     std::vector<ShopItem> vinyls(int group, int layer) const;
@@ -83,7 +89,15 @@ public:
     void install_decal(DecalZone zone, int layout, int place, const CarPart* decal);  // nullptr = entfernen
 
 private:
-    bool reached(StyleRewardKind kind, uint32_t value) const;
+    // Where the style points of a vinyl stand in the table of rewards.
+    struct RewardKey {
+        StyleRewardKind kind = StyleRewardKind::Vinyl;
+        uint32_t value = 0;
+    };
+    std::optional<RewardKey> reward_key(const CarPart& vinyl) const;
+    // The row is reached with this many points, but was not with more_than.
+    bool reached(const std::optional<RewardKey>& key, int points, int more_than = -1) const;
+    bool style_new(const CarPart& vinyl) const;
     const CarPart* vinyl(uint32_t hash) const;
     void set_decal(CarPartChoices& choices, DecalZone zone, int layout, int place, const CarPart* decal) const;
 

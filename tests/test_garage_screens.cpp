@@ -365,12 +365,155 @@ NFSU_TEST_DATA(garage_icons) {
     std::set<uint32_t> textures;
     for (const TextureImage& t : load_texture_packs(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))))
         textures.insert(t.hash);
+    for (const char* level : {"STOCK", "STOCK_F", "1", "2", "3", "UNIQUE", "UNIQUE_E"})
+        check(textures.count(string_hash(std::string("UPGRADE_LEVEL_") + level)) == 1,
+              std::string("picture of the level icon ") + level);
     int missing = 0;
     for (uint32_t h : shown) missing += textures.count(h) == 0;
     // 3 am Knoten, 6 unter Visual, 6 Karosserie, 7 Marken, 5 Zubehör.
     check(shown.size() == 27 && missing == 0, "27 verschiedene Symbole, alle vorhanden (" +
                                                   std::to_string(shown.size()) + ", fehlen " + std::to_string(missing) +
                                                   ")");
+}
+
+namespace {
+
+bool bar_shows(const FrontEndFlow& flow, const char* name) {
+    const int o = flow.middle() ? find_named(*flow.middle(), name) : -1;
+    return o >= 0 && flow.middle()->state(size_t(o)).visible;
+}
+
+uint32_t level_icon(const FrontEndFlow& flow) {
+    if (!bar_shows(flow, "UpgradeLevelIcon")) return 0;
+    return flow.middle()->state(size_t(find_named(*flow.middle(), "UpgradeLevelIcon"))).texture_hash;
+}
+
+// First event that unlocks a level of this row of the price list.
+const CareerEvent* event_unlocking(const Career& c, int row, uint32_t level) {
+    for (const CareerEvent& e : c.events())
+        for (const CareerReward& r : e.rewards)
+            if (r.kind == 0 && r.value == uint32_t(row) && r.arg == level) return &e;
+    return nullptr;
+}
+
+constexpr int kFrontBumperRow = 9;
+
+}  // namespace
+
+// The bar marks what the last won event has unlocked, all the way to the part, and shows the level of a part.
+NFSU_TEST_DATA(garage_marks_new_parts) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    open_career_garage(flow);
+    const CareerEvent* e = event_unlocking(c, kFrontBumperRow, 2);
+    check(flow.screen() == Screen::Garage && e, "garage open, an event unlocks front bumpers of level 2");
+    if (flow.screen() != Screen::Garage || !e) return;
+    c.start_event(e->id);
+    c.win_event(e->id, 1);
+    check(c.new_part_level(kFrontBumperRow) == 2, "level 2 is new");
+
+    const auto marked = [&] { return bar_shows(flow, "Unlocked_Icon"); };
+    press(flow, {MenuKey::Right, MenuKey::Left});
+    check(marked() && level_icon(flow) == 0, "hub: Visual is new, no level");
+    press(flow, {MenuKey::Accept});
+    check(marked() && level_icon(flow) == 0, "Visual: Body is new, no level");
+    press(flow, {MenuKey::Accept});
+    check(marked() && level_icon(flow) == 0, "Body: the front bumper is new, no level");
+    press(flow, {MenuKey::Accept});
+    check(!marked() && level_icon(flow) == string_hash("UPGRADE_LEVEL_STOCK"), "the stock bumper is not new");
+    int fresh = 0, wrong = 0;
+    for (size_t i = 0; i < 60; ++i) {
+        const ShopItem* item = flow.garage().selected();
+        if (!item) break;
+        const std::string icon = item->level == 0   ? "UPGRADE_LEVEL_STOCK"
+                                 : item->level >= 4 ? "UPGRADE_LEVEL_UNIQUE"
+                                                    : "UPGRADE_LEVEL_" + std::to_string(item->level);
+        fresh += marked();
+        wrong += marked() != (item->level == 2) || level_icon(flow) != string_hash(icon);
+        press(flow, {MenuKey::Right});
+    }
+    check(fresh > 0 && wrong == 0, "exactly the bumpers of level 2 are new, each part shows its level");
+
+    // The next race makes all of it old.
+    c.start_event(1);
+    press(flow, {MenuKey::Back});
+    check(!marked(), "nothing is new after the start of the next race");
+}
+
+// Doors and panels open with level 2, the hood with level 3.
+NFSU_TEST_DATA(garage_marks_decal_zones) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    open_career_garage(flow);
+    const CareerEvent* e = event_unlocking(c, 1, 2);
+    check(flow.screen() == Screen::Garage && e, "garage open, an event unlocks decals of level 2");
+    if (flow.screen() != Screen::Garage || !e) return;
+    c.win_event(e->id, 1);
+    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Right});
+    check(bar_shows(flow, "Unlocked_Icon"), "Visual: Decals are new");
+    press(flow, {MenuKey::Accept});
+    const char* const levels[] = {"1", "1", "2", "2", "2", "2", "3"};
+    for (int zone = 0; zone < 7; ++zone) {
+        check(bar_shows(flow, "Unlocked_Icon") == (zone >= 2 && zone <= 5) &&
+                  level_icon(flow) == string_hash(std::string("UPGRADE_LEVEL_") + levels[zone]),
+              "decal zone " + std::to_string(zone));
+        press(flow, {MenuKey::Right});
+    }
+}
+
+// The vinyls that the last race has reached, one group after the other until one is unlocked.
+NFSU_TEST_DATA(garage_marks_new_vinyls) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    open_career_garage(flow);
+    check(flow.screen() == Screen::Garage, "garage open");
+    if (flow.screen() != Screen::Garage) return;
+    const auto visual_marked = [&] {
+        press(flow, {MenuKey::Right, MenuKey::Left});
+        return bar_shows(flow, "Unlocked_Icon");
+    };
+    c.start_event(1);
+    check(!visual_marked(), "nothing is new");
+    c.add_style_points(5000);
+    check(visual_marked(), "5000 points unlock the first vinyls");
+    c.add_style_points(1);
+    check(!visual_marked(), "the next booking makes them old");
+}
+
+// What is new is kept in the save game and a save without the line loads.
+NFSU_TEST(career_unlock_news) {
+    CareerEvent first, second;
+    first.id = 1;
+    first.rewards = {{0, 9, 2}, {0, 16, 4}, {0, 17, 1}};
+    second.id = 2;
+    Career c({first, second});
+    c.new_game("MIATA");
+    check(c.new_part_level(9) == 0, "nothing is new in a new career");
+    c.win_event(1, 1);
+    check(
+        c.new_part_level(9) == 2 && c.new_part_level(17) == 1 && c.new_part_level(16) == 0 && c.new_part_level(8) == 0,
+        "the rewards of the won event are new, a unique performance part is not");
+    c.add_style_points(500);
+    c.mark_reward_vinyl();
+    Career d({first, second});
+    check(d.load(c.save()) && d.new_part_level(9) == 2 && d.news().style_from == 0 && d.news().reward_vinyl,
+          "the save game keeps it");
+    c.quit_event(2);
+    check(c.new_part_level(9) == 2, "giving up forgets nothing");
+    c.start_event(2);
+    check(c.new_part_level(9) == 0 && c.news().style_from < 0 && !c.news().reward_vinyl, "the next race forgets it");
+    c.win_event(1, 1);
+    c.new_game("MIATA");
+    check(c.new_part_level(9) == 0, "a new career forgets it");
+    const std::string without = Career({first, second}).save();
+    check(without.find("news ") == std::string::npos && d.load(without) && d.new_part_level(9) == 0,
+          "a save without the line loads, nothing is new");
 }
 
 // Jedes angebotene Teil lässt sich anbauen, ohne dass Solids oder Texturen fehlen.

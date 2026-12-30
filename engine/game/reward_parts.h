@@ -35,6 +35,9 @@ std::vector<BodyOffer> samantha_offers(const PartsShop& shop, const CareerEvent&
 // The career car with this part. A vinyl replaces all other vinyls, a hood takes the hood vinyls and decals away.
 CarPartChoices with_reward_part(const PartsShop& shop, const CarPart& part);
 
+// One of the vinyls Samantha gives away.
+bool samantha_vinyl(const CarPart& part);
+
 // Own the part and put it on the car.
 void take_reward_part(PartsShop& shop, const CarPart& part);
 

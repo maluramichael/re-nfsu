@@ -136,7 +136,10 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     std::vector<MenuCar> ready_made = ready_made_cars(cars, load_car_presets(frontb), rewards);
     std::move(ready_made.begin(), ready_made.end(), std::back_inserter(cars));
     FrontEndFlow flow(std::move(pkgs), std::move(lang), std::move(tracks), std::move(cars));
-    if (const GameLanguage* l = find_language(language)) flow.time_style_ = l->time_style;
+    if (const GameLanguage* l = find_language(language)) {
+        flow.time_style_ = l->time_style;
+        flow.garage_.set_language(*l);
+    }
     flow.decimal_comma_ = language != "English" && language != "Korean";
     flow.roster_ = CharacterRoster::load(frontb);
     flow.career_.set_part_packages(load_part_packages(frontb));
@@ -338,11 +341,7 @@ void FrontEndFlow::show(Screen screen) {
         setup_garage_back();
         middle_ = browser_bar(packages_);
         garage_.show_frame(middle_.get(), background_.get(), language_);
-        if (middle_) {  // the mark beside the picture: "U" (state 4 of 0x4f9b70)
-            const int mark = find_named(*middle_, "UpgradeLevelIcon");
-            middle_->set_texture(mark, string_hash("UPGRADE_LEVEL_UNIQUE"));
-            middle_->set_visible(mark, mark >= 0);
-        }
+        if (middle_) garage_.show_level_icon(*middle_, 4);
         reward_.setup(*player_, language_);
     } else if (is_career_screen(screen)) {
         if (is_performance_shop(screen)) setup_garage_back();
@@ -351,7 +350,13 @@ void FrontEndFlow::show(Screen screen) {
             garage_.show_frame(middle_.get(), background_.get(), language_);
         }
         career_.setup(screen, *player_, background_.get(), language_);
-        if (screen == Screen::UgBrand && middle_) career_.brands().show_arrows(*middle_);
+        if (screen == Screen::UgBrand && middle_) {
+            career_.brands().show_arrows(*middle_);
+            const CareerShop& shop = career_.shop();  // the page of the brands keeps the mark of the level (0x50b9e0)
+            show_named(
+                *middle_, "Unlocked_Icon",
+                shop.level() > 0 && career_.career()->new_part_level(upgrade_category(shop.path())) == shop.level());
+        }
         show_map_track();
         open_career_dialog();
     } else {

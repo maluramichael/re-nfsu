@@ -18,12 +18,6 @@ constexpr int kBottomVinylLayer = kVinylMenuLayers - 1;  // slot 31
 constexpr const char* kSamanthaVinyls[] = {"CUSTOM1",  "CUSTOM3",  "CUSTOM4",  "CUSTOM8",  "CUSTOM12",
                                            "CUSTOM13", "CUSTOM15", "CUSTOM16", "CUSTOM18", "CUSTOM19"};
 
-bool samantha_vinyl(const CarPart& p) {
-    return p.sub == kUniqueVinylGroup &&
-           std::any_of(std::begin(kSamanthaVinyls), std::end(kSamanthaVinyls),
-                       [&](const char* name) { return string_hash(name) == p.part_hash; });
-}
-
 const CareerReward* part_reward(const CareerEvent& event) {
     for (const CareerReward& r : event.rewards)
         if (r.kind == 0 && r.arg == uint32_t(kUniqueLevel)) return &r;
@@ -69,6 +63,12 @@ void clear_vinyl_layer(CarPartChoices& choices, int layer) {
 }
 
 }  // namespace
+
+bool samantha_vinyl(const CarPart& p) {
+    return p.sub == kUniqueVinylGroup &&
+           std::any_of(std::begin(kSamanthaVinyls), std::end(kSamanthaVinyls),
+                       [&](const char* name) { return string_hash(name) == p.part_hash; });
+}
 
 RewardGiver reward_giver(const CareerEvent& event) {
     if (event.kind == 2) return RewardGiver::Junkman;
@@ -136,6 +136,7 @@ void take_reward_part(PartsShop& shop, const CarPart& part) {
     if (part.slot == uint8_t(CarSlot::Spoiler) && part.brand_hash == string_hash("NOHATCHBACK"))
         owned.insert(Garage::owned_key(part.slot, string_hash(shop.car().name + "_STYLE03_SPOILER")));
     shop.choices() = std::move(parts);
+    if (part.slot == uint8_t(CarSlot::VinylLayer)) shop.career().mark_reward_vinyl();
 }
 
 }  // namespace nfsu

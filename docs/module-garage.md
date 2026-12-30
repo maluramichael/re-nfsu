@@ -22,6 +22,7 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 | `engine/frontend/garage_screens.h/.cpp` | `GarageScreens`: die Seiten der Garage auf den Paketen, Tasten, Rückfrage |
 | `engine/frontend/garage_livery_screens.cpp`, `engine/frontend/garage_paint_screens.cpp` | die Vinyl- und Aufkleberseiten; die Farbwahl |
 | `engine/game/car_trade.h/.cpp`, `engine/frontend/garage_trade_screens.cpp` | Trading the career car: offer, price, parts; the three screens |
+| `engine/frontend/garage_marks.cpp` | [New parts and the level icon](#new-parts-and-the-level-icon) in the bar |
 | `engine/frontend/garage_presets.cpp` | [Store and Restore Custom Car](#store-and-restore-custom-car): the ten slots |
 | `engine/gfx/car_skin.*` | Teilefarben in der Lackhaut, gefärbte Radtextur |
 | `engine/scene/car_model.*` | Tönung (115), Neon (116) und Teilefarben (37 bis 41) am Auto |
@@ -256,6 +257,22 @@ NFS-7651. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 
 In the rebuild a slot is a `CustomCarPreset` in `Garage::presets`, saved as `preset <slot> <car> <brand> <parts>`. Different from the original: it keeps no performance levels, because this engine shares them between all cars of the quick race and does not save them ([Performance in CUSTOMIZE RIDE](#performance-in-customize-ride)). The question windows of the original (`GenericDialog.fng`) have OK and Cancel with Cancel chosen at first (`0xb8a7c6cd` is the hash of `button2`); the rebuild uses its usual garage question, where Accept confirms. Tests: `garage_presets`, `garage_presets_save_lines`.
 
+## New parts and the level icon
+
+NFS-7652. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the running original. Both are objects of the bar `MU_HorizontalBrowserBack.fng`. `Unlocked_Icon` blinks by the script of the package.
+
+| Rule | Source |
+|---|---|
+| New are the rewards of the last won career event, without unique performance parts, and the vinyls that the last booking of style points has reached. The start of the next career race and a new career forget both, looking at a part does not | 0x5a3f00, 0x49e9d0, 0x5a0ce0, 0x5a0acf |
+| `Unlocked_Icon` leads from the hub over Visual and its pages to the parts whose level is new. The brands of the rims and the menu of the paint never have it | 0x504be0, 0x505780, 0x506210, 0x512d10, 0x507ec0, 0x50df60 |
+| Vinyls have it in every mode, everything else only in the career | 0x504d20 |
+| Decal zones: doors and quarter panels with level 2, the hood with level 3, the windows never. The pages behind a zone keep its mark | 0x50fb00 |
+| A vinyl given by Samantha keeps the mark for good | 0x4e5c1b |
+| `UpgradeLevelIcon` shows the level (S, 1, 2, 3, U) of a part, a rim, a vinyl and a decal zone (windows 1, doors and quarter panels 2, hood 3). All other pages hide it | 0x508188, 0x50e1aa, 0x4e60c0, 0x5100f7, 0x4f9b70 |
+| Stock has a picture of its own in German, unique in Spanish | 0x6ee6f0 |
+
+In the rebuild `Career::news()` holds it, saved as `news <event> <style points before> <vinyl as a reward>`; a save without the line loads, nothing is new then. The pages ask in `engine/frontend/garage_marks.cpp`. Different from the original: the level icon does not go to half its alpha for half a second while the list moves (0x4f9e60). Tests: `garage_marks_new_parts`, `garage_marks_new_vinyls`, `garage_marks_decal_zones`, `career_unlock_news`.
+
 ## Nicht nachgebaut
 
 - Die erste Freischaltung liegt bei 5000 Style-Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
@@ -263,7 +280,7 @@ In the rebuild a slot is a `CustomCarPreset` in `Garage::presets`, saved as `pre
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
 - **Wide body and all parts of level 4:** built, they come from TJ and Samantha ([frontend/reward-screens.md](frontend/reward-screens.md)).
 - Key C in the car list of the quick race opens the overview of the performance parts. In the original it opens the hub of CUSTOMIZE RIDE (0x4bd0c0).
-- Der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
+- Our overview of the performance parts has no bar, so the mark of new performance parts shows on the hub and on the page of the brands only ([New parts and the level icon](#new-parts-and-the-level-icon)).
 
 ## Ends of the lists, and the way back
 
