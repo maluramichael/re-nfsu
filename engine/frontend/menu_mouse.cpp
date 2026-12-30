@@ -29,7 +29,11 @@ MenuRect on_screen(const WorldTransform& w, const TextBox& box) {
 
 MenuPointer menu_pointer(const MouseState& mouse, const ScreenRect& screen) {
     MenuPointer p;
-    if (!mouse.inside || screen.w <= 0 || screen.h <= 0) return p;
+    if (screen.w <= 0 || screen.h <= 0) return p;
+    p.drag_x = float(mouse.drag_x) * float(kVirtualWidth) / screen.w;
+    p.drag_y = float(mouse.drag_y) * float(kVirtualHeight) / screen.h;
+    p.wheel = mouse.wheel;
+    if (!mouse.inside) return p;
     p.x = (float(mouse.x) + 0.5f - screen.x) * float(kVirtualWidth) / screen.w - float(kVirtualWidth) * 0.5f;
     p.y = (float(mouse.y) + 0.5f - screen.y) * float(kVirtualHeight) / screen.h - float(kVirtualHeight) * 0.5f;
     p.inside = MenuRect{-320, -240, 320, 240}.contains(p.x, p.y);

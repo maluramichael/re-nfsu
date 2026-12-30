@@ -327,15 +327,24 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_LBUTTONDBLCLK:
             if (real_mouse_counts()) {
                 mouse_at(short(LOWORD(lp)), short(HIWORD(lp)));
-                mouse_.clicked = true;
+                mouse_.clicked = mouse_.held = true;
+                SetCapture(hwnd_);  // a drag goes on outside the window
             }
             keys_[VK_LBUTTON] = true;
+            return 0;
+        case WM_CAPTURECHANGED:
+            mouse_.held = false;
+            return 0;
+        case WM_MOUSEWHEEL:
+            if (real_mouse_counts()) mouse_.wheel = true;
             return 0;
         case WM_RBUTTONDOWN:
         case WM_RBUTTONDBLCLK:
             keys_[VK_RBUTTON] = true;
             return 0;
         case WM_LBUTTONUP:
+            if (GetCapture() == hwnd_) ReleaseCapture();
+            mouse_.held = false;
             release_key(VK_LBUTTON);
             return 0;
         case WM_RBUTTONUP:

@@ -3,6 +3,7 @@
 // part (borderless in its own Space, a real drag at the frame) needs a person.
 #include <SDL.h>
 
+#include <cstdlib>
 #include <string>
 
 #include "check.h"
@@ -148,4 +149,51 @@ NFSU_TEST(window_hidden_runs_ignore_the_mouse) {
     w.pump_messages();
     const MouseState m = w.take_mouse();
     check(!m.inside && !m.moved && !m.clicked, "movement and click of the real mouse do not reach a hidden run");
+}
+
+// The only case with the real path of the mouse: the window stays hidden, the events are our own.
+NFSU_TEST(window_drags_while_the_button_is_down) {
+    unsetenv("NFSU_BACKGROUND");
+    Window w("nfsu test mouse", 640, 480, kVisible);
+    int points = 0, unused = 0;
+    SDL_GetWindowSize(sdl_of(w), &points, &unused);
+    const float pixels = float(w.width()) / float(points);  // 2 on a Retina display
+    const auto push = [&](SDL_EventType type, int x, int y) {
+        SDL_Event e = {};
+        e.type = type;
+        if (type == SDL_MOUSEMOTION) {
+            e.motion.windowID = SDL_GetWindowID(sdl_of(w));
+            e.motion.x = x;
+            e.motion.y = y;
+        } else {
+            e.button.windowID = SDL_GetWindowID(sdl_of(w));
+            e.button.button = SDL_BUTTON_LEFT;
+            e.button.x = x;
+            e.button.y = y;
+        }
+        SDL_PushEvent(&e);
+    };
+    push(SDL_MOUSEMOTION, 20, 30);
+    push(SDL_MOUSEBUTTONDOWN, 40, 30);
+    w.pump_messages();
+    MouseState m = w.take_mouse();
+    check(m.held && m.clicked && m.drag_x == 0, "the button goes down");
+    push(SDL_MOUSEMOTION, 60, 25);
+    push(SDL_MOUSEMOTION, 90, 20);
+    w.pump_messages();
+    m = w.take_mouse();
+    check(m.held && float(m.drag_x) == 50 * pixels && float(m.drag_y) == -10 * pixels,
+          "the way while it is down: " + size_text(m.drag_x, m.drag_y) + (m.held ? ", held" : ", let go"));
+    push(SDL_MOUSEBUTTONUP, 90, 20);
+    push(SDL_MOUSEMOTION, 10, 10);
+    SDL_Event wheel = {};
+    wheel.type = SDL_MOUSEWHEEL;
+    wheel.wheel.windowID = SDL_GetWindowID(sdl_of(w));
+    wheel.wheel.y = 1;
+    SDL_PushEvent(&wheel);
+    w.pump_messages();
+    m = w.take_mouse();
+    check(!m.held && m.moved && m.drag_x == 0, "no drag after it");
+    check(m.wheel, "the wheel arrives");
+    set_background_mode();
 }

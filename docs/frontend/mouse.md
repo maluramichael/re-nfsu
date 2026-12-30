@@ -6,7 +6,7 @@ The PC original is played with the mouse. Our menus take it everywhere the origi
 
 | File | |
 |---|---|
-| `engine/platform/window*` | `Window::take_mouse`: position in pixels of the back buffer, moved and clicked since the last call. SDL reports points of the window, `window_sdl.cpp` turns them into pixels (Retina) |
+| `engine/platform/window*` | `Window::take_mouse`: position in pixels of the back buffer, moved, clicked, dragged and wheel since the last call. SDL reports points of the window, `window_sdl.cpp` turns them into pixels (Retina) |
 | `engine/frontend/menu_mouse.*` | `menu_pointer`: pixel to menu screen, the exact inverse of the renderer. `MenuMouse`: what lies under the pointer |
 | `engine/frontend/menu_bar.*` | the bar at the bottom left (`PC_menubar.fng`) and "QUIT TO WINDOWS ?" |
 | `FrontEndFlow::point`, `PauseMenu::point`, `ResultsFlow::point` | what a movement or a click does on each page |
@@ -26,6 +26,27 @@ A click ends in the same `press(MenuKey)` as the key, so sound, locks and questi
 - **Colours:** 0x4dc3f0, the arrows `Colorpick_Arrow_*` around the colour and `Materialpick_Arrow_*` for the colour group. **Vinyl layers:** 0x4e3960, `mouse_over_L_02` and `_R_02` move the layer, `COLOUR_VINYL_BUTTON` opens its colours.
 - **Bar:** `PC_menubar.fng` lies over every screen that has an object `DisplayMenuBar` (0x4f7f60). Objects called `back_tag`, `next_tag`, `quit_tag`, `customize_tag`, `stock_tag` and so on choose its entries (0x4f8000, 0x4e6ac0). Clicks: 0x4e7320. This is the way back by mouse, no package answers to the right button. While a question is open only BACK and NEXT work (0x4e7600; there QUIT stays active, but it would only ask again).
 
+## Turning the car
+
+0x4b0c00 runs in every frame behind the pages with a car: car selection, garage with all its lists, paint and vinyls, choice and trade of the career car, the car Samantha gives. The names stand at 0x707020. While `GenericDialog.fng` asks something it does nothing.
+
+- **Dragging** with the left button, anywhere on the screen: sideways turns the camera around the car, down lifts it, up lowers it. Half a degree per count of the mouse in one frame of 1/60 s (0x6cc7dc, 0x6b6d00, 0x6b6d08), the elevation ends at 85 and 140 degrees. When the button goes up the camera stands still.
+- **Wheel:** 0x4b0c00 is the only reader of 0x7064ac, so lists do not scroll. The wheel is meant to change the distance, but the lower and the upper limit are both 6 (0x6b6d28, 0x6b6d2c), so it never does. What it does is start the free look.
+- **Free look** (state 3 of the camera, 0x4870c0): only the two angles belong to the player. Roll, field of view, offset and target go back to the standard view together (0x487f50: 75 and 50 degrees, 2.2 m per second). In the view of a part the camera therefore backs away to the whole car, in the standard view the wheel changes nothing that can be seen.
+- It starts only when no camera move is under way, and ends when the page asks for a view, with every step in a list of parts (0x4b0150), or after 30 s without input in the view of a part (0x4b0a48). Only the standard view turns by itself after that time.
+
+In code: `engine/scene/fe_free_look.*` and `MenuMode::look_around`. Read in the program, not watched in the running original. Three things differ on purpose:
+
+- The original multiplies the way of the mouse with the frame time once more, so a slow computer turns the car further. Ours turns as at 60 frames per second.
+- The way is counted in points of the menu screen, not in counts of the mouse.
+- A click without a movement leaves the view of a part alone. In the original holding the button is enough.
+
+The message 0x4b0c38ff that stood here before does not occur in the program (searched as a value in Speed.exe 1.4).
+
+## Help texts at the pointer
+
+The original has the code but never shows one. After one second of rest 0x41e670 looks for a text object with flag 0x10 under the pointer and shows the text `PCHELP_<label>` in `PC_ContextHelp.fng` (made in 0x41e4d0). None of the texts in the packages of the game has this flag, and no place was found that sets it later. The five texts that exist (Go Underground, Quick Race, Customize, Options, Play Online) say "context help goes here" in English and `German PCHELP_OPTIONS` and the like in other languages. So there is nothing to rebuild.
+
 ## Our own additions
 
 - A click on a colour of the table selects it, one on a vinyl layer selects it or opens it.
@@ -39,13 +60,8 @@ A click ends in the same `press(MenuKey)` as the key, so sound, locks and questi
 
 ## Automated runs
 
-Hidden runs (`NFSU_BACKGROUND`, `-background`), watched ones (`-showcase`), the autopilot, `-autodrive` and `-keys` ignore the real mouse. `-keys mouse:X:Y,click:X:Y` moves and clicks in points of the menu screen, 640 x 480 with the origin in the middle, through the same path as a real mouse.
-
-## Open
-
-- Turning the car in the garage with the mouse (message 0x4b0c38ff) and the help texts at the pointer (0x41e670) are not built.
-- The mouse wheel (0x7064ac) does nothing in our menus.
+Hidden runs (`NFSU_BACKGROUND`, `-background`), watched ones (`-showcase`), the autopilot, `-autodrive` and `-keys` ignore the real mouse. `-keys mouse:X:Y,click:X:Y` moves and clicks in points of the menu screen, 640 x 480 with the origin in the middle, through the same path as a real mouse. `drag:X:Y` is a way of X, Y points with the button held, `wheel` turns the wheel.
 
 ## Tests
 
-`menu_mouse_pixels` (every pixel at five sizes and borders leads to the point drawn there), `menu_mouse_window_state`, `menu_mouse_main_menu_and_options`, `menu_mouse_trax`, `menu_mouse_profiles`, `menu_mouse_save_games`, `menu_mouse_garage`, `menu_mouse_race_map`, `menu_mouse_reward`, `menu_mouse_race_options`, `menu_mouse_pause`, `menu_mouse_results`; on macOS and Linux also `window_hidden_runs_ignore_the_mouse`.
+`menu_mouse_pixels` (every pixel at five sizes and borders leads to the point drawn there), `menu_mouse_window_state`, `menu_mouse_main_menu_and_options`, `menu_mouse_trax`, `menu_mouse_profiles`, `menu_mouse_save_games`, `menu_mouse_garage`, `menu_mouse_race_map`, `menu_mouse_reward`, `menu_mouse_race_options`, `menu_mouse_pause`, `menu_mouse_results`, `menu_mouse_turns_the_car`, `menu_mouse_wheel_leaves_the_part`, `menu_mouse_no_help_texts`; on macOS and Linux also `window_hidden_runs_ignore_the_mouse` and `window_drags_while_the_button_is_down`.

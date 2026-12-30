@@ -59,7 +59,7 @@ const char* usage() {
            "          [-event circuit|sprint|knockout|freerun|drag|drift] [-difficulty 0..2] [-traffic 0..3]\n"
            "          [-street-props original|return|off] [-start-scene on|off]\n"
            "          [-autodrive] [-mute] [-background] [-debug] [-walls] [-cam x,y,z,yaw,pitch] [-keys "
-           "accept,wait,mouse:X:Y,click:X:Y]\n"
+           "accept,wait,mouse:X:Y,click:X:Y,drag:X:Y,wheel]\n"
            "          [-quit <s>] [-shot <file.bmp> [-shot-at <s>]] [-fixed-dt <s>]\n"
            "          [-window windowed|borderless|exclusive] [-res 1280x960] [-integer 0|1] [-borders blur|black]\n"
            "          [-renderer auto|d3d9|opengl] [-look original|enhanced] [-reflections screen|original]\n"

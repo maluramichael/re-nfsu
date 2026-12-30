@@ -3,6 +3,7 @@
 // Enter auf der Strecke führt in die Autowahl (Auto in 3D mit Frontend-Licht, C = Tuning), Enter dort startet
 // das Rennen (ModeRequest "race").
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,7 +41,9 @@ private:
     void load_car(const std::string& wanted, const CarOptions& options);
     FeCameraParams camera_goal() const;
     void update_camera(float dt);
+    void look_around(const FeCameraParams& goal, float dt);
     void update_idle_orbit(float dt, bool selecting);
+    void take_over_idle_orbit();
     // Werkstatt und Auto hinter der Oberfläche; cover: Titelseite eines Magazins (Kamera aus der Pose, ohne Werkstatt).
     void draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wide);
     // Environment map of the car and mirror image of the wet road; sets scene.environment.
@@ -73,6 +76,8 @@ private:
     float cam_t_ = 1, cam_duration_ = 1;
     FeIdleOrbit idle_orbit_;  // Leerlauf der Autowahl und Garage: Kamera dreht nach 30 s um das Auto
     unsigned seen_presses_ = 0;
+    // Set while the player looks around with the mouse: the view the screen asked for when it began.
+    std::optional<FeCameraParams> free_look_from_;
     fx::EnhancedPicture enhanced_;
     BorderFill border_;  // Ränder um das 4:3-Menü
 };

@@ -25,9 +25,11 @@ class FengRenderer;
 // Pointer on the menu screen (640 x 480, origin in the middle, y down).
 struct MenuPointer {
     float x = 0, y = 0;
-    bool inside = false;   // over the menu screen, not over the borders
-    bool moved = false;    // only a moving pointer selects, as in 0x4eff20
-    bool clicked = false;  // the original acts when the button goes down (0x7064b2)
+    bool inside = false;           // over the menu screen, not over the borders
+    bool moved = false;            // only a moving pointer selects, as in 0x4eff20
+    bool clicked = false;          // the original acts when the button goes down (0x7064b2)
+    float drag_x = 0, drag_y = 0;  // way with the button held, also when it left the menu screen
+    bool wheel = false;
 };
 
 // The one conversion: the inverse of the renderer (Mapper in feng_renderer.cpp), through the middle of the pixel.

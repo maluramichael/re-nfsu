@@ -7,12 +7,15 @@
 namespace nfsu {
 
 // Mouse for the menus: position in pixels of the back buffer. moved and clicked (left button pressed, also when it was
-// released within the same frame) count since the last Window::take_mouse.
+// released within the same frame), drag and wheel count since the last Window::take_mouse.
 struct MouseState {
     int x = 0, y = 0;
     bool inside = false;  // over the client area
     bool moved = false;
     bool clicked = false;
+    bool held = false;           // left button down
+    int drag_x = 0, drag_y = 0;  // way with the left button held
+    bool wheel = false;          // the wheel was turned
 };
 
 // Hauptfenster mit Nachrichtenschleife und Tastenzustand. Unter Windows Win32 (window_win32.cpp), sonst SDL2
@@ -53,16 +56,19 @@ public:
     }
 
     // Mouse for the menus. Hidden and scripted runs ignore the real mouse (background mode, spectator, ignore_mouse),
-    // there only inject_mouse and inject_click count.
+    // there only the inject_ functions count.
     MouseState take_mouse() {
         const MouseState m = mouse_;
-        mouse_.moved = mouse_.clicked = false;
+        mouse_.moved = mouse_.clicked = mouse_.wheel = false;
+        mouse_.drag_x = mouse_.drag_y = 0;
         return m;
     }
     void ignore_mouse(bool on) { ignore_mouse_ = on; }
     // From the program (-keys mouse:x,y, tests), in pixels of the back buffer.
     void inject_mouse(int x, int y) { mouse_at(x, y); }
     void inject_click(int x, int y);
+    void inject_drag(int dx, int dy);
+    void inject_wheel() { mouse_.wheel = true; }
     // The menu draws its own pointer: hide the one of the system over the client area.
     void set_own_pointer(bool on);
     bool own_pointer() const { return own_pointer_; }

@@ -19,6 +19,7 @@
 #include "movie_mode.h"
 #include "platform/window.h"
 #include "post_race.h"
+#include "scene/fe_free_look.h"
 #include "scripted_mouse.h"
 
 namespace nfsu::app {
@@ -279,6 +280,15 @@ void MenuMode::start_career_race(const frontend::CareerStart& start) {
                         begin_career_event(*ctx_.career, e->id, start.difficulty)));
 }
 
+// The pages on which 0x4b0c00 listens to the mouse (names at 0x707020). Of our pages with a car only these are not
+// among them, and an open question blocks it.
+static bool can_look_around(const frontend::FrontEndFlow& flow) {
+    if (!flow.shows_car() || flow.dialog()) return false;
+    const std::string& page = flow.player().package().name;
+    return page != "MU_PerformanceStats.fng" && page != "MU_UG_TradeCarConfirm.fng" &&
+           page != "MU_UG_JunkmanGiveth.fng";
+}
+
 // Camera of the screen: main menu fixed on preset 0, car selection on the standard orbit, garage on the part being
 // browsed. The angles per part are our own (the original has a table by part type, 0x6fb0b0, not copied). While the
 // car changes the orbit camera moves as in 0x487cc0 / 0x487da0.
@@ -340,7 +350,8 @@ FeCameraParams MenuMode::camera_goal() const {
 void MenuMode::update_camera(float dt) {
     const bool selecting = menu_.flow().shows_car();
     const FeCameraParams goal = camera_goal();
-    if (!(goal == cam_to_)) {
+    look_around(goal, dt);
+    if (!free_look_from_ && !(goal == cam_to_)) {
         const float s = (std::sin((cam_t_ / cam_duration_) * 3.14159265f - 1.5707963f) + 1) * 0.5f;
         cam_from_ = FeCameraParams::blend(cam_from_, cam_to_, cam_t_ >= cam_duration_ ? 1.0f : s);
         cam_to_ = goal;
@@ -357,16 +368,45 @@ void MenuMode::update_camera(float dt) {
     update_idle_orbit(dt, selecting && swap_.state == FeCarSwap::State::Idle);
 }
 
-// Leerlauf-Orbit (Spezifikation 2.6): zählt nur, wenn die Kamera ruht und nichts gedrückt wird. Die erste Eingabe
-// danach übernimmt die Drehung in die Kamera, update_camera fährt dann weich zurück auf den Standard.
+// Dragging turns the camera, the wheel only leaves the view of a part: the original limits the distance to 6 at both
+// ends (0x6b6d28, 0x6b6d2c). It begins when no move is under way (states 0 and 2 of the mover) and ends with another
+// view. The view of a part comes back with every step in its list (0x4b0150).
+void MenuMode::look_around(const FeCameraParams& goal, float dt) {
+    const frontend::FrontEndFlow& flow = menu_.flow();
+    const bool part_again = flow.car_view() != frontend::GarageView::Orbit && flow.presses() != seen_presses_;
+    if (free_look_from_ && (part_again || !(goal == *free_look_from_))) free_look_from_.reset();
+    const frontend::MenuPointer& mouse = menu_.pointer();
+    const bool steered = mouse.wheel || mouse.drag_x != 0 || mouse.drag_y != 0;
+    const bool at_rest =
+        cam_t_ >= cam_duration_ && swap_.state == FeCarSwap::State::Idle && (free_look_from_ || goal == cam_to_);
+    if (steered && at_rest && can_look_around(flow)) {
+        take_over_idle_orbit();
+        free_look_from_ = goal;
+        cam_to_ = fe_camera_turned(cam_to_, mouse.drag_x, mouse.drag_y);
+    }
+    if (free_look_from_) cam_from_ = cam_to_ = fe_camera_settled(cam_to_, dt);
+}
+
+// Idle orbit (0x4b0a48): counts only while the camera rests and nothing is pressed. The first input after it takes the
+// turn over into the camera, then update_camera moves softly back to the standard. The view of a part does not turn,
+// there only a free look ends.
 void MenuMode::update_idle_orbit(float dt, bool selecting) {
     const unsigned presses = menu_.flow().presses();
     const bool input = presses != seen_presses_;
     seen_presses_ = presses;
     if (selecting && !input && cam_t_ >= cam_duration_) {
-        idle_orbit_.update(dt, cam_to_);
+        if (menu_.flow().car_view() == frontend::GarageView::Orbit) {
+            idle_orbit_.update(dt, cam_to_);
+        } else {
+            idle_orbit_.idle += dt;
+            if (idle_orbit_.active()) free_look_from_.reset();
+        }
         return;
     }
+    take_over_idle_orbit();
+}
+
+void MenuMode::take_over_idle_orbit() {
     if (idle_orbit_.yaw != 0 || idle_orbit_.elevation != 0) {
         cam_to_.yaw += idle_orbit_.yaw;
         cam_to_.elevation += idle_orbit_.elevation;

@@ -246,14 +246,20 @@ void Window::handle_event(const void* ev) {
         case SDL_MOUSEBUTTONDOWN:
             if (e.button.windowID == id_ && e.button.button == SDL_BUTTON_LEFT && real_mouse_counts()) {
                 real_mouse_at(e.button.x, e.button.y);
-                mouse_.clicked = true;
+                mouse_.clicked = mouse_.held = true;  // SDL captures the mouse while a button is down
             }
             if (e.button.button == SDL_BUTTON_LEFT) keys_[VK_LBUTTON] = true;
             if (e.button.button == SDL_BUTTON_RIGHT) keys_[VK_RBUTTON] = true;
             break;
         case SDL_MOUSEBUTTONUP:
-            if (e.button.button == SDL_BUTTON_LEFT) release_key(VK_LBUTTON);
+            if (e.button.button == SDL_BUTTON_LEFT) {
+                mouse_.held = false;
+                release_key(VK_LBUTTON);
+            }
             if (e.button.button == SDL_BUTTON_RIGHT) release_key(VK_RBUTTON);
+            break;
+        case SDL_MOUSEWHEEL:
+            if (e.wheel.windowID == id_ && real_mouse_counts()) mouse_.wheel = true;
             break;
         default:
             break;
