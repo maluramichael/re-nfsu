@@ -41,13 +41,13 @@ const GameOptions* ProfileScreens::options() const {
     return has_profile() ? &profiles_->options() : nullptr;
 }
 
-void ProfileScreens::setup(PackagePlayer& page) {
+void ProfileScreens::setup(PackagePlayer& page, bool prefer_new) {
     entry_.stop();
     index_ = top_ = 0;
     highlighted_ = 0;
     show_named(page, "help", false);
     show(page);
-    select(page, !profiles_ || profiles_->names().empty());
+    select(page, prefer_new || !profiles_ || profiles_->names().empty());
 }
 
 void ProfileScreens::show(PackagePlayer& page) {

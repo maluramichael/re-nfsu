@@ -52,6 +52,7 @@ public:
     bool captures_mouse() const override { return !paused_ && !post_; }
     bool draws_pointer() const override { return !captures_mouse() && pointer_.inside; }
     void observe(autopilot::Scene& scene) const override;
+    bool request_close() override;
     Color clear_color() const override { return City::clear_color(); }
 
 private:

@@ -284,3 +284,29 @@ NFSU_TEST_DATA(quick_race_several_tracks) {
               r->series[1].laps == 2,
           "the series starts with its first track");
 }
+
+// Key C / Race Options in the mode list opens MU_QuickRaceOptions_PC.fng directly; accepting goes on to the car
+// selection (message 0x9089192b in Screen_MU_QuickRaceModeSelect), Back returns to the mode list.
+NFSU_TEST_DATA(quick_race_direct_options) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::ModeSelect, "mode list");
+    flow.press(MenuKey::Customize);
+    check(flow.screen() == Screen::RaceOptions && flow.mode() == RaceMode::Circuit,
+          "key C opens the race options of the focused mode directly");
+    flow.press(MenuKey::Right);  // laps 2 -> 3 (circuit)
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::CarSelect && !flow.take_race_request() && flow.mode() == RaceMode::Circuit,
+          "accepting the direct options goes to the car selection, not into the race");
+    check(flow.quick_race().of(QuickRaceMode::Circuit).laps == 3, "the changed option is kept");
+    check(flow.take_save_request(), "the changed direct option is saved");
+
+    FrontEndFlow back = FrontEndFlow::load(game_dir);
+    back.press(MenuKey::Accept);
+    back.press(MenuKey::Customize);
+    check(back.screen() == Screen::RaceOptions, "direct options open");
+    back.press(MenuKey::Right);
+    back.press(MenuKey::Back);
+    check(back.screen() == Screen::ModeSelect, "Back returns to the mode list");
+    check(back.take_save_request(), "the changed option is saved when leaving the direct options");
+}

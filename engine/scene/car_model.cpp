@@ -248,6 +248,13 @@ private:
         for (int s = 0; s < kGeometrySlotCount; ++s) slots_[s] = db.stock_part(car_hash, static_cast<CarSlot>(s));
         for (const CarPart* p : db.parts_for(string_hash("BRAKES"), CarSlot::Brake))
             if (p->level == options_.brake_level) slots_[static_cast<int>(CarSlot::Brake)] = p;
+        // Engine bay (slot 12): the visual part of the fitted engine level.
+        if (!info_.is_traffic() && options_.engine_level > 0) {
+            const CarPart* chosen = nullptr;
+            for (const CarPart* p : db.parts_for(car_hash, CarSlot::Engine))
+                if (p->level == options_.engine_level && (!chosen || p->sub < chosen->sub)) chosen = p;
+            if (chosen) slots_[static_cast<int>(CarSlot::Engine)] = chosen;
+        }
         // Kennzeichen: Serienteil des Pseudo-Autos PLATES (Annahme: Tuner tragen es serienmäßig). Verkehrsautos haben
         // keinen Kennzeichenmarker und bekommen keins.
         const int plate = static_cast<int>(CarSlot::LicensePlate);

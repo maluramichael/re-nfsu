@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "frontend/context_help.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/font.h"
 #include "frontend/front_end_flow.h"
@@ -34,7 +35,7 @@ public:
     // Mouse: the pointer of the window on screen, the rectangle draw() got last.
     void handle_input(Window& window);
     void press(MenuKey key) { flow_.press(key); }
-    void update(float dt_seconds) { flow_.update(dt_seconds * 1000.0f); }
+    void update(double dt_seconds);
     // Zeichnet in die laufende Szene (zwischen Device::begin_frame und end_frame).
     void draw(const ScreenRect& screen);
     // Pointer of the menu, above everything else.
@@ -55,6 +56,7 @@ private:
     TextureCache textures_;
     std::vector<Font> fonts_;
     FrontEndFlow flow_;
+    ContextHelp help_;
     FengRenderer renderer_;
     MenuInput input_;
     ScreenRect screen_;  // of the last draw

@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/car_presets.h"
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
@@ -77,6 +78,26 @@ void log_out(FrontEndFlow& flow) {
 }
 
 }  // namespace
+
+NFSU_TEST_DATA(frontend_profile_showroom_fe_skyline) {
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    const std::vector<CarPreset> presets = load_car_presets(frontb);
+    const CarPreset* preset = find_car_preset(presets, string_hash("FE_SKYLINE"));
+    check(preset && preset->car == "SKYLINE" && !preset->parts.empty(),
+          "FE_SKYLINE ist ein Preset-Auto des Skyline mit Anbauteilen");
+    if (!preset) return;
+    const TempFolder folder("nfsu_test_fe_showroom");
+    Career career = load_career(game_dir);
+    Profiles profiles(folder.path());
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.set_profiles(&profiles);
+    flow.update(3000);
+    check(flow.screen() == FrontEndFlow::Screen::Profile, "ohne Profil zuerst die Profilwahl");
+    const CarPreset* showroom = flow.showroom_preset();
+    check(showroom && showroom->car == preset->car && showroom->parts == preset->parts,
+          "Profilseite nutzt den FE_SKYLINE-Preset-Ride");
+}
 
 NFSU_TEST_DATA(frontend_profiles) {
     const TempFolder dir("nfsu_test_fe_profiles");
@@ -286,6 +307,17 @@ NFSU_TEST_DATA(frontend_profiles_off) {
     flow.press(MenuKey::Left);
     flow.press(MenuKey::Accept);
     check(flow.take_quit_request(), "OK beendet");
+
+    // Das Schließen des Fensters fragt genauso nach; Cancel bleibt im Menü.
+    flow.request_window_close();
+    check(flow.asking() && dialog_package(flow) == "GenericDialog.fng" && focused(*flow.dialog()) == "button2",
+          "Fenster schließen fragt mit Cancel vorgewählt");
+    flow.press(MenuKey::Accept);
+    check(!flow.dialog() && !flow.take_quit_request(), "Cancel schließt nicht");
+    flow.request_window_close();
+    flow.press(MenuKey::Left);
+    flow.press(MenuKey::Accept);
+    check(flow.take_quit_request(), "OK beendet nach Fenster schließen");
 }
 
 // Escape through the keyboard as in the game: one level back in a submenu, log out after a question in the main menu;
@@ -374,4 +406,41 @@ NFSU_TEST_DATA(frontend_splash_waits) {
     check(film && film->name == "e3_title" && film->splash, "after 30 s the title film again, then this page");
     flow.press(MenuKey::Accept);
     check(flow.screen() == FrontEndFlow::Screen::MainMenu, "without profiles Enter leads to the main menu");
+}
+
+// One-time Driver Profile dialog of the main menu (Screen_MU_Main_PC::NotificationMessage 0x4b325a): Create
+// Profile / Load Profile, Load preselected. The two white bars near the bottom right of the package stay visible
+// (the original constructor does not touch them).
+NFSU_TEST_DATA(frontend_driver_profile_dialog) {
+    const TempFolder dir("nfsu_test_fe_profile_dialog");
+    Career existing = load_career(game_dir);
+    Profiles create(dir.path());
+    check(create.create("Max", existing) == ProfileCreated::Ok, "profile Max created");
+    Profiles profiles(dir.path());  // list has Max, no current profile
+    Career career = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.set_profiles(&profiles);
+    check(flow.screen() == Screen::Profile, "profile screen first");
+    flow.show_driver_profile_prompt();
+    check(dialog_package(flow) == "GenericDialog.fng" && label(*flow.dialog(), "message_blurb") == 0xa79504bc &&
+              label(*flow.dialog(), "button1") == 0xc6ca43b1 && label(*flow.dialog(), "button2") == 0x6a9b74bd,
+          "Driver Profile / Create Profile / Load Profile");
+    check(focused(*flow.dialog()) == "button2", "Load Profile preselected");
+    flow.press(MenuKey::Left);
+    check(focused(*flow.dialog()) == "button1", "Left selects Create Profile");
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::Profile && !flow.dialog() && focused(flow.player()) == "NewProfile",
+          "Create Profile opens the profile page on NEW DRIVER PROFILE");
+    flow.show_driver_profile_prompt();
+    flow.press(MenuKey::Accept);
+    check(flow.screen() == Screen::Profile && !flow.dialog() && focused(flow.player()) == "menubar1" &&
+              text(flow.player(), "Player_DATA_01") == "Max",
+          "Load Profile opens the profile page on the existing profile");
+    int bars = 0;
+    for (size_t i = 0; i < flow.player().object_count(); ++i) {
+        const ObjectState& s = flow.player().state(i);
+        if (flow.player().package().objects[i].name == "White16x21" && s.visible) ++bars;
+    }
+    check(bars == 2, "the two white bars at the bottom right stay visible");
 }

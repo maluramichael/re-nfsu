@@ -90,11 +90,13 @@ CarOptions RaceSession::racer_look(size_t k, const ModeRequest& request, const C
     if (second && r.car == sim_->racer(0).car && parts == request.car_parts) repaint(paint, parts);
     // Upgraded discs come with the brake upgrade of a player's car; the AI wears the part of its preset.
     const int brake_level = human || net_car ? r.upgrades.level[size_t(kBrakePath)] : 0;
+    const int engine_level = human || net_car ? r.upgrades.level[2] : 0;  // UpgradeSpec::level engine path
     CarOptions car_options;
     if (!paint.empty()) car_options.paint = paint;
     car_options.rim = rim;
     car_options.parts = parts;
     car_options.brake_level = brake_level;
+    car_options.engine_level = engine_level;
     car_options.lod = car_detail_lod(ctx_.settings.graphics);
     return car_options;
 }

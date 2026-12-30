@@ -1,8 +1,8 @@
 #pragma once
 // Modus "movie": spielt Filme nacheinander und geht dann in den Folgemodus. Bild im 4:3-Rechteck der
-// Oberfläche (die Filmobjekte der .fng sind 640 x 480 groß, auch 512 x 256 wird darauf gezogen), außen schwarz.
-// Esc, Eingabe oder Mausklick überspringen den laufenden Film (beim Loslassen, damit die Taste nicht im
-// Menü ankommt).
+// Oberfläche (die Filmobjekte der .fng sind 640 x 480 groß, auch 512 x 256 wird darauf gezogen; LS_THXMovie.fng
+// hat 640 x 512, oben und unten 16 Pixel beschnitten), außen schwarz. Esc, Eingabe oder Mausklick überspringen den
+// laufenden Film (beim Loslassen, damit die Taste nicht im Menü ankommt).
 #include <memory>
 #include <string>
 #include <vector>
@@ -38,6 +38,8 @@ public:
     void update(float dt) override;
     void draw() override;
     void observe(autopilot::Scene& scene) const override;
+    // Size of the film canvas of the original's .fng object: 640 x 512 for the THX film, else 640 x 480.
+    static void canvas_size(const std::string& name, int& width, int& height);
 
 private:
     bool open_next();  // false: kein Film mehr

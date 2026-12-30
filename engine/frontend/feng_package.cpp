@@ -158,6 +158,9 @@ void read_object_data(ByteView range, FengObject& o, const std::string& where) {
             case tag2('S', 'H'):
                 o.label_hash = u32(f);
                 break;
+            case tag2('S', 'L'):
+                o.label_name = ascii(f.data);
+                break;
             case tag2('S', 'j'):
                 o.justification = u32(f);
                 break;
@@ -168,7 +171,7 @@ void read_object_data(ByteView range, FengObject& o, const std::string& where) {
                 o.max_width = u32(f);
                 break;
             default:
-                break;  // On-Zähler, Sb (Puffergröße), SL (Name des Sprachtexts) braucht die Engine nicht
+                break;  // On-Zähler, Sb (Puffergröße) braucht die Engine nicht
         }
     }
 }

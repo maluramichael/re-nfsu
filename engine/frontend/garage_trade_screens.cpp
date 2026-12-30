@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "core/log.h"
+#include "frontend/car_names.h"
 #include "frontend/feng_text.h"
 #include "frontend/garage_screens.h"
 #include "frontend/icon_row.h"
@@ -102,13 +103,15 @@ void GarageScreens::show_trade(PackagePlayer& page, const LanguageTable& languag
     }
     std::vector<std::string> icons;
     icons.reserve(offers_.size());
-    for (const TradeOffer& t : offers_) icons.push_back("CARSELECT_MANUFACTURER_" + t.car.maker);
+    for (const TradeOffer& t : offers_)
+        icons.push_back("CARSELECT_MANUFACTURER_" + car_manufacturer_name(t.car.maker, t.car.name));
     show_event_thumbs(page, icons, p.index);
     for (const char* n : {"CarName", "TradeInCost", "SecondaryCarLogo"}) show_named(page, n, o != nullptr);
     if (!o) return;
-    set_named_text(page, "CarName", language_label(language, "BRAND_NAME_" + o->car.maker));
+    set_named_text(page, "CarName",
+                   language_label(language, "BRAND_NAME_" + car_manufacturer_name(o->car.maker, o->car.name)));
     const int logo = find_named(page, "SecondaryCarLogo");
-    if (logo >= 0) page.set_texture(logo, feng_hash("SECONDARY_LOGO_" + o->car.name));
+    if (logo >= 0) page.set_texture(logo, secondary_logo_hash(o->car.name));
     std::u16string line = o->cost > 0 ? language_text(language, kTradeCost, u"Trade In Cost: %d")
                                       : language_text(language, kTradeRebate, u"Trade In Rebate: %d");
     if (const size_t at = line.find(u"%d"); at != std::u16string::npos)

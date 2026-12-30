@@ -401,6 +401,14 @@ void PackagePlayer::fit_text(int object, float width) {
     if (object >= 0 && size_t(object) < states_.size()) states_[object].fit_width = width;
 }
 
+void PackagePlayer::set_position(int object, float x, float y) {
+    if (object < 0 || size_t(object) >= states_.size()) return;
+    ObjectState& s = states_[object];
+    s.script = nullptr;
+    s.data.set_f(data_offset::Position, x);
+    s.data.set_f(data_offset::Position + 1, y);
+}
+
 void PackagePlayer::set_color(int object, int red, int green, int blue) {
     if (object < 0 || size_t(object) >= states_.size()) return;
     ObjectState& s = states_[object];

@@ -102,6 +102,16 @@ std::optional<MenuKey> MenuMouse::arrow(const PackagePlayer& player) const {
     return std::nullopt;
 }
 
+int MenuMouse::help_object(const PackagePlayer& player) const {
+    if (!pointer_.inside) return -1;
+    for (int i = 0; i < int(player.object_count()); ++i) {
+        const FengObject& o = player.package().objects[size_t(i)];
+        if (o.type != ObjectType::String || (o.flags & 0x10u) == 0) continue;
+        if (over(player, i)) return i;
+    }
+    return -1;
+}
+
 void draw_menu_pointer(FengRenderer& renderer, const TextureCache& textures, const MenuPointer& pointer,
                        const ScreenRect& screen) {
     renderer.draw_image(textures.find(string_hash("PC_CURSOR")), pointer.x, pointer.y, 16, 16, screen);

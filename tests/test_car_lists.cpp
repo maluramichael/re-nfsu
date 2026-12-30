@@ -14,6 +14,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/hash.h"
+#include "frontend/car_names.h"
 #include "frontend/feng_text.h"
 #include "frontend/front_end_flow.h"
 #include "frontend/menu_car.h"
@@ -296,4 +297,26 @@ NFSU_TEST_DATA(car_list_other_screens) {
           "three cars for online races first: " + joined(cars));
     for (int i = 0; i < 40; ++i) press(flow, {MenuKey::Left});
     check(flow.ride_upgrades().level[2] == 2 && !flow.ride_parts().empty(), "with level 2 parts and their look");
+}
+
+// Regional car names, maker and logos (GetCarModelNameHash 0x4c2a50, GetCarManufacturerNameHash 0x4c6970,
+// GetSecondaryLogoHash 0x4c2b00), European build.
+NFSU_TEST(car_names_regions) {
+    check(car_model_name_hash("TIBURON", 0) == string_hash("CAR_MODEL_NAME_TIBURON_USA") &&
+              car_model_name_hash("TIBURON", 1) == string_hash("CAR_MODEL_NAME_TIBURON_EUROPE") &&
+              car_model_name_hash("TIBURON", 2) == string_hash("CAR_MODEL_NAME_TIBURON_KOREA"),
+          "TIBURON: Tiburon / Coupe / Tuscani");
+    check(car_model_name_hash("MIATA", 0) == string_hash("CAR_MODEL_NAME_MIATA") &&
+              car_model_name_hash("MIATA", 1) == string_hash("CAR_MODEL_NAME_MX5") &&
+              car_model_name_hash("GOLF", 1) == string_hash("CAR_MODEL_NAME_GOLF"),
+          "MIATA is MX-5 outside the US");
+    check(car_manufacturer_name_hash("ACURA", "INTEGRA", 0) == string_hash("BRAND_NAME_ACURA") &&
+              car_manufacturer_name_hash("ACURA", "INTEGRA", 1) == string_hash("BRAND_NAME_HONDA"),
+          "INTEGRA: Acura in the US, Honda in Europe");
+    check(secondary_logo_hash("INTEGRA", 1) == string_hash("SECONDARY_LOGO_INTEGRA_HONDA") &&
+              secondary_logo_hash("TIBURON", 1) == string_hash("SECONDARY_LOGO_COUPE") &&
+              secondary_logo_hash("TIBURON", 2) == string_hash("SECONDARY_LOGO_TUSCANI") &&
+              secondary_logo_hash("MIATA", 1) == string_hash("SECONDARY_LOGO_MX5") &&
+              secondary_logo_hash("GOLF", 1) == string_hash("SECONDARY_LOGO_GOLF"),
+          "secondary logos incl. the regional ones");
 }

@@ -28,6 +28,7 @@ std::unique_ptr<CarModel> load_car(Context& ctx, TextureCache& textures) {
     if (!opt.paint.empty()) o.paint = opt.paint;
     o.rim = opt.rim;
     o.brake_level = opt.tune;
+    o.engine_level = opt.tune;
     o.lod = car_detail_lod(ctx.settings.graphics);
     return std::make_unique<CarModel>(ctx.device.get(), textures, assemble_car(catalog, opt.car, o));
 }

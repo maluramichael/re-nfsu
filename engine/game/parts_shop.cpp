@@ -205,11 +205,18 @@ bool PartsShop::area_paintable(PaintArea area) const {
         case PaintArea::Muffler:
             return part_choice(installed(), uint8_t(CarSlot::Exhaust)) != 0;
         case PaintArea::Engine:
-            return career_mode_ && career_.levels()[kEnginePath] > 0;
+            return fitted_level(kEnginePath) > 0;
         case PaintArea::Calipers:
-            return career_mode_ && career_.levels()[kBrakePath] > 0;
+            return fitted_level(kBrakePath) > 0;
     }
     return false;
+}
+
+int PartsShop::fitted_level(int path) const {
+    if (path < 0 || path >= 11) return 0;
+    if (career_mode_) return career_.levels()[size_t(path)];
+    const auto it = career_.garage().ride_levels.find(car_.name);
+    return it == career_.garage().ride_levels.end() ? 0 : int(it->second[size_t(path)]);
 }
 
 std::vector<uint32_t> PartsShop::paint_groups(PaintArea area) const {

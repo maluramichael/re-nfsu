@@ -587,9 +587,13 @@ NFSU_TEST_DATA(menu_mouse_online) {
 // The performance page of the quick race: a click looks at a level, a second one takes it over the brands. The fitted
 // level takes no click.
 NFSU_TEST_DATA(menu_mouse_quick_race_parts) {
+    Career career(load_career_events(ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"))));
+    career.win_event(113, 1);  // CUSTOMIZE RIDE offers every level
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
     flow.update(3000);
-    for (const MenuKey key : {MenuKey::Accept, MenuKey::Accept, MenuKey::Customize}) flow.press(key);
+    for (const MenuKey key : {MenuKey::Accept, MenuKey::Accept, MenuKey::Customize, MenuKey::Right, MenuKey::Accept})
+        flow.press(key);
     Hand<FrontEndFlow> hand(flow, game_dir, flow.language());
     hand.click("Upgrade_2_5");
     check(flow.screen() == Screen::Tuning && flow.levels()[kTurboPath] == 0, "the first click looks at the turbo");

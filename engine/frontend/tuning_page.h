@@ -15,6 +15,10 @@ namespace nfsu::frontend {
 constexpr const char* kTuning = "MU_PerformanceStats.fng";  // also the page of the career shop
 using FittedLevels = std::array<int, 11>;                   // per path of UpgradeSpec
 
+// Language hash of the blurb of a performance level (GaragePerfTuner::RedrawHeading 0x50ada0):
+// MOD_DESC_STOCK for stock, else MOD_DESC_<PATH>_<level>.
+uint32_t upgrade_blurb_hash(int path, int level);
+
 class TuningPage {
 public:
     // The names of the paths, from the package before show() changes them.

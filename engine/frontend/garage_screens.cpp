@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/log.h"
+#include "frontend/car_names.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/icon_row.h"
@@ -11,7 +12,12 @@
 namespace nfsu::frontend {
 namespace {
 
-constexpr uint32_t kCustomHood = 0x169b8024;  // "Installing a custom hood will remove all hood decals."
+constexpr uint32_t kCustomHood = 0x169b8024;     // "Installing a custom hood will remove all hood decals."
+constexpr uint32_t kStorePreset = 0xac20c713;    // "Store Custom Car" (0x504e6a)
+constexpr uint32_t kRestorePreset = 0xd730ca44;  // "Restore Custom Car" (0x504e2e)
+constexpr uint32_t kPresetsEmpty = 0x02b70ace;   // "Empty"
+constexpr uint32_t kReplacePreset = 0x56f12f8f;  // "Do you really want to replace this custom car?"
+constexpr uint32_t kReplaceRide = 0x86d59539;    // "Restoring this custom car will replace..."
 // Sprachtexte der Auswahlseiten (Konstruktoren 0x504be0, 0x505780, 0x506210, 0x512d10).
 constexpr uint32_t kVisual = 0x80f95bd3;
 constexpr uint32_t kPerformance = 0x02d0e7f1;
@@ -51,6 +57,17 @@ bool GarageScreens::open(Career& career, const std::string& car, bool career_mod
     if (!shop_) return false;
     career_ = &career;
     pages_ = {Page{}};
+    preset_car_.clear();
+    return true;
+}
+
+bool GarageScreens::switch_car(const std::string& car) {
+    if (!career_ || !shop_) return false;
+    std::unique_ptr<PartsShop> next = make_shop(*career_, car, shop_->career_mode());
+    if (!next) return false;
+    shop_ = std::move(next);
+    items_.clear();
+    items_valid_ = false;
     return true;
 }
 
@@ -70,12 +87,28 @@ void GarageScreens::close() {
     dialog_.reset();
     asking_ = Ask::None;
     hood_confirmed_ = false;
+    preset_car_.clear();
+}
+
+std::array<uint8_t, 11> GarageScreens::ride_levels(const std::string& car) const {
+    if (!career_) return {};
+    const auto it = career_->garage().ride_levels.find(car);
+    return it == career_->garage().ride_levels.end() ? std::array<uint8_t, 11>{} : it->second;
+}
+
+void GarageScreens::set_ride_levels(const std::string& car, const std::array<uint8_t, 11>& levels) {
+    if (career_) career_->garage().ride_levels[car] = levels;
 }
 
 const std::string& GarageScreens::car() const {
     static const std::string none;
     if (const TradeOffer* o = offer()) return o->car.name;
-    if (kind() == Kind::Presets) return preset() ? preset()->car : none;  // an empty slot shows no car (0x4e7d55)
+    if (kind() == Kind::Presets) {
+        if (!career_ || pages_.empty()) return none;
+        const size_t slot = std::min(pages_.back().index, size_t(kPresetSlots - 1));
+        const CarPresetRecord& p = career_->garage().presets[slot];
+        return p.empty() ? none : p.car;  // an empty slot shows no car (0x4e7d55)
+    }
     return shop_ ? shop_->car().name : none;
 }
 
@@ -84,7 +117,7 @@ const std::string& GarageScreens::rated_car() const {
 }
 
 bool GarageScreens::offers_upgrade(int path, int level) const {
-    return !shop_ || career_->finished() || career_->upgrade_bought(path, level);
+    return level == 0 || !shop_ || career_->finished() || career_->upgrade_bought(path, level);
 }
 
 const char* GarageScreens::package() const {
@@ -121,14 +154,14 @@ const char* GarageScreens::package() const {
             return "MU_GarageDecals_Slot.fng";
         case Kind::DecalBrands:
             return "MU_GarageDecals_Brand.fng";
+        case Kind::Presets:
+            return "MU_GaragePresets.fng";
         case Kind::Trade:
             return "MU_UG_TradeCareerCar.fng";
         case Kind::TradeStats:
             return "MU_PerformanceStats.fng";
         case Kind::TradeConfirm:
             return "MU_UG_TradeCarConfirm.fng";
-        case Kind::Presets:
-            return "MU_GaragePresets.fng";
     }
     return "MU_Garage.fng";
 }
@@ -140,8 +173,8 @@ bool GarageScreens::own_bar() const {
 
 bool GarageScreens::is_list(Kind k) const {
     return k != Kind::Parts && k != Kind::Paint && k != Kind::VinylLayers && k != Kind::VinylList &&
-           k != Kind::DecalBrands && k != Kind::Trade && k != Kind::TradeStats && k != Kind::TradeConfirm &&
-           k != Kind::Presets;
+           k != Kind::DecalBrands && k != Kind::Presets && k != Kind::Trade && k != Kind::TradeStats &&
+           k != Kind::TradeConfirm;
 }
 
 std::vector<GarageScreens::Entry> GarageScreens::entries() const {
@@ -162,11 +195,16 @@ std::vector<GarageScreens::Entry> GarageScreens::entries() const {
             // In every mode and never locked (0x504dcb).
             page(kPerformance, "BROWSER_PERFORMANCE", Kind::Hub);
             out.back().performance = true;
-            if (shop_->career_mode()) {
-                if (ratings_) page(kTradeIn, "BROWSER_TRADE_IN", Kind::Trade);
-                break;
+            if (!shop_->career_mode()) {
+                // Restore Custom Car then Store Custom Car outside the career (0x504e3a, 0x504e76). The order is the
+                // one of the original (2 = load, 3 = save in MoveForwardPackage 0x505200).
+                page(kRestorePreset, "BROWSER_PRESETS", Kind::Presets);
+                out.back().next.preset_save = false;
+                page(kStorePreset, "BROWSER_PRESETS", Kind::Presets);
+                out.back().next.preset_save = true;
+            } else if (ratings_) {
+                page(kTradeIn, "BROWSER_TRADE_IN", Kind::Trade);
             }
-            add_preset_entries(out);
             break;
         case Kind::Visual:
             page(kBody, "VISUAL_PART_BODY", Kind::Body);
@@ -240,7 +278,7 @@ const std::vector<ShopItem>& GarageScreens::items() const {
 size_t GarageScreens::count() const {
     if (kind() == Kind::VinylLayers) return kVinylMenuLayers;
     if (kind() == Kind::DecalBrands) return brands().size() + 1;
-    if (kind() == Kind::Presets) return kPresetSlots;
+    if (kind() == Kind::Presets) return size_t(kPresetSlots);
     return is_list(kind()) ? entries().size() : items().size();
 }
 
@@ -264,6 +302,10 @@ void GarageScreens::select_installed() {
 
 void GarageScreens::enter(Page page) {
     items_valid_ = false;
+    if (page.kind == Kind::Presets) {
+        presets_saving_ = page.preset_save;
+        page.index = 0;
+    }
     if (page.kind == Kind::Trade) offers_ = trade_offers(*career_, *parts_, cars_, *ratings_);
     if (page.kind == Kind::Paint) {
         // Mit der Gruppe der eingebauten Farbe beginnen.
@@ -410,18 +452,70 @@ GarageScreens::Result GarageScreens::accept() {
             return accept_vinyl();
         case Kind::DecalBrands:
             return accept_decal();
+        case Kind::Presets:
+            return accept_preset();
         case Kind::Trade:
         case Kind::TradeStats:
         case Kind::TradeConfirm:
             return accept_trade();
-        case Kind::Presets:
-            return accept_preset();
         default:
             break;
     }
     const std::vector<Entry> list = entries();
     if (pages_.back().index >= list.size()) return Result::Stay;
     return accept_entry(list[pages_.back().index]);
+}
+
+GarageScreens::Result GarageScreens::accept_preset() {
+    if (!career_ || pages_.empty()) return Result::Stay;
+    const size_t slot = std::min(pages_.back().index, size_t(kPresetSlots - 1));
+    const CarPresetRecord& record = career_->garage().presets[slot];
+    if (presets_saving_) {
+        if (!record.empty()) {
+            ask(Ask::SavePreset, Dialog{kReplacePreset, true, 0, 0, true});
+            return Result::Stay;
+        }
+        save_preset();
+        return Result::Stay;
+    }
+    if (record.empty()) return Result::Stay;
+    ask(Ask::LoadPreset, Dialog{kReplaceRide, true, 0, 0, true});
+    return Result::Stay;
+}
+
+void GarageScreens::save_preset() {
+    if (!career_ || pages_.empty()) return;
+    const size_t slot = std::min(pages_.back().index, size_t(kPresetSlots - 1));
+    CarPresetRecord record;
+    record.car = shop_->car().name;
+    record.parts = shop_->installed();
+    record.levels = ride_levels(record.car);
+    const auto brand = career_->garage().turbo_brands.find(record.car);
+    record.turbo_brand = brand == career_->garage().turbo_brands.end() ? 0 : brand->second;
+    const std::string stored = record.car;
+    career_->garage().presets[slot] = std::move(record);
+    changed();
+    log_line("Garage: preset %u stored (%s)", unsigned(slot), stored.c_str());
+}
+
+GarageScreens::Result GarageScreens::load_preset() {
+    if (!career_ || pages_.empty()) return Result::Stay;
+    const size_t slot = std::min(pages_.back().index, size_t(kPresetSlots - 1));
+    const CarPresetRecord& stored = career_->garage().presets[slot];
+    if (stored.empty()) return Result::Stay;
+    const CarPresetRecord record = stored;
+    Garage& garage = career_->garage();
+    garage.rides[record.car] = record.parts;
+    garage.ride_levels[record.car] = record.levels;
+    if (record.turbo_brand > 0)
+        garage.turbo_brands[record.car] = record.turbo_brand;
+    else
+        garage.turbo_brands.erase(record.car);
+    changed();
+    preset_car_ = record.car;
+    log_line("Garage: preset %u restored (%s)", unsigned(slot), record.car.c_str());
+    // Also for the same car: the restored performance levels must reach FrontEndFlow::levels_.
+    return Result::PresetLoaded;
 }
 
 GarageScreens::Result GarageScreens::accept_part() {
@@ -470,6 +564,14 @@ GarageScreens::Result GarageScreens::answer(bool yes) {
     const Ask what = asking_;
     asking_ = Ask::None;
     if (!shop_ || pages_.empty()) return Result::Stay;
+    if (what == Ask::SavePreset || what == Ask::LoadPreset) {
+        if (!yes) return Result::Stay;
+        if (what == Ask::SavePreset) {
+            save_preset();
+            return Result::Stay;
+        }
+        return load_preset();
+    }
     // Die Wahl zwischen zwei Knöpfen: ersetzen oder entfernen.
     if (what == Ask::ReplaceVinyl) {
         if (yes) {
@@ -533,12 +635,8 @@ GarageScreens::Result GarageScreens::answer(bool yes) {
             changed();
             return back();  // the original leaves the page (0x512900, then 0x507020 as for the Back key)
         }
-        case Ask::StorePreset:
-            store_preset();
-            break;
-        case Ask::RestorePreset:
-            restore_preset();
-            break;
+        case Ask::SavePreset:
+        case Ask::LoadPreset:
         case Ask::ReplaceVinyl:
         case Ask::None:
             break;
@@ -585,7 +683,12 @@ CarPartChoices GarageScreens::preview() const {
     if (!shop_) return {};
     if (const TradeOffer* o = offer()) return o->parts;
     const Kind k = kind();
-    if (k == Kind::Presets) return preset() ? preset()->parts : CarPartChoices();
+    if (k == Kind::Presets) {
+        if (!career_ || pages_.empty()) return {};
+        const size_t slot = std::min(pages_.back().index, size_t(kPresetSlots - 1));
+        const CarPresetRecord& p = career_->garage().presets[slot];
+        return p.empty() ? CarPartChoices{} : p.parts;
+    }
     if (k == Kind::VinylList || k == Kind::DecalBrands) return livery_preview();
     const ShopItem* item = selected();
     if (!item) return shop_->installed();
@@ -703,6 +806,28 @@ void GarageScreens::show_parts(PackagePlayer& page, const LanguageTable& languag
     if (priced) set_named_text(page, "PartsPrice", u"Price: " + money(item->price));
 }
 
+void GarageScreens::show_presets(PackagePlayer& page, const LanguageTable& language) {
+    const size_t at = std::min(pages_.back().index, size_t(kPresetSlots - 1));
+    const CarPresetRecord& record = career_->garage().presets[at];
+    show_event_thumbs(page, std::vector<std::string>(kPresetSlots, "GENERIC_STOCK"), at, {"car_thumb", "master_thumb"});
+    const uint32_t heading = presets_saving_ ? kStorePreset : kRestorePreset;
+    const std::u16string* heading_text = language.find(heading);
+    set_named_text(page, "ModeTitle", heading_text ? *heading_text : std::u16string());
+    std::u16string name;
+    if (record.empty()) {
+        const std::u16string* empty = language.find(kPresetsEmpty);
+        name = empty ? *empty : u"Empty";
+    } else {
+        const std::u16string* model = language.find(car_model_name_hash(record.car));
+        name = model ? *model : widen(record.car);
+    }
+    set_named_text(page, "Presets", name);
+    show_named(page, "LockedIcon", false);
+    hide_prefixed(page, "locked_icon");
+    hide_prefixed(page, "bla bla");
+    hide_prefixed(page, "gradient32x");
+}
+
 void GarageScreens::show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer* back, const LanguageTable& language) {
     if (!shop_ || pages_.empty()) return;
     // Hilfe-Knöpfe ohne Ziel. MU_Garage hat vier lose Balken "TopMenu(n)" mitten im Bild, die erst der Spielcode
@@ -727,13 +852,13 @@ void GarageScreens::show(PackagePlayer& page, PackagePlayer* bar, PackagePlayer*
         case Kind::DecalBrands:
             show_decals(page, language);
             break;
+        case Kind::Presets:
+            show_presets(page, language);
+            break;
         case Kind::Trade:
         case Kind::TradeStats:
         case Kind::TradeConfirm:
             show_trade(page, language);
-            break;
-        case Kind::Presets:
-            show_presets(page, language);
             break;
         default:
             show_list(page, language);

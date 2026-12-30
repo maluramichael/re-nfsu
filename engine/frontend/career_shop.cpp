@@ -6,6 +6,7 @@
 #include "frontend/feng_hash.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
+#include "frontend/tuning_page.h"
 #include "frontend/tuning_rows.h"
 #include "game/career.h"
 
@@ -111,6 +112,8 @@ void CareerShop::show(PackagePlayer& player, PackagePlayer* garage) {
             show_named(player, "Upgrade_" + std::to_string(l) + "_" + std::to_string(i + 1),
                        l == shown || (l == 4 && career_->junkman()[size_t(p)]));
     }
+    if (const int blurb = find_named(player, "UpgradeBlurb"); blurb >= 0)
+        player.set_label(blurb, upgrade_blurb_hash(path(), level_));
     if (garage) show_bank(*garage, bank_, career_->cash());
 }
 

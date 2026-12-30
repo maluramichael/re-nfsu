@@ -7,8 +7,7 @@
 // garage_trade_screens.cpp:
 // trading the career car (MU_UG_TradeCareerCar, MU_PerformanceStats, MU_UG_TradeCarConfirm);
 // garage_marks.cpp: mark of what is new and the level icon in the bar;
-// garage_sounds.cpp: sounds of single entries;
-// garage_presets.cpp: the ten slots of Store and Restore Custom Car (MU_GaragePresets).
+// garage_sounds.cpp: sounds of single entries.
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -38,18 +37,20 @@ enum class GarageView { Orbit, Front, Rear, Side, Hood, Roof, Spoiler, Wheel, Ex
 class GarageScreens {
 public:
     enum class Result {
-        Stay,         // neu zeichnen
-        Changed,      // anderes Paket (package())
-        Leave,        // Garage verlassen
-        Performance,  // the performance parts
-        Stock,        // CUSTOMIZE RIDE: the car lost all its parts
-        Refused,      // locked entry
+        Stay,          // neu zeichnen
+        Changed,       // anderes Paket (package())
+        Leave,         // Garage verlassen
+        Performance,   // the performance parts
+        Stock,         // CUSTOMIZE RIDE: the car lost all its parts
+        Refused,       // locked entry
+        PresetLoaded,  // CUSTOMIZE RIDE: a stored custom car was restored (preset_car())
     };
     // Meldungsfenster: Rückfrage (Rücktaste = nein), Meldung mit OK oder Wahl zwischen zwei Knöpfen.
     struct Dialog {
         uint32_t message = 0;  // Sprachtext, 0 = Text des Pakets ("Install this part now?")
         bool question = false;
         uint32_t first = 0, second = 0;  // Beschriftung beider Knöpfe; Rücktaste bricht ab (cancel)
+        bool cancel_focus = false;       // two-button question with Cancel preselected (PresetAction 0x4e7e00)
     };
 
     void set_data(std::shared_ptr<const CarPartDatabase> parts, std::vector<CarTypeInfo> cars,
@@ -60,6 +61,8 @@ public:
     const std::shared_ptr<const CarPartDatabase>& part_database() const { return parts_; }
     // false ohne Teiledaten oder bei unbekanntem Auto.
     bool open(Career& career, const std::string& car, bool career_mode = true);
+    // Another car for the open garage, keeping the page stack (a restored preset switches the car in place).
+    bool switch_car(const std::string& car);
     void close();
     bool is_open() const { return shop_ != nullptr; }
     bool career_mode() const { return shop_ && shop_->career_mode(); }
@@ -110,6 +113,14 @@ public:
     std::unique_ptr<PartsShop> make_shop(Career& career, const std::string& car, bool career_mode = true) const;
 
     const std::string& car() const;
+    // The car of the preset restored last (valid after Result::PresetLoaded).
+    const std::string& preset_car() const { return preset_car_; }
+    // The performance levels stored for a car of CUSTOMIZE RIDE (all zero without an entry).
+    std::array<uint8_t, 11> ride_levels(const std::string& car) const;
+    void set_ride_levels(const std::string& car, const std::array<uint8_t, 11>& levels);
+    // True while the open page is the preset list (Store/Restore Custom Car).
+    bool presets_open() const { return kind() == Kind::Presets; }
+    bool presets_saving() const { return presets_saving_; }
     // The car the bars stand for: car(), on the first page of the trade the car given away.
     const std::string& rated_car() const;
     // Teile des gezeigten Autos mit der Vorschau des markierten Teils.
@@ -142,10 +153,10 @@ private:
         DecalLayout,
         DecalPlace,
         DecalBrands,
+        Presets,
         Trade,
         TradeStats,    // index 0: the car traded in, 1: the new one
         TradeConfirm,  // index 0: OK, 1: Cancel
-        Presets,       // index: slot
     };
     struct Page {
         Kind kind = Kind::Hub;
@@ -165,8 +176,8 @@ private:
         // Aufkleber
         DecalZone zone = DecalZone::Windshield;
         int layout = 0, place = 0;
+        bool preset_save = false;         // the preset list stores (not restores) a slot
         std::set<uint32_t> black_brands;  // switched to black while the page is open (0x512900)
-        bool store = false;               // Presets: Store Custom Car, else Restore Custom Car
     };
     // Eintrag einer Auswahlseite.
     struct Entry {
@@ -189,8 +200,8 @@ private:
         RemoveHood,
         ClearZone,
         Decal,
-        StorePreset,
-        RestorePreset,
+        SavePreset,
+        LoadPreset,
     };
 
     Kind kind() const { return pages_.empty() ? Kind::Hub : pages_.back().kind; }
@@ -238,13 +249,11 @@ private:
     void trade_move(int dx);
     void show_trade(PackagePlayer& page, const LanguageTable& language);
 
-    // Store and Restore Custom Car
-    static void add_preset_entries(std::vector<Entry>& hub);
-    const CustomCarPreset* preset() const;  // the slot highlighted on the page, nullptr if empty or elsewhere
+    // Saved custom cars (MU_GaragePresets.fng, 0x4e7a40 to 0x4e8110)
     Result accept_preset();
-    void store_preset();
-    void restore_preset();
-    void show_presets(PackagePlayer& page, const LanguageTable& language) const;
+    void save_preset();
+    Result load_preset();
+    void show_presets(PackagePlayer& page, const LanguageTable& language);
 
     // Mark of what the last race has unlocked and the level icon (garage_marks.cpp)
     bool is_new(const Entry& entry) const;
@@ -280,6 +289,8 @@ private:
     Page asked_;  // Seite, die nach "ja" geöffnet wird
     bool hood_confirmed_ = false;
     bool save_ = false;
+    bool presets_saving_ = true;
+    std::string preset_car_;
 };
 
 }  // namespace nfsu::frontend

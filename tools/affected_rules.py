@@ -84,7 +84,7 @@ RULES = (
     (r"app/options\.cpp$", ("^launcher_covers_every_switch_and_ini_key$",), "read as text by tests/test_launcher.cpp"),
     (r"tests/data/", ("tests/test_movie.cpp",), "reference sums read by the movie tests"),
     (r"validate/scenarios/", ("tests/test_validate_scenarios.cpp",), "scenario read by nfsu_validate in the test"),
-    (r"launcher/art/|docs/images/icon\.png$", ("tests/test_launcher.cpp", "^report_no_original_content$"),
+    (r"launcher/art/|docs/images/icon[.]png$", ("tests/test_launcher.cpp", "^report_no_original_content$"),
      "picture built into the launcher (anvil_embed)"),
     (r"LICENSE$|NOTICE$", ("^installer_silent_install_and_uninstall$", "^report_no_original_content$"),
      "packed into the setup, NOTICE also lists the pictures"),

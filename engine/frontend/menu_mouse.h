@@ -59,6 +59,8 @@ public:
     int button(const PackagePlayer& player) const;
     // mouse_over_L, _R, _U, _D of the package (HandleArrowMouseClicks 0x4f7d30).
     std::optional<MenuKey> arrow(const PackagePlayer& player) const;
+    // First visible string object with the tooltip flag 0x10 under the pointer in this package, -1 for none.
+    int help_object(const PackagePlayer& player) const;
 
 private:
     MenuPointer pointer_;

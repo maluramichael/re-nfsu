@@ -48,6 +48,7 @@ FrontEnd::FrontEnd(GfxDevice* device, const std::string& data_dir, const std::st
       textures_(load_textures(device, data_dir)),
       fonts_(load_all_fonts(data_dir, language)),
       flow_(FrontEndFlow::load(data_dir, language)),
+      help_(flow_.package("PC_ContextHelp.fng")),
       renderer_(device) {}
 
 void FrontEnd::handle_input(Window& window) {
@@ -61,6 +62,18 @@ void FrontEnd::set_songs(const std::vector<SongName>& songs) {
     texts.reserve(songs.size());
     for (const SongName& song : songs) texts.push_back(song_text(song, fonts_, kTraxFields));
     flow_.set_songs(std::move(texts));
+}
+
+void FrontEnd::update(double dt_seconds) {
+    flow_.update(static_cast<float>(dt_seconds * 1000.0));
+    std::vector<const PackagePlayer*> pages;
+    if (const PackagePlayer* dialog = flow_.dialog()) pages.push_back(dialog);
+    if (const PackagePlayer* chyron = flow_.chyron()) pages.push_back(chyron);
+    if (const PackagePlayer* bar = flow_.bar()) pages.push_back(bar);
+    if (const PackagePlayer* middle = flow_.middle()) pages.push_back(middle);
+    pages.push_back(&flow_.player());
+    if (const PackagePlayer* back = flow_.background()) pages.push_back(back);
+    help_.update(pointer_, pages, fonts_, flow_.language(), dt_seconds);
 }
 
 void FrontEnd::draw_pointer(const MenuPointer& pointer, const ScreenRect& screen) {
@@ -83,6 +96,7 @@ void FrontEnd::draw(const ScreenRect& screen) {
     if (const PackagePlayer* bar = flow_.bar()) renderer_.draw(*bar, assets, screen);
     if (const PackagePlayer* dialog = flow_.dialog()) renderer_.draw(*dialog, assets, screen);
     if (const PackagePlayer* chyron = flow_.chyron()) renderer_.draw(*chyron, assets, screen);
+    if (help_.visible() && help_.player()) renderer_.draw(*help_.player(), assets, screen);
 }
 
 }  // namespace nfsu::frontend

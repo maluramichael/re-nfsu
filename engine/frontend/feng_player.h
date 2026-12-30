@@ -81,6 +81,8 @@ public:
     void set_texture(int object, uint32_t texture_hash);
     // Keeps a text inside a column of ours: see ObjectState::fit_width.
     void fit_text(int object, float width);
+    // Move an object without touching its size or colour (PCHelp places CONTEXTHELP at the pointer).
+    void set_position(int object, float x, float y);
     // Farbe vom Code (Farbfelder der Lackwahl); Alpha bleibt. Hält wie place das laufende Skript an.
     void set_color(int object, int red, int green, int blue);
     // Lage, Größe und Alpha vom Code (Listenfelder). Hält das laufende Skript an, sonst schriebe es zurück.

@@ -42,6 +42,10 @@ int FrontEndFlow::shown_brake_level() const {
     return shown_upgrades().level[size_t(kBrakePath)];
 }
 
+int FrontEndFlow::shown_engine_level() const {
+    return shown_upgrades().level[2];  // kEnginePath of GameCareer
+}
+
 void FrontEndFlow::show_performance() {
     if (!ratings_ || !background_ || background_->package().name.find("GarageMain") == std::string::npos) return;
     const bool stats_page = player_->package().name.find("MU_PerformanceStats") != std::string::npos;
@@ -131,9 +135,18 @@ void FrontEndFlow::fit_part() {
     }
     levels_[size_t(tuning_.path())] = tuning_.level();
     const int brand = tuning_.brands().brand();
-    if (Career* c = career_.career(); c && tuning_.path() == kTurboPath && brand != 0) {
-        c->garage().turbo_brands[car()] = brand;
-        save_ = true;
+    if (Career* c = career_.career()) {
+        // The levels of CUSTOMIZE RIDE belong to their car (0x5047db); keep them in the save.
+        if (car_kind() == MenuCarKind::Customizable) {
+            std::array<uint8_t, 11> stored{};
+            for (size_t i = 0; i < levels_.size(); ++i) stored[i] = uint8_t(std::clamp(levels_[i], 0, 4));
+            c->garage().ride_levels[garage_.is_open() ? garage_.car() : car()] = stored;
+            save_ = true;
+        }
+        if (tuning_.path() == kTurboPath && brand != 0) {
+            c->garage().turbo_brands[garage_.is_open() ? garage_.car() : car()] = brand;
+            save_ = true;
+        }
     }
     show(Screen::Tuning);
 }
@@ -161,9 +174,8 @@ std::optional<MenuKey> FrontEndFlow::point_parts(const MenuMouse& mouse) {
     } else {
         const int path = kTuningPath[row];
         if (tuning_.row() == row && tuning_.level() == level) {
-            // Without a garage Accept on the fitted level goes on to the tracks, that is no matter of a click.
-            const bool goes_on = !garage_.is_open() && level == levels_[size_t(path)];
-            return goes_on ? std::nullopt : std::optional(MenuKey::Accept);
+            // A click on the fitted level does nothing (Accept on the fitted level is the key's business).
+            return level == levels_[size_t(path)] ? std::nullopt : std::optional(MenuKey::Accept);
         }
         if (!garage_.offers_upgrade(path, level)) return std::nullopt;
         tuning_.look_at(row, level);

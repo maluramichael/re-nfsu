@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/car_presets.h"
 #include "assets/character_roster.h"
 #include "core/race_time.h"
 #include "frontend/career_screens.h"
@@ -57,12 +58,16 @@ public:
     const PackagePlayer& player() const { return *player_; }
     // Package below the screen or nullptr (mark 1 in the registry 0x6f94d8, Caliko06 gameflow.md section 4).
     const PackagePlayer* background() const { return background_.get(); }
+    // A loaded FEng package by file name, e.g. PC_ContextHelp.fng; nullptr if missing.
+    const FengPackage* package(const std::string& name) const { return find_package(packages_, name); }
     const PackagePlayer* middle() const { return middle_.get(); }  // above it (the bar of the garage) or nullptr
     // Bar with BACK, NEXT and QUIT (menu_bar.h) or nullptr.
     const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
     // Window over the screen or nullptr: a message (Accept and Back close it) or a question (Left and Right choose).
     const PackagePlayer* dialog() const { return dialog_.get(); }
-    void show_notice(const std::u16string& text);                 // GenericOKDialog.fng notice, e.g. renderer fallback
+    void show_notice(const std::u16string& text);  // GenericOKDialog.fng notice, e.g. renderer fallback
+    // One-time "Driver Profile" dialog of the main menu (0x4b325a): Create Profile / Load Profile.
+    void show_driver_profile_prompt();
     void show_song(const SongText& song) { chyron_.show(song); }  // new song (song_chyron.h)
     const PackagePlayer* chyron() const { return song_waits() ? nullptr : chyron_.player(); }
     const LanguageTable& language() const { return language_; }
@@ -89,6 +94,7 @@ public:
     bool typing() const;  // name entry: characters (type_char) count instead of menu keys
     void type_char(char c);
     bool take_quit_request() { return std::exchange(quit_, {}); }
+    void request_window_close();                                 // ask "QUIT TO WINDOWS ?" on window close
     bool asking() const { return question_ != Question::None; }  // a question is open (GenericDialog.fng)
     const ProfileScreens& profile_screens() const { return profiles_; }
     const CareerScreens& career_screens() const { return career_; }
@@ -139,7 +145,11 @@ public:
     std::string shown_car() const;
     CarPartChoices shown_parts() const;
     std::optional<CarSlot> tried_part() const;  // of the garage or a reward page (RideInfo+0x71c, 0x504450)
+    // The FE_SKYLINE preset of Screen_MU_UG_NewOrLoad_PC2 0x417700 and the first Screen_MU_Main_PC 0x4b2c30,
+    // built from PresetRide (FrontB 0x30220). nullptr without the preset row.
+    const CarPreset* showroom_preset() const { return showroom_ ? &*showroom_ : nullptr; }
     int shown_brake_level() const;
+    int shown_engine_level() const;  // performance level of the engine bay (slot 12) on the car shown
     GarageScreens& garage() { return garage_; }
     const GarageScreens& garage() const { return garage_; }
     const RewardScreens& reward() const { return reward_; }
@@ -278,7 +288,11 @@ private:
     SplashScreen splash_;
     LoadSaveScreen load_save_;
     OnlineScreens online_;
-    bool online_car_ = false;  // the car selection was opened from PLAY ONLINE
+    bool online_car_ = false;                // the car selection was opened from PLAY ONLINE
+    bool direct_options_ = false;            // Race Options opened directly in the mode list (message 0x9089192b)
+    bool profile_new_selected_ = false;      // the Driver Profile dialog asked for Create Profile
+    bool dialog_focus_was_create_ = false;   // last dialog answer landed on button1
+    bool profile_prompt_was_shown_ = false;  // the one-time Driver Profile prompt of the main menu was opened
     CreditsScreen credits_;
     RankScreen rank_;
     StatsScreen stats_;
@@ -293,8 +307,10 @@ private:
     Question question_ = Question::None;
     std::string question_profile_;                              // Name der Löschfrage
     bool quit_ = false, save_ = false, garage_career_ = false;  // garage_career_: not from CUSTOMIZE RIDE
-    std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
+    bool garage_from_car_select_ = false;  // key C in the quick race car list (Back returns there, 0x4bd0c0)
+    std::string career_start_car_;         // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;
+    std::optional<CarPreset> showroom_;  // FE_SKYLINE (PresetRide 0x30220)
 };
 
 }  // namespace nfsu::frontend

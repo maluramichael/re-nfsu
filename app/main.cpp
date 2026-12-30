@@ -289,6 +289,7 @@ int FrameLoop::play(std::unique_ptr<Mode>& mode) {
     log_start_step("game running");
     while (mode && ctx_.window.pump_messages()) {
         const auto frame_start = std::chrono::steady_clock::now();
+        if (ctx_.window.take_close_request() && !mode->request_close()) break;
         if (tools_.recorder && device_lost()) {
             sleep_ms(50);
             continue;

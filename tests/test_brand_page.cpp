@@ -263,16 +263,19 @@ NFSU_TEST_DATA(brand_page_customize_ride_order) {
 // Key C in the car list of the quick race: the brand goes into the race and picks the bank of the turbo.
 NFSU_TEST_DATA(brand_page_quick_race) {
     Career c = load_career(game_dir);
+    c.win_event(113, 1);  // finale won: CUSTOMIZE RIDE offers every level
     FrontEndFlow flow = FrontEndFlow::load(game_dir);
     flow.set_career(&c);
     flow.update(3000);
     press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Customize});
+    check(flow.screen() == Screen::Garage, "key C opens the CUSTOMIZE RIDE hub");
+    press(flow, {MenuKey::Right, MenuKey::Accept});  // Performance
     press(flow, {MenuKey::Down, MenuKey::Down, MenuKey::Down, MenuKey::Down, MenuKey::Right, MenuKey::Accept});
     check(flow.screen() == Screen::TuningBrand, "the brands of the turbo");
     press(flow, {MenuKey::Right, MenuKey::Accept, MenuKey::Accept});
     check(flow.screen() == Screen::Tuning && flow.levels()[kTurboPath] == 1, "fitted");
-    press(flow, {MenuKey::Accept});
-    check(flow.screen() == Screen::TrackSelect, "Accept on the fitted level goes on to the tracks");
+    press(flow, {MenuKey::Back, MenuKey::Back, MenuKey::Accept});
+    check(flow.screen() == Screen::TrackSelect, "back through the hub to the car list, then to the tracks");
     press(flow, {MenuKey::Accept, MenuKey::Accept});
     const auto race = flow.take_race_request();
     check(race && race->turbo_brand == 20 && race->upgrades.level[kTurboPath] == 1, "the race gets the brand");

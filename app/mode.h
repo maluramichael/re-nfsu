@@ -112,6 +112,8 @@ public:
     virtual bool draws_pointer() const { return false; }
     // Nur lesen: was gerade zu sehen ist, für den Autopiloten.
     virtual void observe(autopilot::Scene& /*scene*/) const {}
+    // Das Fenster soll schließen. true: der Modus hat eine Rückfrage geöffnet und läuft weiter; false: beenden.
+    virtual bool request_close() { return false; }
 
     std::optional<ModeRequest> take_request() {
         std::optional<ModeRequest> r = std::move(request_);

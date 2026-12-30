@@ -349,6 +349,17 @@ NFSU_TEST_DATA(pause_menu_flow) {
     escape(menu);
     check(menu.take_action() == PauseAction::Resume, "Escape setzt fort");
 
+    // Das Fenster soll schließen: dieselbe Rückfrage wie QUIT in der Leiste.
+    menu.open();
+    menu.request_quit();
+    check(menu.dialog() && focused(*menu.dialog()) == "button2", "Fenster schließen fragt mit Cancel vorgewählt");
+    press(menu, MenuKey::Accept);
+    check(!menu.dialog() && menu.take_action() == PauseAction::None, "Cancel bleibt im Rennen");
+    menu.request_quit();
+    press(menu, MenuKey::Left);
+    press(menu, MenuKey::Accept);
+    check(!menu.dialog() && menu.take_action() == PauseAction::Quit, "OK beendet");
+
     menu.open();
     press(menu, MenuKey::Down, 2);
     check(focused(menu.player()) == "OptionName_3", "Options ist wählbar");

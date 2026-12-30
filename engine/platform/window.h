@@ -32,6 +32,13 @@ public:
     // Handles the waiting messages, false once the window is closed. A key changes at most once per call: whoever reads
     // key_down once per frame sees every press, however long the frame took. A second change waits for the next call.
     bool pump_messages();
+    // Das Fenster soll schließen (X, Alt+F4, SDL_QUIT) und der aktive Modus darf nachfragen. Im Hintergrund- und
+    // Zuschauermodus schließt es sofort wie bisher.
+    bool take_close_request() {
+        const bool r = close_requested_;
+        close_requested_ = false;
+        return r;
+    }
 
     // Win32: HWND. SDL: SDL_Window*.
     HWND handle() const { return hwnd_; }
@@ -142,6 +149,7 @@ private:
     int height_ = 0;
     bool resized_ = false;
     bool closed_ = false;
+    bool close_requested_ = false;
     bool keys_[256] = {};
     std::string chars_;
     bool released_[256] = {};  // losgelassen und noch nicht abgeholt

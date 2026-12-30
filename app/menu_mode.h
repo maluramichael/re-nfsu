@@ -34,6 +34,7 @@ public:
     void update(float dt) override;
     void draw() override;
     bool draws_pointer() const override { return menu_.pointer().inside; }
+    bool request_close() override;
     void observe(autopilot::Scene& scene) const override;
 
 private:
@@ -70,6 +71,7 @@ private:
     CarPartChoices car_parts_;
     int car_brake_level_ = 0;
     int car_lod_ = 0;
+    int car_engine_level_ = 0;
     std::vector<fx::CarLightMarker> car_lights_;
     FeCarSwap swap_;                               // drive off / drive in on a car change
     bool lower_ = true;                            // the camera lowers before the old car leaves

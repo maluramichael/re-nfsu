@@ -1,15 +1,31 @@
 #include "frontend/tuning_page.h"
 
+#include <cstdio>
+
 #include "frontend/feng_hash.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
 #include "frontend/tuning_rows.h"
+#include "game/career.h"
 
 namespace nfsu::frontend {
 namespace {
 constexpr int kRows = 9;
 constexpr int kUniqueLevel = 4;  // field "U" of the Junkman
 }  // namespace
+
+uint32_t upgrade_blurb_hash(int path, int level) {
+    if (level <= 0) return string_hash("MOD_DESC_STOCK");
+    static constexpr const char* kKeys[kUpgradePaths] = {
+        "MOD_DESC_WEIGHT_%d", "MOD_DESC_SUSP_%d",    "MOD_DESC_ENG_EXHAUST_%d",
+        "MOD_DESC_TURBO_%d",  "MOD_DESC_NITROUS_%d", "MOD_DESC_ECU_FUEL_%d",
+        "MOD_DESC_TRANS_%d",  "MOD_DESC_TIRES_%d",   "MOD_DESC_BRAKE_%d",
+    };
+    if (path < 0 || path >= kUpgradePaths) return 0;
+    char key[48];
+    std::snprintf(key, sizeof(key), kKeys[path], level);
+    return string_hash(key);
+}
 
 int TuningPage::path() const {
     return kTuningPath[row_];
@@ -59,6 +75,9 @@ void TuningPage::show(PackagePlayer& player, const FittedLevels& fitted) const {
         for (int l = 0; l <= kUniqueLevel; ++l)
             show_named(player, "Upgrade_" + std::to_string(l) + "_" + row, l == shown);
     }
+    // On the performance tuner package (MU_GaragePerformanceTuner.fng) the description of the looked-at level.
+    if (const int blurb = find_named(player, "UpgradeBlurb"); blurb >= 0)
+        player.set_label(blurb, upgrade_blurb_hash(path(), level_));
 }
 
 }  // namespace nfsu::frontend

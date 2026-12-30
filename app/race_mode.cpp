@@ -453,6 +453,16 @@ ChaseTarget RaceSession::camera_target(size_t player) const {
     return target;
 }
 
+bool RaceSession::request_close() {
+    if (post_) {
+        post_->request_quit();
+        return true;
+    }
+    if (!paused_) pause();
+    if (pause_) pause_->request_quit();
+    return true;
+}
+
 void RaceSession::choose_camera(size_t player, const GameOptions& o) {
     ChaseCamera& chase = *views_[player].chase;
     chase.set_pov(o.drive_camera);

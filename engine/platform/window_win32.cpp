@@ -389,7 +389,10 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             update_capture();
             return 0;
         case WM_CLOSE:
-            DestroyWindow(hwnd_);
+            if (spectator_ || background_mode())
+                DestroyWindow(hwnd_);
+            else
+                close_requested_ = true;
             return 0;
         case WM_DESTROY:
             if (captured_) ClipCursor(nullptr);

@@ -183,11 +183,47 @@ void MovieMode::update(float dt) {
     }
 }
 
+void MovieMode::canvas_size(const std::string& name, int& width, int& height) {
+    // LS_THXMovie.fng: thx_logo type 7, size 640 x 512, position (0, 0) in the 640 x 480 FEng screen.
+    bool thx = name.size() == 8;
+    if (thx) {
+        static constexpr const char* kName = "thx_logo";
+        for (size_t i = 0; i < 8; ++i) {
+            char c = name[i];
+            if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+            if (c != kName[i]) {
+                thx = false;
+                break;
+            }
+        }
+    }
+    width = 640;
+    height = thx ? 512 : 480;
+}
+
 void MovieMode::draw() {
     if (!surface_ || !player_ || !player_->frame()) return;
     // Ohne Ganzzahlregel: beim Film darf nichts über den Rand ragen, und die Quelle ist ohnehin gestreckt.
     const ScreenRect screen = ui_rect(ctx_.device.width(), ctx_.device.height(), false);
-    surface_->draw(screen);
+    int cw = 640, ch = 480;
+    if (next_ > 0 && next_ - 1 < names_.size()) canvas_size(names_[next_ - 1], cw, ch);
+    ScreenRect target = screen;
+    if (cw != kVirtualWidth || ch != kVirtualHeight) {
+        const float sx = screen.w / float(kVirtualWidth), sy = screen.h / float(kVirtualHeight);
+        // FEng object at position (0, 0) (centre of the screen), sized cw x ch.
+        target.x = screen.x + (float(kVirtualWidth) * 0.5f - float(cw) * 0.5f) * sx;
+        target.y = screen.y + (float(kVirtualHeight) * 0.5f - float(ch) * 0.5f) * sy;
+        target.w = float(cw) * sx;
+        target.h = float(ch) * sy;
+        // The 640 x 512 object projects 16 virtual pixels above and below the 640 x 480 viewport; clip it there.
+        GfxDevice* device = ctx_.device.get();
+        device->set_scissor(int(screen.x), int(screen.y), int(screen.w), int(screen.h));
+        device->set_scissor_enabled(true);
+        surface_->draw(target);
+        device->set_scissor_enabled(false);
+    } else {
+        surface_->draw(target);
+    }
     if (subtitled_) subtitles_->draw(screen);
 }
 

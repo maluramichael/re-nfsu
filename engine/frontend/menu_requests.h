@@ -37,7 +37,19 @@ struct RaceRequest {
 };
 
 // Question with OK and Cancel (GenericDialog.fng), focus on Cancel.
-enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave, Series, PerformancePart, Options };
+enum class Question {
+    None,
+    DeleteProfile,
+    LogOut,
+    Quit,
+    Garage,
+    Reward,
+    LoadSave,
+    Series,
+    PerformancePart,
+    Options,
+    DriverProfile
+};
 
 // Sound the menu asks for (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); the app plays it.
 using UiSound = MenuSound;

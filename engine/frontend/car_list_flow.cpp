@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/hash.h"
+#include "frontend/car_names.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/front_end_flow.h"
@@ -163,11 +164,28 @@ void FrontEndFlow::show_car() {
         IconList makers;
         for (const size_t i : choosable_) {
             if (i == car_index_) makers.selected = makers.textures.size();
-            makers.textures.push_back(feng_hash("CARSELECT_MANUFACTURER_" + cars_[i].maker));
+            makers.textures.push_back(
+                feng_hash("CARSELECT_MANUFACTURER_" + car_manufacturer_name(cars_[i].maker, cars_[i].name)));
             makers.still.push_back(cars_[i].still);
         }
         show_thumbs(*player_, names, makers);
-        player_->set_texture(object("SecondaryCarLogo"), feng_hash("SECONDARY_LOGO_" + car()));
+        player_->set_texture(object("SecondaryCarLogo"), secondary_logo_hash(car()));
+        // GetCarManufacturerNameHash 0x4c6970: the prompt object names the maker, "Honda" for the INTEGRA in
+        // Europe instead of Acura.
+        if (!cars_.empty()) {
+            const MenuCar& shown = cars_[car_index_];
+            const int maker = object("SelectCar");
+            if (maker >= 0) player_->set_label(maker, car_manufacturer_name_hash(shown.maker, shown.name));
+        }
+    }
+    // Every tuner car of CUSTOMIZE RIDE keeps its own performance levels.
+    if ((screen_ == Screen::CarSelect || screen_ == Screen::RideSelect) && car_kind() == MenuCarKind::Customizable) {
+        if (const Career* c = career_.career()) {
+            levels_ = {};
+            const auto stored = c->garage().ride_levels.find(car());
+            if (stored != c->garage().ride_levels.end())
+                for (size_t i = 0; i < levels_.size(); ++i) levels_[i] = int(stored->second[i]);
+        }
     }
     if (screen_ == Screen::CarSelect && bar_) update_bar();
     if (screen_ == Screen::UgChooseCar && !cars_.empty()) {

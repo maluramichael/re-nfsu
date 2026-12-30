@@ -113,6 +113,7 @@ public:
 
 private:
     ShopItem item(const CarPart& part) const;
+    int fitted_level(int path) const;
 
     const CarPartDatabase& db_;
     const CarTypeInfo& car_;

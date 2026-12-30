@@ -149,6 +149,9 @@ FrontEndFlow FrontEndFlow::load(const std::string& data_dir, const std::string& 
     flow.ratings_ = std::move(ratings);
     flow.garage_.set_ratings(flow.ratings_);
     flow.options_.find_trailers(path_join(data_dir, "Movies"));
+    // FE_SKYLINE: the show car of the profile screen and the first visit of the main menu (0x417700, 0x4b2c30).
+    const std::vector<CarPreset> presets = load_car_presets(frontb);
+    if (const CarPreset* preset = find_car_preset(presets, string_hash("FE_SKYLINE"))) flow.showroom_ = *preset;
     // Startauto des Überspring-Pfads: Career::BuyCar(2) (0x4b3513..), CarTypeInfo-Index 2.
     if (int(types.size()) > kCareerStartCar)
         flow.career_start_car_ = types[kCareerStartCar].name, flow.career_start_price_ = types[kCareerStartCar].price;
@@ -212,10 +215,15 @@ std::optional<CarSlot> FrontEndFlow::tried_part() const {
 void FrontEndFlow::open_garage(const std::string& car, bool career_mode) {
     Career* c = career_.career();
     garage_career_ = career_mode;
-    if (c && garage_.open(*c, car, career_mode))
+    if (c && garage_.open(*c, car, career_mode)) {
+        if (!career_mode) {  // every car of CUSTOMIZE RIDE keeps its own performance levels (0x5047db)
+            const std::array<uint8_t, 11> stored = garage_.ride_levels(car);
+            for (size_t i = 0; i < levels_.size(); ++i) levels_[i] = int(stored[i]);
+        }
         show(Screen::Garage);
-    else
+    } else {
         log_line("Frontend: keine Garage für '%s'", car.c_str());
+    }
 }
 
 void FrontEndFlow::garage_result(GarageScreens::Result result) {
@@ -225,10 +233,36 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
             break;
         case GarageScreens::Result::Stock:
             levels_ = {};
+            if (Career* c = career_.career(); c && !garage_career_) c->garage().ride_levels.erase(garage_.car());
             garage_result(GarageScreens::Result::Stay);
             break;
+        case GarageScreens::Result::PresetLoaded: {
+            // The restored preset names the car it belongs to; switch the open garage in place and stay on the
+            // presets page, as LoadPreset 0x4e7f60 does (Redraw at the end).
+            const std::string restored = garage_.preset_car();
+            for (size_t i = 0; i < cars_.size(); ++i)
+                if (cars_[i].name == restored) {
+                    car_index_ = i;
+                    break;
+                }
+            if (garage_.switch_car(restored)) {
+                const std::array<uint8_t, 11> stored = garage_.ride_levels(restored);
+                for (size_t i = 0; i < levels_.size(); ++i) levels_[i] = int(stored[i]);
+                show(Screen::Garage);
+            } else {
+                open_garage(restored, false);
+            }
+            break;
+        }
         case GarageScreens::Result::Leave:
-            show(garage_career_ ? Screen::UgMenu : Screen::RideSelect);
+            if (garage_career_)
+                show(Screen::UgMenu);
+            else if (garage_from_car_select_) {
+                garage_from_car_select_ = false;
+                show(Screen::CarSelect);
+            } else {
+                show(Screen::RideSelect);
+            }
             break;
         case GarageScreens::Result::Changed:
             show(Screen::Garage);
@@ -247,8 +281,20 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
                     dialog_->set_label(find_named(*dialog_, "button2"), d->second);
                     dialog_->set_focus(find_named(*dialog_, "button1"));
                 }
+            } else if (d && d->question) {
+                // Two-button question in GenericDialog.fng. Question stays None like open_dialog so Accept/Back
+                // (and the autopilot) answer it with garage_.answer; OK is preselected.
+                if (const FengPackage* p = find_package(packages_, kQuestion)) {
+                    dialog_ = std::make_unique<PackagePlayer>(*p);
+                    sounds_.push_back(UiSound::Dialog);
+                    const int text = find_named(*dialog_, "message_blurb");
+                    if (text >= 0 && d->message) dialog_->set_label(text, d->message);
+                    dialog_->set_label(find_named(*dialog_, "button1"), kOkLabel);
+                    dialog_->set_label(find_named(*dialog_, "button2"), kCancelLabel);
+                    dialog_->set_focus(find_named(*dialog_, d->cancel_focus ? "button2" : "button1"));
+                }
             } else if (d) {
-                open_dialog(d->message, d->question);
+                open_dialog(d->message, false);
             }
             break;
         }
@@ -335,6 +381,13 @@ void FrontEndFlow::show(Screen screen) {
     setup_screen(screen, from);
     update_bar();
     cue_speech(name);
+    // Screen_MU_Main_PC::NotificationMessage 0x4b325a: a main menu entered without a loaded profile asks once
+    // whether to create or load one.
+    if (screen == Screen::MainMenu && profiles_.enabled() && !profiles_.has_profile() && !dialog_ &&
+        !profile_prompt_was_shown_) {
+        profile_prompt_was_shown_ = true;
+        show_driver_profile_prompt();
+    }
     // A waiting magazine comes before the hub (0x4ab640); a message (finale) goes first.
     if (screen == Screen::UgMenu && !dialog_ && career_.career()) {
         career_.career()->award_task_magazines();
@@ -351,7 +404,7 @@ void FrontEndFlow::setup_screen(Screen screen, Screen from) {
                                                     : player_->package().find_object(kQuickRaceButton));
         show_main_description();
     } else if (screen == Screen::Profile) {
-        profiles_.setup(*player_);
+        profiles_.setup(*player_, std::exchange(profile_new_selected_, false));
     } else if (screen == Screen::LoadSave) {
         load_save_.setup(*player_);
     } else if (screen == Screen::UgRank) {
@@ -447,6 +500,18 @@ std::u16string FrontEndFlow::text_of(uint32_t label) const {
     return s ? *s : std::u16string();
 }
 
+void FrontEndFlow::show_driver_profile_prompt() {
+    const FengPackage* p = find_package(packages_, kQuestion);  // GenericDialog.fng (0x6c2c24)
+    if (!p) return;
+    dialog_ = std::make_unique<PackagePlayer>(*p);
+    question_ = Question::DriverProfile;
+    sounds_.push_back(UiSound::Dialog);
+    dialog_->set_label(find_named(*dialog_, "message_blurb"), 0xa79504bc);  // "Driver Profile"
+    dialog_->set_label(find_named(*dialog_, "button1"), 0xc6ca43b1);        // "Create Profile"
+    dialog_->set_label(find_named(*dialog_, "button2"), 0x6a9b74bd);        // "Load Profile"
+    dialog_->set_focus(find_named(*dialog_, "button2"));
+}
+
 void FrontEndFlow::open_notice(uint32_t message, uint32_t button_label) {
     const FengPackage* p = find_package(packages_, kNotice);
     if (!p) return;
@@ -472,6 +537,7 @@ void FrontEndFlow::reset_career_state() {
     car_index_ = 0;
     levels_ = {};
     tuning_ = {};
+    profile_prompt_was_shown_ = false;
     mode_ = RaceMode::Circuit;
     track_entries_.clear();
     track_index_ = 0;
@@ -536,9 +602,17 @@ void FrontEndFlow::open_question(Question question, const std::u16string& text) 
 
 void FrontEndFlow::press_dialog(MenuKey key) {
     if (question_ == Question::None) {
+        if (key == MenuKey::Left || key == MenuKey::Right) {
+            if (screen_ == Screen::Garage && dialog_ && find_named(*dialog_, "button2") >= 0)
+                dialog_->set_focus(find_named(*dialog_, key == MenuKey::Left ? "button1" : "button2"));
+            return;
+        }
         if (key != MenuKey::Accept && key != MenuKey::Back) return;
+        const bool two_buttons = dialog_ && find_named(*dialog_, "button2") >= 0;
+        const bool yes =
+            key == MenuKey::Accept && (!two_buttons || dialog_->focus() != find_named(*dialog_, "button2"));
         dialog_.reset();
-        if (screen_ == Screen::Garage) garage_result(garage_.answer(key == MenuKey::Accept));
+        if (screen_ == Screen::Garage) garage_result(garage_.answer(yes));
         const bool finale = finale_dialog_;
         finale_dialog_ = false;
         if (finale) show(Screen::UgRank);
@@ -550,6 +624,7 @@ void FrontEndFlow::press_dialog(MenuKey key) {
     }
     if (key != MenuKey::Accept && key != MenuKey::Back) return;
     const bool yes = key == MenuKey::Accept && dialog_->focus() == find_named(*dialog_, "button1");
+    dialog_focus_was_create_ = yes;
     const Question question = question_;
     question_ = Question::None;
     dialog_.reset();
@@ -563,6 +638,12 @@ void FrontEndFlow::press_dialog(MenuKey key) {
     }
     if (question == Question::LoadSave) {
         load_save_result(load_save_.answer(yes, *player_));
+        return;
+    }
+    if (question == Question::DriverProfile) {
+        if (key == MenuKey::Back) return;
+        profile_new_selected_ = dialog_focus_was_create_;
+        show(Screen::Profile);
         return;
     }
     if (question == Question::Options) {
@@ -598,6 +679,7 @@ void FrontEndFlow::confirm(Question question) {
         case Question::LoadSave:
         case Question::Garage:
         case Question::Options:
+        case Question::DriverProfile:
         case Question::None:
             break;
     }
@@ -979,6 +1061,7 @@ void FrontEndFlow::accept_mode_select(uint32_t object_hash) {
         if (player_->package().objects[o].hash != object_hash) continue;
         mode_ = m;
         online_car_ = false;
+        direct_options_ = false;
         series_.clear();
         show(cars_.empty() ? after_car() : Screen::CarSelect);
         return;
@@ -1043,10 +1126,17 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             accept_track();
             break;
         case Screen::RaceOptions:  // on every row (0xc407210)
-            if (mode_ == RaceMode::SeveralTracks)
+            if (direct_options_) {
+                // Screen_MU_QuickRaceModeSelect handles 0x9089192b: the options page started from the mode list
+                // closes and the flow goes on to the car selection of that mode, not yet into the race.
+                direct_options_ = false;
+                save_ = true;
+                show(cars_.empty() ? Screen::TrackSelect : Screen::CarSelect);
+            } else if (mode_ == RaceMode::SeveralTracks) {
                 show(Screen::TrackSelect);
-            else
+            } else {
                 start_quick_race();
+            }
             break;
         case Screen::UgMenu:
         case Screen::UgMap:
@@ -1056,6 +1146,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             accept_career(object_hash);
             break;
         case Screen::RideSelect:
+            garage_from_car_select_ = false;
             open_garage(car(), false);
             break;
         case Screen::Garage:
@@ -1114,6 +1205,11 @@ void FrontEndFlow::handle_notifications() {
 
 void FrontEndFlow::ask_quit() {
     open_question(Question::Quit, text_of(kQuitQuestion));
+}
+
+void FrontEndFlow::request_window_close() {
+    if (dialog_ || typing() || capturing()) return;
+    ask_quit();
 }
 
 // Clicks on the bar (0x4e7320). While a window is open only its answers count (0x4e7600): NEXT is its button, BACK

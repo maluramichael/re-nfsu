@@ -178,13 +178,19 @@ void Window::handle_event(const void* ev) {
     }
     switch (e.type) {
         case SDL_QUIT:
-            closed_ = true;
+            if (spectator_ || background_mode())
+                closed_ = true;
+            else
+                close_requested_ = true;
             break;
         case SDL_WINDOWEVENT:
             if (e.window.windowID != id_) break;
             switch (e.window.event) {
                 case SDL_WINDOWEVENT_CLOSE:
-                    closed_ = true;
+                    if (spectator_ || background_mode())
+                        closed_ = true;
+                    else
+                        close_requested_ = true;
                     break;
                 case SDL_WINDOWEVENT_SIZE_CHANGED:
                 case SDL_WINDOWEVENT_RESIZED:
