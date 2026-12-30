@@ -179,6 +179,33 @@ NFSU_TEST(autopilot_viewing_pace) {
     check(viewer.update(film, 1.5f).key.has_value(), "Intro vor dem ersten Menü wird trotzdem übersprungen");
 }
 
+// A race without progress: he restarts it with the keys of a player, through the question of the pause menu.
+NFSU_TEST_DATA(autopilot_restarts_through_pause) {
+    const Fpu24 fpu;
+    RaceSetup setup;
+    setup.track_id = 1001;
+    RaceSimulation sim(game_dir, setup);
+    for (int i = 0; i < 60 * 30 && sim.race().state() != RaceState::Running; ++i) sim.update(1.0f / 60);
+    const LanguageTable language = LanguageTable::load(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
+    Settings settings;
+    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, false);
+    autopilot::Autopilot pilot{autopilot::Settings{}};
+    autopilot::Scene scene;
+    scene.race = &sim;
+    for (int s = 0; s < 200 && !scene.pause; ++s)  // the simulation stands still, so the car makes no progress
+        if (pilot.update(scene, 1.0f).escape) scene.pause = &menu;
+    check(scene.pause != nullptr, "he pauses the race that does not go on");
+    PauseAction action = PauseAction::None;
+    for (int i = 0; i < 20 && action == PauseAction::None; ++i) {
+        const autopilot::Input in = pilot.update(scene, 0.5f);
+        if (in.key) menu.press(*in.key);
+        if (in.escape) menu.escape();
+        menu.update(500);
+        action = menu.take_action();
+    }
+    check(action == PauseAction::Restart && pilot.tally().repeated == 1, "and restarts it");
+}
+
 namespace {
 
 enum class Way { Forward, Backward };

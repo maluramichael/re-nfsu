@@ -42,7 +42,10 @@ private:
     int lit_ = -1;
 };
 
-// "QUIT TO WINDOWS ?" with Cancel chosen, as QUIT of the bar opens it (GenericDialog.fng, 0x4e7320).
+// A question with OK and Cancel, Cancel chosen (Speed.exe 1.4, 0x4dc7c0). dialog: GenericDialog.fng or
+// MU_PauseConfirm.fng, message: hash of the text.
+std::unique_ptr<PackagePlayer> ask(const FengPackage& dialog, uint32_t message);
+// "QUIT TO WINDOWS ?", as QUIT of the bar opens it (GenericDialog.fng, 0x4e7320).
 std::unique_ptr<PackagePlayer> quit_question(const FengPackage& dialog);
 // Left and right choose the answer; true when the key was one of them.
 bool choose_answer(PackagePlayer& question, MenuKey key);

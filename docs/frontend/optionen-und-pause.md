@@ -102,6 +102,20 @@ Neue Schlüssel in `nfsu.ini` (und damit Felder im Launcher): `hud_gauges`, `hud
 
 Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine Ebene zurück. Escape und die belegte Pausetaste gehen auch eine Ebene zurück und setzen auf der Liste das Rennen fort. Auf der Liste selbst tut die Rücktaste nichts, weil sie im laufenden Rennen das Rennen verlässt. `-keys` wirkt jetzt auch im Rennen: `pause` hält an, die übrigen Menütasten gehen ins Pausemenü.
 
+### Question before Restart and Leave Race (NFS-7645)
+
+Speed.exe 1.4: only these two rows ask, Resume Race (0x4cdc40) and Options (0x4cdca0) do not. Restart (0x4cdcf0) and Leave Race (0x4cddb0) open `MU_PauseConfirm.fng` (from `INGAMEB.BUN`) with the same window class as `GenericDialog.fng` (0x4dc6e0, 0x4dc7c0): a text, OK and Cancel, Cancel chosen at first. OK sends the action back to the list (0x4cd7b0), Cancel and Escape (0x4dc840) only close the window.
+
+| Row | When | Text |
+|---|---|---|
+| Restart | one player | "Restart Race? Restarting causes you to lose any style points earned during this race. Continue?" (0xe1a57d51) |
+| Leave Race | tournament of the career that is not won yet (0x5a2f10) | "Quit Tournament? Quitting a tournament causes you to lose your tournament progress. Continue?" (0x0a1048ab) |
+| Leave Race | several tracks of the quick race (`[0x777cb8]` = 4) | "Quit Tournament" (0x5fca71b2) |
+| Leave Race | free run | "Quit Race?" (0x7e9ccc8f) |
+| Leave Race | every other race | "Quitting out of a race counts as a loss in your stats. Would you like to continue?" (0x7d11e4d1) |
+
+Not built: with two players on one screen Restart asks only "Restart Race?" (0xb6583410), and online Leave Race asks "Quit Race?" unless a flag of the connection is set (0x438a60, presumably a ranked game). Both show the common texts here.
+
 ### Ergebnis
 
 `frontend/race_results` baut die Zeilen aus der Simulation (Zeit, Abstand, beste Runde, Driftpunkte) und führt die Seiten Ergebnis, Drag-Statistik, Gesamtwertung und `PostRaceMenu`. `app/post_race` trägt nur die Etappe ein und macht aus dem Ausgang den Moduswechsel.
@@ -114,7 +128,6 @@ Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine
 - **Stability Control in the pause menu:** the row handler 0x4beec0 always writes 1 (Off) to the car, whatever the row shows. That looks like a bug of the original; here the car gets the value shown.
 - **Shift Assist:** the PC version 1.4 has the row and its code, but cannot reach them: in a drag race 0x4c1dc0 only shows the row "Damage" (0x78a336, `../module-drag.md` 5a). No key of the original works the clutch either. Here the row is shown, and the clutch has a key of its own, X (`bind_clutch`).
 - Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben fünf.
-- Das Original fragt vor Restart und Leave Race nach (`MU_PauseConfirm.fng`), hier nicht.
 - Hinter der Tastenbelegung wird die Rennanzeige nicht gezeichnet (eigene Wahl: die Pakete dunkeln nichts ab).
 
 ### Prüfung

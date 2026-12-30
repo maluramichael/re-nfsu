@@ -19,16 +19,35 @@ constexpr uint32_t kListLabels[4] = {0xf6601088, 0x80833fc2, 0xb34993c9, 0x2086f
 constexpr const char* kList = "MU_Pause_PC.fng";
 constexpr const char* kDialog = "GenericOKDialog.fng";
 constexpr const char* kQuestion = "GenericDialog.fng";
+constexpr const char* kConfirm = "MU_PauseConfirm.fng";
 constexpr const char* kMenubar = "PC_menubar.fng";
+
+// Texts of the questions. Restart: 0x4cdcf0, the same in every race of one player. Leave Race: 0x4cddb0.
+constexpr uint32_t kAskRestart = 0xe1a57d51;  // "Restart Race? Restarting causes you to lose any style points ..."
+uint32_t leave_text(LeaveCost cost) {
+    switch (cost) {
+        case LeaveCost::Nothing:
+            return 0x7e9ccc8f;  // "Quit Race?"
+        case LeaveCost::Tournament:
+            return 0x0a1048ab;  // "Quit Tournament? Quitting a tournament causes you to lose your tournament progress.
+                                // ..."
+        case LeaveCost::Series:
+            return 0x5fca71b2;  // "Quit Tournament"
+        case LeaveCost::Loss:
+            break;
+    }
+    return 0x7d11e4d1;  // "Quitting out of a race counts as a loss in your stats. ..."
+}
 
 struct PackageSource {
     const char* file;
-    const char* names[4];
+    const char* names[5];
 };
 constexpr PackageSource kSources[] = {
-    {"Global\\INGAMEB.BUN", {"MU_Pause_PC.fng", "MU_PauseOptionsSelector.fng", "MU_PauseOptions_PC.fng", kMenubar}},
-    {"FrontEnd\\FrontB.lzc", {"PC_keyboard_config.fng", "PC_joypad_config.fng", nullptr, nullptr}},
-    {"Global\\GLOBALB.BUN", {kDialog, kQuestion, nullptr, nullptr}},
+    {"Global\\INGAMEB.BUN",
+     {"MU_Pause_PC.fng", "MU_PauseOptionsSelector.fng", "MU_PauseOptions_PC.fng", kMenubar, kConfirm}},
+    {"FrontEnd\\FrontB.lzc", {"PC_keyboard_config.fng", "PC_joypad_config.fng"}},
+    {"Global\\GLOBALB.BUN", {kDialog, kQuestion}},
 };
 
 }  // namespace
@@ -47,6 +66,10 @@ RaceOptionEffects changed_options(const GameOptions& a, const GameOptions& b) {
             a.drag_track_line != b.drag_track_line;
     e.bindings = !(a.bindings == b.bindings && a.second_bindings == b.second_bindings);
     return e;
+}
+
+LeaveCost leave_cost(const CareerRun& career) {
+    return career.is_tournament() && !career.player_won() ? LeaveCost::Tournament : LeaveCost::Loss;
 }
 
 std::vector<FengPackage> PauseMenu::load_packages(const std::string& data_dir) {
@@ -107,7 +130,7 @@ void PauseMenu::show(Screen screen) {
 }
 
 void PauseMenu::open_dialog(uint32_t message) {
-    quitting_ = false;
+    asked_ = PauseAction::None;
     dialog_ = std::make_unique<PackagePlayer>(require(kDialog));
     sounds_.push_back(UiSound::Dialog);
     const int text = find_named(*dialog_, "message_blurb");
@@ -117,28 +140,32 @@ void PauseMenu::open_dialog(uint32_t message) {
     dialog_->set_focus(button);
 }
 
-// QUIT of the bar: "QUIT TO WINDOWS ?" with Cancel chosen (0x4e7320).
-void PauseMenu::ask_quit() {
-    dialog_ = quit_question(require(kQuestion));
-    quitting_ = true;
+// Quit is QUIT of the bar. Restart and Leave Race ask in a window of their own; OK sends the action to the list
+// (0x4cd7b0), Cancel and Escape only close the window.
+void PauseMenu::ask_before(PauseAction action) {
+    if (action == PauseAction::Quit)
+        dialog_ = quit_question(require(kQuestion));
+    else
+        dialog_ = ask(require(kConfirm), action == PauseAction::Restart ? kAskRestart : leave_text(leave_cost_));
+    asked_ = action;
     sounds_.push_back(UiSound::Dialog);
 }
 
 void PauseMenu::press_dialog(MenuKey key) {
-    if (quitting_ && choose_answer(*dialog_, key)) {
+    if (asked_ != PauseAction::None && choose_answer(*dialog_, key)) {
         sounds_.push_back(static_cast<UiSound>(key));
         return;
     }
     if (key != MenuKey::Accept && key != MenuKey::Back) return;
-    if (quitting_ && key == MenuKey::Accept && answer_is_ok(*dialog_)) action_ = PauseAction::Quit;
-    quitting_ = false;
+    if (asked_ != PauseAction::None && key == MenuKey::Accept && answer_is_ok(*dialog_)) action_ = asked_;
+    asked_ = PauseAction::None;
     dialog_.reset();
     sounds_.push_back(key == MenuKey::Accept ? UiSound::Select : UiSound::Back);
 }
 
 void PauseMenu::press_bar(BarAction action) {
     if (action == BarAction::Back) press(MenuKey::Back);
-    if (action == BarAction::Quit && !dialog_ && !capturing()) ask_quit();
+    if (action == BarAction::Quit && !dialog_ && !capturing()) ask_before(PauseAction::Quit);
     if (action == BarAction::Extra && !dialog_) press(MenuKey::Customize);
 }
 
@@ -168,7 +195,7 @@ void PauseMenu::press(MenuKey key) {
         return;
     }
     if (key == MenuKey::Quit) {
-        if (bar_ && !capturing()) ask_quit();
+        if (bar_ && !capturing()) ask_before(PauseAction::Quit);
         return;
     }
     const bool arrow = key == MenuKey::Up || key == MenuKey::Down || key == MenuKey::Left || key == MenuKey::Right;
@@ -199,12 +226,12 @@ void PauseMenu::press(MenuKey key) {
     if (choice == "OptionName_1") {
         action_ = PauseAction::Resume;
     } else if (choice == "OptionName_2") {
-        action_ = PauseAction::Restart;
+        ask_before(PauseAction::Restart);
     } else if (choice == "OptionName_3") {
         options_.reset();
         show(Screen::Options);
     } else if (choice == "OptionName_4") {
-        action_ = PauseAction::Leave;
+        ask_before(PauseAction::Leave);
     }
 }
 

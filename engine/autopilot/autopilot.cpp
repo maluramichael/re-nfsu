@@ -208,15 +208,17 @@ Input Autopilot::pause(const Scene& scene) {
     if (wait_ > 0) return {};
     wait_ = kKeyPause;
     if (!restarting_) return {std::nullopt, true};  // Escape: weiter
-    const frontend::PackagePlayer& page = scene.pause->player();
-    const int focus = page.focus();
-    if (focus >= 0 && page.package().objects[size_t(focus)].name == "OptionName_2") {
+    if (const frontend::PackagePlayer* question = scene.pause->dialog()) {
+        if (!frontend::answer_is_ok(*question)) return {MenuKey::Left};
         ++attempt_;
         ++tally_.repeated;
         restarting_ = false;
         return {MenuKey::Accept};
     }
-    return {MenuKey::Down};
+    const frontend::PackagePlayer& page = scene.pause->player();
+    const int focus = page.focus();
+    const bool on_restart = focus >= 0 && page.package().objects[size_t(focus)].name == "OptionName_2";
+    return {on_restart ? MenuKey::Accept : MenuKey::Down};
 }
 
 Input Autopilot::results(const Scene& scene) {

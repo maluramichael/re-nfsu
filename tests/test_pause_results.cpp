@@ -60,6 +60,13 @@ void press(PauseMenu& menu, MenuKey key, int times = 1) {
     }
 }
 
+// The chosen row and OK in its question.
+void confirm(PauseMenu& menu) {
+    press(menu, MenuKey::Accept);
+    press(menu, MenuKey::Left);
+    press(menu, MenuKey::Accept);
+}
+
 void escape(PauseMenu& menu) {
     menu.escape();
     menu.update(100);
@@ -352,10 +359,10 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(menu, MenuKey::Accept);
     check(menu.take_action() == PauseAction::Resume && menu.take_action() == PauseAction::None, "Resume Race");
     press(menu, MenuKey::Down);
-    press(menu, MenuKey::Accept);
+    confirm(menu);
     check(menu.take_action() == PauseAction::Restart, "Restart");
     press(menu, MenuKey::Down, 2);
-    press(menu, MenuKey::Accept);
+    confirm(menu);
     check(menu.take_action() == PauseAction::Leave, "Leave Race");
     press(menu, MenuKey::Back);
     check(menu.take_action() == PauseAction::None, "die Rücktaste tut auf der Liste nichts");
@@ -490,6 +497,35 @@ NFSU_TEST_DATA(pause_menu_flow) {
     check(loaded.options.volume == settings.options.volume && loaded.options.bindings == settings.options.bindings &&
               loaded.options.manual_transmission && loaded.options.drive_camera == 1 && !loaded.options.hud_position,
           "Rundlauf über nfsu.ini");
+}
+
+// 0x4cdcf0 and 0x4cddb0: MU_PauseConfirm.fng asks with Cancel chosen, Cancel and Escape go back to the list.
+NFSU_TEST_DATA(pause_menu_asks_first) {
+    const LanguageTable language = english(game_dir);
+    Settings settings;
+    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, false);
+    const auto asks = [&](LeaveCost cost, uint32_t text) {
+        menu.set_leave_cost(cost);
+        press(menu, MenuKey::Accept);
+        const PackagePlayer* q = menu.dialog();
+        check(q && q->package().name == "MU_PauseConfirm.fng" && menu.take_action() == PauseAction::None, "it asks");
+        if (!q) return;
+        check(q->state(size_t(object(*q, "message_blurb"))).label_hash == text && language.find(text), "its text");
+        check(focused(*q) == "button2", "Cancel is chosen");
+    };
+    for (const char* row : {"OptionName_2", "OptionName_4"}) {
+        while (focused(menu.player()) != row) press(menu, MenuKey::Down);
+        const uint32_t text = std::string(row) == "OptionName_2" ? 0xe1a57d51 : 0x7d11e4d1;
+        asks(LeaveCost::Loss, text);
+        press(menu, MenuKey::Accept);
+        check(!menu.dialog() && menu.take_action() == PauseAction::None && focused(menu.player()) == row, "Cancel");
+        asks(LeaveCost::Loss, text);
+        escape(menu);
+        check(!menu.dialog() && menu.take_action() == PauseAction::None, "Escape means no");
+    }
+    const std::pair<LeaveCost, uint32_t> others[] = {
+        {LeaveCost::Nothing, 0x7e9ccc8f}, {LeaveCost::Series, 0x5fca71b2}, {leave_cost(tournament()), 0x0a1048ab}};
+    for (const auto& [cost, text] : others) asks(cost, text), escape(menu);
 }
 
 NFSU_TEST_DATA(pause_menu_drag) {

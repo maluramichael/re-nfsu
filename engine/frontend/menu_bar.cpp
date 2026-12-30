@@ -114,13 +114,17 @@ std::optional<BarAction> MenuBar::point(const MenuMouse& mouse) {
     return kEntries[hit].action;
 }
 
-std::unique_ptr<PackagePlayer> quit_question(const FengPackage& dialog) {
+std::unique_ptr<PackagePlayer> ask(const FengPackage& dialog, uint32_t message) {
     auto out = std::make_unique<PackagePlayer>(dialog);
-    out->set_label(find_named(*out, "message_blurb"), 0xfd61c7e0);
+    out->set_label(find_named(*out, "message_blurb"), message);
     out->set_label(find_named(*out, "button1"), 0x639);       // "OK"
     out->set_label(find_named(*out, "button2"), 0x541389e5);  // "Cancel"
     out->set_focus(find_named(*out, "button2"));
     return out;
+}
+
+std::unique_ptr<PackagePlayer> quit_question(const FengPackage& dialog) {
+    return ask(dialog, 0xfd61c7e0);
 }
 
 bool choose_answer(PackagePlayer& question, MenuKey key) {

@@ -394,6 +394,11 @@ void RaceSession::pause() {
             std::make_unique<frontend::PauseMenu>(frontend::PauseMenu::load_packages(ctx_.options.data_dir),
                                                   views_[0].hud->language(), ctx_.settings, sim_->drag() != nullptr);
     pause_->open();
+    const CareerRun* career = request_.career && ctx_.career ? ctx_.career->run.get() : nullptr;
+    pause_->set_leave_cost(career                           ? frontend::leave_cost(*career)
+                           : request_.series                ? frontend::LeaveCost::Series
+                           : sim_->race().config().free_run ? frontend::LeaveCost::Nothing
+                                                            : frontend::LeaveCost::Loss);
     pause_->set_mirror_row(!split() && !is_chase_pov(views_[0].chase->pov()));
     menu_input_.sync(ctx_.window);
     ctx_.window.take_mouse();  // clicks during the race are not meant for the menu

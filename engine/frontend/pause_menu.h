@@ -9,10 +9,20 @@
 
 #include "frontend/front_end_flow.h"  // UiSound
 #include "frontend/options_screens.h"
+#include "game/career_run.h"
 
 namespace nfsu::frontend {
 
 enum class PauseAction { None, Resume, Restart, Leave, Quit };
+
+// What the player loses by leaving, it chooses the text of the question before Leave Race (0x4cddb0).
+enum class LeaveCost {
+    Loss,        // an ordinary race
+    Nothing,     // free run
+    Tournament,  // of the career
+    Series       // several tracks of the quick race
+};
+LeaveCost leave_cost(const CareerRun& career);
 
 // Was sich an den Einstellungen geändert hat und im laufenden Rennen neu gesetzt werden muss. Die Tachoeinheit liest
 // die Anzeige jedes Bild selbst.
@@ -60,6 +70,7 @@ public:
     // Tastenbelegung (wie FrontEndFlow, für MenuInput).
     bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
     const OptionsScreens& options() const { return options_; }
+    void set_leave_cost(LeaveCost cost) { leave_cost_ = cost; }
     void set_mirror_row(bool shown) { options_.set_mirror_row(shown); }
     void capture_key(int virtual_key) { options_.capture_key(virtual_key, *player_); }
     void capture_joy(const JoyInput& input) { options_.capture_joy(input, *player_); }
@@ -75,7 +86,7 @@ private:
     void show_list(const char* focus);
     void show(Screen screen);
     void open_dialog(uint32_t message);
-    void ask_quit();
+    void ask_before(PauseAction action);
     void press_dialog(MenuKey key);
     void press_bar(BarAction action);
     const FengPackage& require(const char* name) const;
@@ -87,7 +98,8 @@ private:
     std::optional<Screen> screen_;  // nullopt: die Liste
     std::unique_ptr<PackagePlayer> player_;
     std::unique_ptr<PackagePlayer> dialog_;
-    bool quitting_ = false;  // the open window is "QUIT TO WINDOWS ?"
+    PauseAction asked_ = PauseAction::None;  // what OK in the open question does, None: the window only reports
+    LeaveCost leave_cost_ = LeaveCost::Loss;
     std::unique_ptr<MenuBar> bar_;
     GameOptions applied_;
     PauseAction action_ = PauseAction::None;
