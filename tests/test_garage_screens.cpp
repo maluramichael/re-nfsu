@@ -265,6 +265,43 @@ NFSU_TEST_DATA(garage_all_parts_assemble) {
 }
 
 // Tönung ändert das Scheibenmaterial, Neon bringt Textur und Farbe mit.
+// The road behind the menu slows to 1 km/h on these pages only (Speed.exe 1.4, 0x50cd34 and 0x4dabc3).
+NFSU_TEST_DATA(garage_choosing_rims) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    check(!flow.choosing_rims(), "not in the main menu");
+    open_career_garage(flow);
+    c.win_event(1, 1);  // prize money for the rims
+    auto expect = [&](const char* package, bool rims) {
+        const std::string open = flow.garage().package();
+        check(open == package && flow.choosing_rims() == rims, std::string(package) + ", open is " + open);
+    };
+    press(flow, {MenuKey::Accept, MenuKey::Accept});
+    expect("MU_GaragePartsCategoryVisual.fng", false);
+
+    press(flow, {MenuKey::Back, MenuKey::Right});
+    check(!flow.choosing_rims(), "the entry Rims alone does not count");
+    press(flow, {MenuKey::Accept});
+    expect("MU_GarageRimsBrandBrowser.fng", true);
+    press(flow, {MenuKey::Accept, MenuKey::Right});
+    expect("MU_GaragePartsBrowser.fng", true);
+    press(flow, {MenuKey::Accept, MenuKey::Accept});  // buy them: stock rims cannot be painted
+    check(part_choice(c.garage().career, uint8_t(CarSlot::Wheel)) != 0, "rims bought");
+
+    press(flow, {MenuKey::Back, MenuKey::Back});
+    check(!flow.choosing_rims(), "back on the page of the categories");
+    press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Accept, MenuKey::Accept});
+    expect("PC_ColorPicker.fng", false);  // paint of the body
+    press(flow, {MenuKey::Back, MenuKey::Right});
+    expect("MU_GaragePaintMod.fng", false);
+    press(flow, {MenuKey::Accept});
+    expect("PC_ColorPicker.fng", true);  // paint of the rims
+    press(flow, {MenuKey::Back});
+    expect("MU_GaragePaintMod.fng", false);
+}
+
 NFSU_TEST_DATA(garage_tint_and_neon) {
     Career c = load_career(game_dir);
     const CarCatalog catalog(game_dir);

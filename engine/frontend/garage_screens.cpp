@@ -630,6 +630,13 @@ GarageView GarageScreens::view() const {
     }
 }
 
+bool GarageScreens::choosing_rims() const {
+    if (pages_.empty()) return false;
+    const Page& p = pages_.back();
+    return p.kind == Kind::RimBrands || (p.kind == Kind::Parts && p.category == PartCategory::Rims) ||
+           (p.kind == Kind::Paint && p.vinyl_layer < 0 && p.area == PaintArea::Rims);
+}
+
 void GarageScreens::show_list(PackagePlayer& page, const LanguageTable& language) {
     const std::vector<Entry> list = entries();
     const size_t at = std::min(pages_.back().index, list.empty() ? 0 : list.size() - 1);

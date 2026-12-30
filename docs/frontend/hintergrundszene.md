@@ -7,7 +7,7 @@ Im Hauptmenü und in der Autowahl fährt das Auto durch einen Tunnel (`engine/sc
 - **Daten:** Solids `TRFE_ROAD02_A` und `TRFE_ROAD02_02_A` bis `_09_A` (ein Segment, 100 m lang, gemessen), `SKYDOME` aus `FrontEnd/FrontB.lzc`; Texturen und Texturrecords (Alphatest, Mischen) aus `FrontEnd/Road_Segment.bin`. Die Suffixe sind eigene Modelle je Durchgang: `_A` Hauptansicht, `_Z` nasse Straße (gespiegelt), `_Y` Umgebungskarte des Autos (Init 0x4ada60, belegt).
 - **Texturen außerhalb von Road_Segment.bin (06.12.2026):** Das Spiel sucht in allen geladenen Paketen (Solid_ResolveTextures 0x53f9b0, Texture_FindByHash 0x5461c0). `HEADLIGHTGLOW`, der Lichtschein an den Pfeilern in `TRFE_ROAD02_03_A`, liegt in `Global/GLOBALB.BUN` (Mischart 2, additiv). Ein Hash (0xc2456b43, sechs Dreiecke) steht in keinem Paket: dafür nimmt das Spiel `DEFAULTALPHA` (0x735514), eine vollständig durchsichtige Textur. Vorher zeichnete die Engine beide mit ihrer weißen Ersatztextur deckend, das waren die beigen Vierecke an der Decke.
 - **Straße:** fünf Segmente bei x = 200 - (Weg mod 100) - k * 100, z = 0,291, Schleife 200 m; das Auto steht bei x = 0 mit der Front nach +x (0x4ae530, 0x4ae650, belegt).
-- **Tempo:** Ziel 50 km/h im Hauptmenü, 20 in Garage und Autowahl, 1 in Felgen- und Lackwahl; Annäherung 10 km/h je Sekunde; Pendeln ±(2 sin(0,125 t + 51) + 3 sin(0,2 t + 117)) km/h, ab 20 km/h voll, unter 5 km/h aus (0x4ae222..0x4ae381, belegt).
+- **Tempo:** Ziel 50 km/h im Hauptmenü, 20 in Garage und Autowahl, 1 in der Felgenwahl (siehe unten); Annäherung 10 km/h je Sekunde; Pendeln ±(2 sin(0,125 t + 51) + 3 sin(0,2 t + 117)) km/h, ab 20 km/h voll, unter 5 km/h aus (0x4ae222..0x4ae381, belegt).
 - **Kamera** (`SelectCarCameraMover` 0x486c80, Update 0x4870c0, Matrixkette 0x487680): Parametersatz Elevation, Gier, Abstand, Roll, Sichtwinkel (horizontal), Versatz, Ziel. Hauptmenü fest auf Preset 0 (87,239°, 223,068°, 3,19, Roll 6,626°, 68,466°), Autowahl auf dem Standard-Orbit (93°, 115°, 6, 45°, Ziel (0, 0, 0,75)). Übergang kosinusförmig, Dauer (|dElevation| + |dGier| + 2 |dSichtwinkel|) * 0,0055 s, mindestens 0,3 s (belegt). Augenposition eye = Rz(-Gier) * Rx(-Elevation) * (-Versatz - (0, 0, Abstand)): Deutung vermutet; die Blickrichtung der Autowahl (schräg von hinten links) passt zum Vergleichsbild `docs/media/garage.png` im Klon.
 - **Auto:** im Hauptmenü der SKYLINE (Original: FE_SKYLINE mit DUMMY_SKIN1/DUMMY_WHEEL1), in der Autowahl das gewählte Auto; z = Bodenabstand + 0,02, Räder drehen mit dem Straßenweg (Radius hier fest 0,32 m).
 - **Kein Nebel** im Frontend (die Werte werden berechnet, aber nie gelesen).
@@ -24,3 +24,17 @@ Im Hauptmenü und in der Autowahl fährt das Auto durch einen Tunnel (`engine/sc
 - **Cameras per category:** front, rear, side, hood, roof, spoiler, wheel, exhaust and headlight views in `MenuMode::camera_goal`, already on the highlighted category. The angles are our own; the original takes them from a table by part type (0x6fb0b0) that is not copied into this repository.
 - **Tests:** `fe_scene_car_swap`, `fe_scene_wet_road` (mirror image on the road only), `fe_scene_flares` (tail light, ceiling lamp seen from below), `fe_scene_environment` (cube faces).
 - **Not rebuilt:** the light streak pass of the highest graphics level, `PLATFORM` in the Underground magazine screen, the 120 s idle threshold.
+
+## Target speed of the road
+
+Card NFS-7648, read in the disassembly of an own copy of Speed.exe 1.4, not watched in the running original. The road keeps its target speed until a screen sets another one. Only five places do:
+
+| Place | Target |
+|---|---|
+| Change between main menu and car view (0x4b14e0) | 50 or 20 km/h |
+| The visual page of the garage opens (0x505c29) | 20 km/h |
+| The page of the rim brands opens (0x50cd34) | 1 km/h |
+| The colour table opens (0x4dabc3), only for the paint of the rims (entry 3 of the visual page, area 4 of the paint menu) | 1 km/h |
+| The colour table closes (0x4dae41) | 20 km/h |
+
+The list of rims of a brand sets nothing, so it keeps the 1 km/h of the brands. The paint of the body, the spoiler and the other areas and the colours of vinyls stay at 20 km/h. Here `GarageScreens::choosing_rims` answers it from the open page, and `MenuMode::update_car` sets the target. Test: `garage_choosing_rims`.

@@ -228,7 +228,6 @@ The rebuild keeps the hashes in `Garage::brands` and in the optional line `brand
 - **Wide body and all parts of level 4:** built, they come from TJ and Samantha ([frontend/reward-screens.md](frontend/reward-screens.md)).
 - CUSTOMIZE RIDE hat im Original am Knoten auch Performance und Presets (0x504be0); hier nur Visual, die Leistung wählt weiter die Übersicht der Autowahl (Taste C).
 - "Presets", der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
-- Die Straße bremst in Felgen- und Farbwahl nicht auf 1 km/h ab.
 
 ## Ends of the lists, and the way back
 
