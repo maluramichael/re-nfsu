@@ -39,6 +39,7 @@ Input | Keyboard, focus loss releases keys | display_alt_enter_and_keys,player_i
 Input | Wheel and gamepad (DirectInput 8) | input_joystick_mapping
 Input | Gamepad vibration and force feedback | force_feedback_signals,pause_menu_flow
 Input | Centring spring of a wheel in the menus | force_feedback_menu_spring
+Input | Force feedback on wheels under macOS and Linux (SDL_Haptic) | force_feedback_effects
 Interface | Main menu and quick race flow | frontend_package_main,frontend_navigation
 Interface | Text without artefacts | frontend_glyph_uv
 Interface | Animated car on the road behind the menu | fe_scene_camera_and_motion,fe_scene_render
