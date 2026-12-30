@@ -1275,6 +1275,12 @@ static std::optional<MenuKey> point_row(const MenuMouse& mouse, const PackagePla
     return mouse.over(page, "mouse_over_select") ? std::optional(MenuKey::Accept) : std::nullopt;
 }
 
+// The hint "[T] Play ... Tutorial" beside drag and drift takes a click too (0x4b7dd0).
+static bool clicked_tutorial(const MenuMouse& mouse, const PackagePlayer& page) {
+    return mouse.clicked() &&
+           (mouse.in_rect(page, "mouse_over_select_01") || mouse.in_rect(page, "mouse_over_select_02"));
+}
+
 std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
     switch (screen_) {
         case Screen::Options:
@@ -1318,10 +1324,7 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::UgReward:
             return point_reward(mouse, *player_, reward_);
         case Screen::ModeSelect:
-            // The hint "[T] Play ... Tutorial" beside drag and drift takes a click too (0x4b7dd0).
-            if (mouse.clicked() &&
-                (mouse.in_rect(*player_, "mouse_over_select_01") || mouse.in_rect(*player_, "mouse_over_select_02")))
-                return MenuKey::Tutorial;
+            if (clicked_tutorial(mouse, *player_)) return MenuKey::Tutorial;
             return point_buttons(mouse);
         case Screen::MainMenu:
         case Screen::UgMenu:
