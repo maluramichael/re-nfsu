@@ -116,8 +116,7 @@ Career | Tournaments with stage points, overall standings and next race | career
 Career | Opponents drive the preset cars, skills and rubber band of each event | career_opponent_presets
 Career | Opponent car ratings, blocking by aggression class, safety race skills | career_opponent_ratings,career_opponents_match_the_player,career_race_tunes_opponents,opponent_block_starts_and_ends,opponent_block_and_traffic,career_safety_race_skills
 Race | Quick race opponents tuned to the player's car, and they block | quick_race_tunes_opponents,quick_race_opponents_block
-# NFS-7663
-Race | Car body touches the road: roof, side and floor | -
+Race | Car body touches the road: roof, side and floor | collision_road_touch,collision_car_on_roof,collision_car_on_side,collision_car_floor
 # NFS-7666
 Race | Drag: throttle limit of the opponents from the event | -
 Career | Performance part shop, reward unlocks, tournament lock and safety races | career_rewards_and_unlocks,career_locks_and_safety_race,career_shop_and_dialog_screens

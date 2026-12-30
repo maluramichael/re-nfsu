@@ -14,7 +14,7 @@ constexpr float kCell = 0.5f;       // m between two places of a row
 constexpr float kSide = 16.0f;      // m to both sides of the route, as DragLanes
 constexpr int kCells = 65;          // 2 * kSide / kCell + 1
 constexpr float kBehind = 10.0f;    // m of grid behind the start
-constexpr float kCarRadius = 1.0f;  // sphere of the wall contact (resolve_wall_contacts)
+constexpr float kCarRadius = 1.0f;  // sphere of the wall contact (resolve_track_contacts)
 constexpr float kSphereHeight = 0.6f;
 constexpr float kStepUp = 1.0f;  // m the road may rise from one row to the next
 

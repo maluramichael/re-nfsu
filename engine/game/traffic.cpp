@@ -4,7 +4,7 @@
 #include <cmath>
 
 #include "core/sim_math.h"
-#include "game/racing_line.h"  // resolve_wall_contacts
+#include "game/racing_line.h"  // resolve_track_contacts
 #include "game/train.h"
 
 namespace nfsu {
@@ -585,7 +585,7 @@ void Traffic::roll(TrafficCar& car, float dt) {
         c.handbrake = 1;
     car.mover.update(v, hit_mover_, dt);
     v.step(c, dt);
-    resolve_wall_contacts(collision_, v, contacts_, wall_contacts_);
+    resolve_track_contacts(collision_, v, contacts_, wall_contacts_);
     car.speed = v.speed();
     car.still_for = car.speed < 0.3f ? car.still_for + dt : 0.0f;
     if (v.velocity().z < -kFallSpeed && v.wheels_on_ground() == 0) {

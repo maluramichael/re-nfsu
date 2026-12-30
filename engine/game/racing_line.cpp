@@ -322,8 +322,9 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
     return line;
 }
 
-float resolve_wall_contacts(const TrackCollision& collision, Vehicle& v, std::vector<SphereContact>& scratch,
-                            int& contacts) {
+float resolve_track_contacts(const TrackCollision& collision, Vehicle& v, std::vector<SphereContact>& scratch,
+                             int& contacts) {
+    v.meet_road(collision);
     float impact = 0;
     // Flag 2 walls only. Two passes for corners, each takes the deepest contact, because two neighbouring quads report
     // every seam (module-collision.md). The sphere around the hull only finds the polygons near the car.
@@ -471,7 +472,7 @@ void LineDriver::plan(const Vehicle& start, int start_index, float horizon) {
                     r.index = nearest_line_point(line_, r.car.position(), r.index);
                     r.car.step(follow_racing_line(line_, r.car, r.index, offset, pace), kDt);
                     int contacts = 0;
-                    const float impact = resolve_wall_contacts(collision_, r.car, scratch, contacts);
+                    const float impact = resolve_track_contacts(collision_, r.car, scratch, contacts);
                     r.penalty += 0.1f * float(contacts) + 0.5f * impact;
                     if (touches_obstacle(r.car, r.index)) r.penalty += kObstaclePenalty;
                     dead = r.car.velocity().z < -25.0f && r.car.wheels_on_ground() == 0;
@@ -537,7 +538,7 @@ void LineDriver::plan(const Vehicle& start, int start_index, float horizon) {
             plan_.push_back({c, car.position(), index});
             car.step(c, kDt);
             int contacts = 0;
-            resolve_wall_contacts(collision_, car, scratch, contacts);
+            resolve_track_contacts(collision_, car, scratch, contacts);
         }
         index = nearest_line_point(line_, car.position(), index);
     }

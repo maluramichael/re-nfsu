@@ -27,6 +27,7 @@
 #include "physics/drag_shift.h"
 #include "physics/ground.h"
 #include "physics/rigid_body.h"
+#include "physics/road_contacts.h"
 #include "physics/steering.h"
 #include "physics/vehicle_motion.h"
 #include "physics/vehicle_state.h"
@@ -49,6 +50,7 @@ inline float contact_long_accel(float ax, float ay, float yaw, Vec3 attach, Vec3
 float axle_share(float omega_a, float omega_b, bool both_in_contact, int pulse_count);
 
 class PropBody;
+class TrackCollision;
 struct BodyTouch;
 
 // The two vehicle physics of the original, car+0x28 (0x426110): the full one (PhysMov, 0x476840) and the simple one
@@ -106,6 +108,11 @@ public:
     // the wall (Contact::ResolveImpulse 0x46bae0). Without `point` the deepest points of the hull take the impulse.
     // Returns the size of the impulse (0 if the car already moves away).
     float resolve_contact(Vec3 normal, float depth, const Vec3* point = nullptr, FixedBody other = upright_wall());
+
+    // The body against the road and ceilings, right after step() and before anything else moves the car
+    // (road_contacts.cpp).
+    void meet_road(const TrackCollision& collision);
+    [[nodiscard]] float road_impulse() const { return road_impulse_; }  // the largest one of the last meet_road
 
     // Car against car: overlap of the two hulls (hull_overlap), impulse as Contact::ResolveImpulse 0x46bae0 between
     // two CarCollisionBody. True if the cars touched; impulse gets the size of the impulse (0 while they move
@@ -337,6 +344,11 @@ private:
     void pedals(const VehicleControls& c);
     void drive_frame(float dt);
     void mellow_frame(float dt);
+    void move(float dt);  // with the physics the car has now
+    void settle();        // of the full physics: parts, bump stops and forces of a new state
+    void refit_parts();   // the same with the physics the car has now
+    [[nodiscard]] BodyPose pose() const;
+    void take_road_contact(BodyPath& path, const RoadTouch& touch, rigid::ContactMaterial material);
     void frame_setup(float dt);
     void integrate(float h);
     void derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) const;
@@ -426,6 +438,9 @@ private:
     static constexpr double kNeverHit = -1.0e9;
     double last_collision_time_ = kNeverHit;  // [[car+0x3c]+0x14c], time of the last body contact
     WallHit wall_hit_;
+    BodyPose step_start_;  // of the last step
+    float step_dt_ = 0;
+    float road_impulse_ = 0;
     bool human_driver_ = false;
     bool stability_control_ = true;
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang

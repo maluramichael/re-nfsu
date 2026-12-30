@@ -1,5 +1,6 @@
 // Streckenkollision (TRACKB 0x34130..0x34134) gegen alle 31 TRACKB-Dateien.
 // Erwartungen aus Caliko06 docs/re/assets.md (Chunks in 31 Dateien) und track.md "Structures" / "Flow" Punkt 5.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -8,11 +9,14 @@
 #include "assets/chunk.h"
 #include "assets/collision.h"
 #include "assets/track.h"
+#include "built_track.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/racing_line.h"
 #include "physics/car_info.h"
 #include "physics/convex_hull.h"
 #include "physics/ground.h"
+#include "physics/road_contacts.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
 
@@ -397,4 +401,168 @@ NFSU_TEST_DATA(collision_car_shapes) {
     // The same polygon seen from behind (0x467390) is no wall.
     const Vec3 back[4] = {end[1], end[0], end[3], end[2]};
     check(!v.wall_contact(back, 4, {-1, 0, 0}, hit), "back face of a wall: no contact");
+}
+
+namespace {
+
+constexpr float kRoadZ = 40.0f;
+
+// Height of a road that falls off to both sides of x = 0.
+float road_height(float x, float slope) {
+    return kRoadZ - std::fabs(x) * slope;
+}
+
+// 192 x 192 m in panels of 32 m.
+TrackCollision built_road(float slope) {
+    constexpr float kPanel = 32.0f, kEdge = 96.0f;
+    std::vector<nfsu::test::BuiltFace> faces;
+    for (float x = -kEdge; x < kEdge; x += kPanel) {
+        const float near_z = road_height(x, slope), far_z = road_height(x + kPanel, slope);
+        for (float y = -kEdge; y < kEdge; y += kPanel)
+            faces.push_back({{Vec3{x, y, near_z},
+                              {x + kPanel, y, far_z},
+                              {x + kPanel, y + kPanel, far_z},
+                              {x, y + kPanel, near_z}}});
+    }
+    return nfsu::test::BuiltTrack(faces, {-kEdge, -kEdge, 0}, {kEdge, kEdge, kRoadZ}).collision();
+}
+
+struct Drop {
+    const char* what;
+    Vec3 forward, left;
+    float height;   // of the centre of mass above the road
+    Vec3 velocity;  // m/s
+    Mover mover = Mover::Full;
+    float slope = 0;  // of the road to both sides of the car's middle
+};
+
+struct DropResult {
+    float lowest = 1e9f;  // lowest point of the hull above the road, over all frames
+    float hardest = 0;    // largest impulse
+    float drift = 0;      // m the centre of mass moves in the last second
+    float height = 0;     // of the lowest point at the end
+    Vec3 up;              // at the end
+};
+
+// Lowest point of the hull above the road, the middle of the floor counts as well.
+float hull_height(const Vehicle& v, const ConvexHull& hull, float slope) {
+    constexpr float kFloor = 0.183f;  // of the GOLF, collision_car_shapes
+    const auto height = [&](Vec3 p) {
+        const Vec3 at = v.position() + v.forward() * p.x + v.left() * p.y + v.up() * p.z;
+        return at.z - road_height(at.x, slope);
+    };
+    float lowest = height({0, 0, kFloor});
+    for (const Vec3& p : hull.points) lowest = std::min(lowest, height(p));
+    return lowest;
+}
+
+DropResult drop_car(const CarInfo& car, const Drop& drop) {
+    const int frames = drop.slope > 0 ? 180 : 600;  // on a slope it rolls off the end of the road after that
+    const TrackCollision road = built_road(drop.slope);
+    Vehicle v(car, road);
+    v.reset({0, 0, kRoadZ}, 0);
+    v.set_mover(drop.mover);
+    VehicleMotion motion;
+    motion.position = {0, 0, kRoadZ + drop.height};
+    motion.forward = drop.forward;
+    motion.left = drop.left;
+    motion.velocity = drop.velocity;
+    v.set_motion(motion);
+    std::vector<SphereContact> scratch;
+    int contacts = 0;
+    DropResult out;
+    Vec3 rest;
+    for (int i = 0; i < frames; ++i) {
+        v.step({}, 1.0f / 60);
+        resolve_track_contacts(road, v, scratch, contacts);
+        out.lowest = std::min(out.lowest, hull_height(v, *car.hull, drop.slope));
+        out.hardest = std::max(out.hardest, v.road_impulse());
+        if (i < frames - 60) rest = v.center_of_mass();
+        const Vec3 moved = v.center_of_mass() - rest;
+        out.drift = std::max(out.drift, std::sqrt(dot(moved, moved)));
+    }
+    out.height = hull_height(v, *car.hull, drop.slope);
+    out.up = v.up();
+    return out;
+}
+
+CarInfo golf_with_hull(const std::string& game_dir) {
+    CarInfo car = find_car_info(load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"))), "GOLF");
+    load_car_hull(car, game_dir);
+    return car;
+}
+
+std::string told(const Drop& drop, const DropResult& r) {
+    return std::string(drop.what) + (drop.mover == Mover::Mellow ? ", simple physics" : "") + ": lowest " +
+           fmt("%.3f m, at the end %.3f m, moves %.3f m", r.lowest, r.height, r.drift) +
+           fmt(", up z %.2f, impulse %.1f", r.up.z, r.hardest);
+}
+
+}  // namespace
+
+// The body of a car against the road (docs/module-dynamics/contacts.md "The body on the road").
+NFSU_TEST(collision_road_touch) {
+    const ConvexHull box = ConvexHull::box({-2, -1, -0.5f}, {2, 1, 0.5f});
+    const TrackCollision road = built_road(0);
+    const CollisionPolygon& panel = road.data().polygons()[0];
+    const Vec3 over = {panel.v[0].x + 16, panel.v[0].y + 16, kRoadZ};
+    const auto fall = [&](float from, float to) {
+        const Vec3 speed = {0, 0, (to - from) * 60};
+        BodyPath path;
+        path.start = path.end = {over, {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, speed};
+        path.start.position.z += from;
+        path.end.position.z += to;
+        path.duration = 1.0f / 60;
+        return find_road_touch(box, path, panel);
+    };
+    check(!fall(0.9f, 0.51f), "1 cm above the road: no touch");
+    const auto hit = fall(0.7f, 0.3f);
+    check(hit && std::fabs(hit->back * 60 - 0.5f) < 0.02f && hit->normal.z > 0.99f && std::fabs(hit->push.z) < 1e-6f,
+          "falls 0.4 m, touches half way: " + fmt("%.3f of the step before its end", hit ? hit->back * 60 : -1));
+    const auto below = fall(-0.7f, -0.3f);
+    check(below && below->normal.z < -0.99f, "from below the road holds from below");
+    const auto stuck = fall(0.4f, 0.4f);
+    check(stuck && stuck->push.z > 0.1f && stuck->push.z <= 0.15f, "0.1 m inside all the time: pushed out");
+}
+
+NFSU_TEST_DATA(collision_car_on_roof) {
+    const CarInfo car = golf_with_hull(game_dir);
+    for (const Mover mover : {Mover::Full, Mover::Mellow}) {
+        const Drop drop{"dropped on the roof", {1, 0, 0}, {0, -1, 0}, 2.0f, {}, mover};
+        const DropResult r = drop_car(car, drop);
+        check(r.lowest > -0.05f && std::fabs(r.height) < 0.05f && r.drift < 0.05f && r.up.z < -0.9f, told(drop, r));
+    }
+}
+
+NFSU_TEST_DATA(collision_car_on_side) {
+    const CarInfo car = golf_with_hull(game_dir);
+    for (const Mover mover : {Mover::Full, Mover::Mellow}) {
+        for (const float side : {-1.0f, 1.0f}) {
+            const Drop drop{side > 0 ? "dropped on the right side" : "dropped on the left side",
+                            {1, 0, 0},
+                            {0, 0, side},
+                            2.0f,
+                            {},
+                            mover};
+            const DropResult r = drop_car(car, drop);
+            // It tips over onto its wheels.
+            check(r.lowest > -0.05f && r.hardest > 1 && r.drift < 0.05f && r.up.z > 0.99f, told(drop, r));
+        }
+    }
+}
+
+NFSU_TEST_DATA(collision_car_floor) {
+    const CarInfo car = golf_with_hull(game_dir);
+    for (const Mover mover : {Mover::Full, Mover::Mellow}) {
+        const Drop crest{"lands on a crest", {1, 0, 0}, {0, 1, 0}, 1.5f, {0, 0, -8}, mover, 0.3f};
+        const DropResult c = drop_car(car, crest);
+        check(c.lowest > -0.05f && c.hardest > 1, told(crest, c));
+        const Drop nose{"lands on its nose", {0.94f, 0, -0.342f}, {0, 1, 0}, 2.0f, {20, 0, -10}, mover};
+        const DropResult n = drop_car(car, nose);
+        check(n.lowest > -0.05f && n.hardest > 1 && n.up.z > 0.99f, told(nose, n));
+        // The bump stops of the springs hold a car that lands flat, however hard.
+        const Drop flat{"lands flat", {1, 0, 0}, {0, 1, 0}, 1.5f, {20, 0, -12}, mover};
+        const DropResult f = drop_car(car, flat);
+        check(f.lowest > 0 && f.hardest == 0, told(flat, f));
+    }
 }

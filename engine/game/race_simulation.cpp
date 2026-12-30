@@ -387,7 +387,7 @@ bool RaceSimulation::car_visible(size_t i) const {
 }
 
 float RaceSimulation::resolve_walls(Vehicle& v) {
-    return resolve_wall_contacts(*collision_, v, contacts_, wall_contacts_);
+    return resolve_track_contacts(*collision_, v, contacts_, wall_contacts_);
 }
 
 // RacerAI::UpdateRubberBand 0x44bd10, every 0.3 s for each opponent (table [521]), measured against the player
@@ -577,7 +577,8 @@ void RaceSimulation::physics_step(bool running) {
         if (human(i) && wall > step_impact_[i]) step_impact_[i] = wall, step_wall_[i] = true;
         if (drag_) {
             const bool racing = running && can_crash(i);
-            if (racing) drag_->impact(i, wall, CrashInto::Wall);
+            // 0x465d00: in drag it does not matter what the car ran into, the road counts as well.
+            if (racing) drag_->impact(i, (std::max)(wall, r.vehicle->road_impulse()), CrashInto::Wall);
             drag_->after_step(i, racing && !race_->racer(i).finished);
         }
     }
@@ -728,8 +729,8 @@ void RaceSimulation::update(float dt, double time_scale) {
     for (size_t i = 0; i < racers_.size(); ++i) {
         SimRacer& r = racers_[i];
         if (r.remote) continue;  // its own game puts it back
-        // Eigene Regel: Ein Auto (auch der Spieler), das durch die Welt gefallen ist (die eigene Kontaktsuche ist
-        // nur waagrecht), kommt zurück auf die Route.
+        // Own rule: a car (the player's too) that fell out of the world comes back to the route. One that lies on the
+        // road does not fall, its body rests there (Vehicle::meet_road).
         if (running && !race_->racer(i).finished && fell_out(*r.vehicle) &&
             (r.same_reset > 0 ? reset_ahead(i, states[i], 30.0f) : reset_racer(i, states[i], 0.0f)))
             continue;

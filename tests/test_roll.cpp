@@ -58,7 +58,7 @@ RampRun drive_ramp(const TrackCollision& collision, const CarInfo& car, float ta
         c.throttle = v.speed() < target ? 1.0f : 0.0f;
         c.steer = std::clamp(dot(to, v.left()) / dist * 4.0f, -1.0f, 1.0f);
         v.step(c, 1.0f / 60);
-        resolve_wall_contacts(collision, v, scratch, contacts);
+        resolve_track_contacts(collision, v, scratch, contacts);
         out.roll = (std::max)(out.roll, roll_degrees(v));
         out.climb = (std::max)(out.climb, v.position().z - start);
     }

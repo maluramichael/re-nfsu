@@ -504,6 +504,8 @@ void Vehicle::reset(Vec3 position, float heading, float speed) {
 void Vehicle::step(const VehicleControls& c, float dt) {
     if (!(dt > 0)) return;
     time_ += dt;
+    step_start_ = pose();
+    step_dt_ = dt;
     // Car::Update 0x4264d9 calls UpdateResetState 0x42a530 before the physics, with the contacts of the frame before.
     update_reset_state();
     collision_contacts_ = 0;
@@ -514,10 +516,7 @@ void Vehicle::step(const VehicleControls& c, float dt) {
     steering(c, dt);
     nitrous_update(c.nitrous);
 
-    if (mover_ == Mover::Mellow)
-        mellow_frame(dt);
-    else
-        drive_frame(dt);
+    move(dt);
     refresh_state();
     // 0x426930: car+0x80 = (v - v_vorher) / dt je Bild, gilt im nächsten Bild (0x479290).
     forward_accel_ = dot((body_.vel - vel_prev_) * (1.0f / dt), body_.axis[0]);
@@ -584,6 +583,13 @@ void Vehicle::pedals(const VehicleControls& c) {
         gear_request_ = c.automatic ? -1 : 2;
     }
     start_released_ = false;
+}
+
+void Vehicle::move(float dt) {
+    if (mover_ == Mover::Mellow)
+        mellow_frame(dt);
+    else
+        drive_frame(dt);
 }
 
 // The frame of the full physics, 0x4774a0 from the pedals on.
@@ -858,12 +864,16 @@ void Vehicle::integrate(float h) {
     engine_.omega += denginge * h;
     drivetrain_.clutch += dclutch * h;
 
-    // 3. Everything that follows from the new state, then the bump stops.
+    // 3. Everything that follows from the new state.
+    settle();
+    rigid::make_square(body_.axis);
+}
+
+// 0x4772e0: the parts, the bump stops and the forces for the next substep.
+void Vehicle::settle() {
     aux_all();
     bottom_out();
-    // 4. Forces for the next substep.
     post_step();
-    rigid::make_square(body_.axis);
 }
 
 // RigidBody::GetDerivative 0x585410. Die Höchstgeschwindigkeitsbremse (+0x1e4 != 0) entfällt: phys+0x290 ist

@@ -68,8 +68,8 @@ Which cars and walls touch, as in `Speed.exe` 1.4. Sources: the decompiled funct
 
 | Original | Here |
 |---|---|
-| Body of a car: the convex hull `<NAME>_CV` of `Cars/<NAME>/GEOMETRY.BIN` (chunks 0x39200..0x39202, loader 0x472b00, chosen by name 0x57f0d0), around the centre of mass (0x469b00, 0x472e40) | the same hull (`assets/collision_shape`, `physics/convex_hull`, `CarInfo::hull`); without one a box of the dimensions |
-| Body of a wall: one per track polygon, the face and 1.0 m behind it (0x46a440, 0x473480, thickness 0x6b7270) | the same slab (`ConvexHull::slab`), for the flag 2 polygons (the original builds a body for every polygon near the car, road polygons included: 0x469810, distance filter 0x469a00) |
+| Body of a car: the convex hull `<NAME>_CV` of `Cars/<NAME>/GEOMETRY.BIN` (chunks 0x39200..0x39202, loader 0x472b00, chosen by name 0x57f0d0), around the centre of mass (0x469b00, 0x472e40) | the same hull (`assets/collision_shape`, `physics/convex_hull`, `CarInfo::hull`); without one a box of the dimensions, which does not touch the road |
+| Body of a wall: one per track polygon, the face and 1.0 m behind it (0x46a440, 0x473480, thickness 0x6b7270) | the same slab (`ConvexHull::slab`), for the flag 2 polygons. The others: [The body on the road](#the-body-on-the-road) |
 | Distance of two bodies by GJK (0x471de0), then the time of impact within the step (0x467700); contact points from GJK | overlap test by separating axes after the step (`hull_overlap`), shortest horizontal move apart; the contact point is the car's deepest points, or the part of the wall face inside the car when a wall end sticks into a side |
 | Sphere test before GJK (0x467390): a wall counts only while the car's centre of mass is in front of its face | the same test, then a radius test |
 
@@ -85,4 +85,49 @@ Until 2026-12-27 the walls were tested against two spheres of 1 m radius and car
 | Traffic BUS, 12.5 m long | up to 4.21 m inside the wall | contact |
 | Under the road: walls of the level below (TRACKB1003 bridge, ramp on 1105) | reached, needed an own rule (card 3514) | the GOLF hull starts 0.183 m above the model origin, so never reached |
 
-Reference numbers of the game data (test `collision_car_shapes`): GOLF hull 41 points and 78 triangles, x -2.167..2.073, y -0.885..0.887, z 0.183..1.269 m. The hulls of the scenery props (`CS_*`, `ZCS_*` in TRACKB): [module-street-props.md](../module-street-props.md). Not rebuilt: the bodies of the other polygons (flag 0 road: bottoming out; flag 8). 0x57f020 can look for a second hull for a widebody kit, but there is none to find: every car's GEOMETRY.BIN holds only the shape `<NAME>_CV` (all 35 checked, CIVIC has it twice), and TRACKB1001 has only `ECLIPSE_CV` besides the props.
+Reference numbers of the game data (test `collision_car_shapes`): GOLF hull 41 points and 78 triangles, x -2.167..2.073, y -0.885..0.887, z 0.183..1.269 m. The hulls of the scenery props (`CS_*`, `ZCS_*` in TRACKB): [module-street-props.md](../module-street-props.md). 0x57f020 can look for a second hull for a widebody kit, but there is none to find: every car's GEOMETRY.BIN holds only the shape `<NAME>_CV` (all 35 checked, CIVIC has it twice), and TRACKB1001 has only `ECLIPSE_CV` besides the props.
+
+## The body on the road
+
+The wheels carry the car, but its body is solid on the road too: on the roof, on the side, and with its floor after a hard landing. Read in the code of `Speed.exe` 1.4, rebuilt in `physics/road_contacts` (NFS-7663).
+
+**Which polygons.** 0x469810 gives a body to every polygon near the car, up to 48, without a look at its flags: road, wall (flag 2) and flag 8 alike. The only filter, 0x469a00, asks whether the plane of the polygon cuts the cylinder around the hull. Which corner of the hull touches is left to the distance search (0x471de0), all corners count.
+
+**In which order.** All bodies first move by the whole frame. Then 0x420380 takes the contacts one after the other, the earliest first, at most 20 per frame (0x700e5c) and 2 per polygon (0x700e60):
+
+1. **Moment.** Eight halvings of the frame (0x46ae60) look for the moment at which the gap is above 0.1 mm and at most 5 mm. Place, axes and speed lie on the straight line between start and end of the frame (0x468fe0). If the two still overlap then, the car is pushed out along the normal in growing steps, at most 0.15 m up or down (0x46b260).
+2. **Side.** The normal is that of the polygon. It points to the side where the middle of the hull was at the start of the frame (0x46b070, 0x468ec0), so a car that is once below the road is held from below.
+3. **Impulse.** The car goes back to that moment, except for its spin, and gets one impulse if the two close in (0x46b5e0, 0x46bae0). Wheels, springs, bump stops and forces follow twice, before and after the impulse (0x46b744, 0x46b75a: 0x4772e0, simple physics 0x474ca0). The second time the wheels have not moved, so the dampers do not take the way back for a movement. Without it the damper of one axle throws the car: two opponents then left the road on 1002 and 1104r.
+4. **On.** It drives on with its physics for the rest of the frame (0x4264d0).
+
+**Impulse.** The one of a wall contact, with other friction:
+
+| | Restitution | Friction | Source |
+|---|---|---|---|
+| Car | 0.1 | 0.3 | 0x466900, 0x466910 |
+| Road (neither flag 2 nor 8) | 0.1 | 0.6 | 0x46a910, 0x7000d4 |
+| Flag 8 | 0.1 | 0.3 | 0x46a910, 0x6cc7b4 |
+| Car with an up axis z above 0.7, against any of them | 0.1 | 0.1 | 0x46c09b |
+
+So the 0.6 of the road only counts for a car on its roof or side. The restitution is not halved, that is for walls (0x46c620). Above 30 m/s an upright car also gets the brake and the short arm of a wall contact.
+
+**What follows from a contact.** The car goes to reset state 2 until it stands on four wheels again (0x467220, 0x42a530). Only a car or a train brings it to state 1 (0x465d00). The steering stays as it is: 0x467360 marks cars, props and flag 2 only. In drag an impulse from 35 on totals the car, the code does not ask what it hit, so the road counts there too.
+
+**Simple physics.** A car with the MellowMover has the same body (0x469f30), so all of this holds for opponents and hit traffic.
+
+**Different here:**
+
+- A new polygon body is 1 m deep for its first test and thin after that (0x467db0). Here it is always thin. The two differ only if the hull gets through a polygon within one frame, which takes 65 m/s straight down.
+- A contact counts for the reset state in its frame only, in the original for 0.3 s after its last impulse (0x7000d8), like the walls here.
+- Walls stay with their own test after the road contacts.
+- The sound and the sparks are missing (0x465830).
+
+Reference cases, GOLF at 60 Hz (tests `collision_car_on_roof`, `collision_car_on_side`, `collision_car_floor`). They are numbers of the rebuild, not measured in the original:
+
+| Case | Lowest point of the hull, full physics | Simple physics | Before | Largest impulse |
+|---|---|---|---|---|
+| On the roof, 2 m up | 0.011 m in the road, rests on the roof | 0.016 m in the road | fell 446 m in 10 s | 6.2 |
+| On the left or right side, 2 m up | 0.001 m in the road, tips over onto its wheels | the same | fell 446 m in 10 s | 7.4 |
+| Lands at 8 m/s on a crest, 30 % down to both sides | 0.022 m above it | 0.021 m above | 0.12 to 0.16 m in it | 9.9, simple 9.1 |
+| Lands at 10 m/s with the nose 20° down | touches it, 0.000 m | 0.001 m above | 0.13 m in it | 5.1, simple 5.5 |
+| Lands flat at 12 m/s | 0.129 m above the road | 0.094 m above | the same | none, the bump stops hold it |

@@ -112,7 +112,7 @@ float RoadPlanner::probe(Vehicle car, int index, const Plan& plan) const {
         car.step(controls(car, at, now), kStep);
         // Wände kosten nichts extra: das Tempo, das sie nehmen, steckt schon in der Probefahrt. Mit Strafe fuhr er an
         // Engstellen vorsichtig und war auf den Zeitfahrten bis 15 s langsamer.
-        resolve_wall_contacts(sim_.collision(), car, scratch, contacts);
+        resolve_track_contacts(sim_.collision(), car, scratch, contacts);
         const int next = nearest_line_point(line_, car.position(), at, closed_);
         int ahead = next - at;
         if (closed_ && ahead < -n / 2) ahead += n;

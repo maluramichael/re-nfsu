@@ -79,7 +79,7 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
             c = follow(car, here.distance);
         }
         car.step(c, kProbeStep);
-        const float hit = resolve_wall_contacts(collision_, car, scratch, contacts);
+        const float hit = resolve_track_contacts(collision_, car, scratch, contacts);
         here = cursor.update(route_, car.position());
         const float slip = std::fabs(car.slip_angle());
         const float speed = car.speed();

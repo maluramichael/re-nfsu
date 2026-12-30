@@ -66,7 +66,8 @@ float DragPlanner::probe(const Plan& plan) const {
         const int key = i < kPress ? plan.first : (i >= kSecond && i < kSecond + kPress) ? plan.second : 0;
         in.steer = float(-key);  // Lenktaste rechts (negativ) wählt die Spur mit größerer Querablage
         car.step(drag.controls(0, in, true, false, kStep), kStep);
-        drag.impact(0, resolve_wall_contacts(sim_.collision(), car, scratch, contacts), CrashInto::Wall);
+        const float wall = resolve_track_contacts(sim_.collision(), car, scratch, contacts);
+        drag.impact(0, std::max(wall, car.road_impulse()), CrashInto::Wall);
         if (train) {
             train->watch(car);
             train->step(double(kStep));

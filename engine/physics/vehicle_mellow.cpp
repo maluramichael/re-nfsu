@@ -93,6 +93,7 @@ struct Vehicle::Mellow {
     void substep(float h) const;
     void update_parts() const;
     void add_forces() const;
+    void settle() const;
 
 private:
     void set_preload() const;
@@ -144,10 +145,15 @@ void Vehicle::Mellow::substep(float h) const {
     b.rest += drest * h;
     for (size_t i = 0; i < 4; ++i) car.w_[i].omega += accel[i] * h;
 
+    settle();
+    rigid::make_square(b.axis);
+}
+
+// 0x474ca0: everything that follows from a new state, the bump stops and the forces for the next substep.
+void Vehicle::Mellow::settle() const {
     update_parts();
     if (car.bottom_out_impulses()) update_parts();
     add_forces();
-    rigid::make_square(b.axis);
 }
 
 // Torque curve and engine brake at the speed of the engine, which the rubber band stretches.
@@ -353,6 +359,13 @@ void Vehicle::mellow_frame(float dt) {
     const float h = dt / static_cast<float>(n);
     for (int i = 0; i < n; ++i) mellow.substep(h);
     for (Wheel& w : w_) w.angle = std::fmod(w.angle + w.omega * dt, kWheelTurns);
+}
+
+void Vehicle::refit_parts() {
+    if (mover_ == Mover::Mellow)
+        Mellow{*this}.settle();
+    else
+        settle();
 }
 
 // 0x426110 deletes the old mover and builds the new one from CarState (0x474640, 0x4782c0).
