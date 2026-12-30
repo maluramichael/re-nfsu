@@ -65,7 +65,9 @@ void follow_the_screen(Device& device) {
         device.clear(ClearPlanes::All, kBlack);
         device.restore_state(saved);
         check(device.current_target() == device.back_buffer_target(), "the back buffer is the target again " + at);
-        for (const Texture* bound : device.save_state().textures)
+        // Named: AddressSanitizer of MSVC v143 reports a loop over the array of a temporary.
+        const StateSnapshot restored = device.save_state();
+        for (const Texture* bound : restored.textures)
             check(!bound || bound == shaders.reflection_texture(), "no freed texture is bound " + at);
 
         check(mirror.begin(&device), "mirror " + at);
