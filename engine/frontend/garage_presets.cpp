@@ -19,7 +19,7 @@ constexpr uint32_t kRestoreQuestion = 0x86d59539;  // "Restoring this custom car
 
 // Outside the career the hub has Restore, then Store Custom Car, both on the same package (0x504e02); which one was
 // chosen is the mode of the page (0x505224).
-void GarageScreens::add_preset_entries(std::vector<Entry>& hub) const {
+void GarageScreens::add_preset_entries(std::vector<Entry>& hub) {
     for (const bool store : {false, true}) {
         Entry e{store ? kStoreTitle : kRestoreTitle, {}, "BROWSER_PRESETS", Page{}};
         e.next.kind = Kind::Presets;

@@ -227,7 +227,7 @@ private:
     void show_trade(PackagePlayer& page, const LanguageTable& language);
 
     // Store and Restore Custom Car
-    void add_preset_entries(std::vector<Entry>& hub) const;
+    static void add_preset_entries(std::vector<Entry>& hub);
     const CustomCarPreset* preset() const;  // the slot highlighted on the page, nullptr if empty or elsewhere
     Result accept_preset();
     void store_preset();
