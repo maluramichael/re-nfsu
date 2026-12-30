@@ -186,6 +186,13 @@ CarPartChoices FrontEndFlow::shown_parts() const {
     return c && is_career_screen(screen_) ? c->garage().career : CarPartChoices();
 }
 
+std::optional<CarSlot> FrontEndFlow::tried_part() const {
+    if (screen_ == Screen::UgReward && reward_.part()) return static_cast<CarSlot>(reward_.part()->slot);
+    const ShopItem* item = screen_ == Screen::Garage ? garage_.selected() : nullptr;
+    if (!item) return std::nullopt;
+    return static_cast<CarSlot>(item->slot);
+}
+
 void FrontEndFlow::open_garage(const std::string& car, bool career_mode) {
     Career* c = career_.career();
     garage_career_ = career_mode;

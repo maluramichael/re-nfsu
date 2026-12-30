@@ -472,7 +472,10 @@ void MenuMode::draw_tunnel_passes(CarScene& scene, const FeView& view, const Car
 void MenuMode::draw_car_flares(const FeView& view, const CarPose& pose) {
     const bool traffic = false;
     std::vector<fx::FlareLight> lights;
+    const std::optional<CarSlot> tried = menu_.flow().tried_part();
     for (const fx::CarLightMarker& m : car_lights_) {
+        // 0x56db4c: the lamps that are being chosen do not glow, so one sees their shape.
+        if (tried == (m.type == 0 ? CarSlot::Headlight : CarSlot::Brakelight)) continue;
         fx::FlareLight l;
         l.position = m.position + Vec3{pose.body.m[3][0], 0, pose.body.m[3][2]};
         l.direction = normalize(m.direction);

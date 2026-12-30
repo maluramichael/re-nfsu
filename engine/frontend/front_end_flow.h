@@ -151,6 +151,8 @@ public:
     // Car in the background with its parts and brake disc (0 stock): chosen or career car, empty in the main menu.
     std::string shown_car() const;
     CarPartChoices shown_parts() const;
+    // The part the garage or a reward page tries on the car right now (RideInfo+0x71c, 0x504450).
+    std::optional<CarSlot> tried_part() const;
     int shown_brake_level() const;
     GarageScreens& garage() { return garage_; }
     const GarageScreens& garage() const { return garage_; }

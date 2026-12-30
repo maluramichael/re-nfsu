@@ -400,6 +400,25 @@ constexpr int kFrontBumperRow = 9;
 
 }  // namespace
 
+// 0x504450: the garage remembers the part it tries on, the menu then draws no glow on lamps being chosen (0x56db4c).
+NFSU_TEST_DATA(garage_tried_lamps) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    open_career_garage(flow);
+    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Accept});
+    check(flow.screen() == Screen::Garage && !flow.tried_part(), "Accessories: no part is tried on");
+    int lamps = 0;
+    for (int entry = 0; entry < 5; ++entry) {
+        press(flow, {MenuKey::Accept});
+        const std::optional<CarSlot> tried = flow.tried_part();
+        lamps += tried == CarSlot::Headlight || tried == CarSlot::Brakelight;
+        press(flow, {MenuKey::Back, MenuKey::Right});
+    }
+    check(lamps == 2, "head lights and tail lights, found " + std::to_string(lamps));
+}
+
 // The bar marks what the last won event has unlocked, all the way to the part, and shows the level of a part.
 NFSU_TEST_DATA(garage_marks_new_parts) {
     Career c = load_career(game_dir);
