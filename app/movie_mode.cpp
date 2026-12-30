@@ -37,16 +37,10 @@ ModeRequest with_movies(const std::string& data_dir, const GameLanguage& languag
     const std::string folder = path_join(data_dir, "Movies");
     for (const std::string& name : names) {
         if (name.empty()) continue;
-        bool found = false;
-        for (const std::string& candidate : media::movie_name_candidates(name, language)) {
-            const std::string path = path_join(folder, candidate + ".mad");
-            if (!file_exists(path)) continue;
-            files.push_back(path);
-            played.push_back(name);
-            found = true;
-            break;
-        }
-        if (!found) log_line("Film %s: keine Datei in %s", name.c_str(), folder.c_str());
+        std::string path = media::find_movie(folder, name, language);
+        if (path.empty()) continue;
+        files.push_back(std::move(path));
+        played.push_back(name);
     }
     if (files.empty()) return then;
     ModeRequest r;

@@ -14,4 +14,8 @@ namespace nfsu::media {
 std::vector<std::string> movie_name_candidates(const std::string& name,
                                                const GameLanguage& language = game_languages().front());
 
+// The path of the first of these files that lies in folder. "" and a line in the log if the copy has none: not every
+// edition has every movie, the game goes on without it.
+[[nodiscard]] std::string find_movie(const std::string& folder, const std::string& name, const GameLanguage& language);
+
 }  // namespace nfsu::media

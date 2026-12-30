@@ -80,3 +80,21 @@ Whoever sends a report that helps gets a place with their avatar in the [README]
 - Online play between two computers, split screen with two controllers, force feedback on a real wheel.
 - The Linux download on a real desktop or a Steam Deck.
 - Does it run with your release of the game (which country, which disc or store)?
+
+## Reports of players
+
+What players report for one of our games counts for all of them. Each kind has a test name, the cases are in [tests/test_reports.cpp](../tests/test_reports.cpp) and run without game data and without a window.
+
+| Name | What it checks |
+|---|---|
+| `report_portable` | the game starts with `-data <folder>` without the launcher, finds the game when it lies in that folder, and keeps settings, saves and log beside the program |
+| `report_other_edition` | a copy without the files that not every edition has starts and the log names them; a needed file that is missing gives one message |
+| `report_folder_names` | no case yet: umlauts, Cyrillic and program folders without write rights are listed in [tools/family.txt](../tools/family.txt) |
+| `report_start_failure_log` | the head of `nfsu.log` has version, system and edition; a line for every step of the start |
+| `report_wide_screen` | 3440x1440 and 5120x1440: view, interface and mouse reach every edge |
+| `report_long_uptime` | the frame time stays exact after weeks of system uptime |
+| `report_movies` | a movie that is missing or cannot be read is skipped |
+| `report_no_original_content` | no inline assembly, no new byte table of more than 16 values, every picture outside `docs/images` is in `NOTICE` |
+| `report_readme` | `README.md` says which Windows, Linux, macOS and editions work, where the log is and how to report |
+
+What the tests and tools use from the original's side: the installation of whoever runs them (`.local/game`, never checked in) and, in `tests/data/`, checksums of movie frames and sound decoded by ffmpeg. No file, picture or code of the game is part of the repository.

@@ -84,6 +84,10 @@ std::string exe_directory();
 // inside a macOS app: writing into the bundle would break its signature and an update would delete the saves. There it
 // is the folder that contains the .app if the game lies in it, otherwise ~/Games/nfsu.
 std::string program_directory();
+// A file beside the program: settings, save games, the log.
+inline std::string program_file(const std::string& name) {
+    return path_join(program_directory(), name);
+}
 #ifndef _WIN32
 // The rule behind it, for the test.
 std::string program_directory_for(const std::string& exe_dir, const std::string& home);

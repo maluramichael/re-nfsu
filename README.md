@@ -125,7 +125,11 @@ The pictures are from the engine itself and show data of the original game.
 
 **macOS** is [built from source](docs/macos.md).
 
-The Windows version is made for Windows XP SP3 and later and tested on Windows 11. The first milestone ran on an XP machine, the current state has not been tried there. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
+**Which copy?** The engine is developed and tested with a German PC copy. Other language editions have the same files and should work, but we have not tried them: tell us which one you have.
+
+**Something wrong?** Every start writes `nfsu.log` beside the program (after the setup in `%LOCALAPPDATA%\Programs\re-nfsu`, on Linux in the unpacked folder, on macOS see [docs/macos.md](docs/macos.md)). [Open an issue](https://github.com/maluramichael/re-nfsu/issues/new/choose), say what you did and attach that file.
+
+The Windows version is made for Windows XP SP3 and later, including 64-bit Windows 10 and 11, and tested on Windows 11. The first milestone ran on an XP machine, the current state has not been tried there. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
 ## Anonymous match report
 

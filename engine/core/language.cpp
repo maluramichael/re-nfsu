@@ -3,6 +3,7 @@
 #include <cctype>
 
 #include "core/file.h"
+#include "core/log.h"
 
 namespace nfsu {
 namespace {
@@ -46,8 +47,11 @@ const GameLanguage& pick_language(const std::string& game_dir, const std::string
         return file_exists(
             path_join(path_join(game_dir, "SpeechStreams"), std::string("STRM_") + l.name + "_Speech_MB.ast"));
     };
-    for (const std::string& text : {setting, installed})
-        if (const GameLanguage* l = find_language(text); has_texts(l)) return *l;
+    for (const std::string& text : {setting, installed}) {
+        const GameLanguage* l = find_language(text);
+        if (has_texts(l)) return *l;
+        if (l) log_line("Language: Languages/%s.bin is missing, left out", l->name);
+    }
     const GameLanguage& english = game_languages().front();
     if (has_speech(english)) return english;
     for (const GameLanguage& l : game_languages())

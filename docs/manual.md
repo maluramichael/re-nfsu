@@ -11,6 +11,10 @@ No compiler is needed. The engine reads the data files of the installation (`Car
 
 Every build checks the setup for x86, subsystem and OS version 5.1 and imports that exist on Windows XP SP3 ([tools/xp_check.py](../tools/xp_check.py)). That is a static check, the current build has not been run on XP hardware yet.
 
+## Editions
+
+Known to work: a German PC copy. The engine reads only the data files, so the version of `Speed.exe` does not matter. Every copy carries the texts of all languages; speech and movies it does not have are left out, and `nfsu.log` names them. Other editions are untested.
+
 ## Install
 
 1. Download `re-nfsu-setup.exe` from the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest).

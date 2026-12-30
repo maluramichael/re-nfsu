@@ -46,6 +46,11 @@ GameFolderCheck check_game_folder(const std::string& dir) {
     return c;
 }
 
+std::string game_folder_problem(const std::string& missing) {
+    return "The game is not in this folder (" + missing +
+           " is missing or empty). Choose the folder of your installed Need for Speed Underground.";
+}
+
 #ifdef _WIN32
 std::string read_registry_string(HKEY root, const char* key, const char* value) {
     HKEY k;

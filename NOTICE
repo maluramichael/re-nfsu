@@ -17,6 +17,11 @@ documentation and notes of need-for-speed-underground-browser by Caliko06
 (https://github.com/Caliko06/need-for-speed-underground-browser). No code from
 that project is included.
 
+Own artwork of this project, made by hand for it and covered by the license:
+app/macos/icon.svg, app/macos/nfsu.icns, app/nfsu.ico, launcher/art/lettering.png,
+launcher/art/spine.png, launcher/art/title.png, docs/progress.svg,
+docs/progress-dark.svg (generated charts).
+
 Game data, art and trademarks belong to their owners and are not covered by
 this license. This project is not affiliated with or endorsed by Electronic
 Arts. Need for Speed is a trademark of Electronic Arts Inc. This repository

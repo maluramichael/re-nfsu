@@ -17,8 +17,7 @@ bool describe_game_folder(const std::wstring& dir, std::string& ansi, std::wstri
         return false;
     }
     const GameFolderCheck c = check_game_folder(ansi);
-    message = c.ok ? std::wstring(L"Need for Speed Underground found.")
-                   : L"The game is not in this folder (" + widen(c.missing) + L" is missing or empty).";
+    message = c.ok ? std::wstring(L"Need for Speed Underground found.") : widen(game_folder_problem(c.missing));
     return c.ok;
 }
 

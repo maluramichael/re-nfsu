@@ -24,6 +24,9 @@ const std::vector<const char*>& required_game_files();
 
 GameFolderCheck check_game_folder(const std::string& dir);
 
+// The one message for a folder that lacks a needed file: its name and what to do.
+[[nodiscard]] std::string game_folder_problem(const std::string& missing);
+
 #ifdef _WIN32
 // A REG_SZ value of any length, "" if there is none.
 std::string read_registry_string(HKEY root, const char* key, const char* value);

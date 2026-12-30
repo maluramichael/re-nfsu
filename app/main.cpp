@@ -39,6 +39,7 @@
 #include "mode.h"
 #include "movie_mode.h"
 #include "net_play.h"
+#include "nfsu_version.h"
 #include "options.h"
 #include "perf_overlay.h"
 #include "platform/error_box.h"
@@ -47,6 +48,7 @@
 #include "race_mode.h"
 #include "re/mem_limit.h"
 #include "recorder.h"
+#include "start_log.h"
 #include "viewer_modes.h"
 
 namespace nfsu::app {
@@ -152,7 +154,11 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
     } catch (const std::exception& e) {
         // Normaler Start: das Spiel beginnt im Menü, ohne Menü gibt es eine Fehlermeldung. Der Rückfall aufs Rennen
         // ist eine Prüfhilfe und gilt nur mit -debug (Debug nur, wenn man es so startet).
-        if (!opt.debug) throw;
+        if (!opt.debug) {
+            const GameFolderCheck check = check_game_folder(opt.data_dir);
+            if (check.ok) throw;
+            throw std::runtime_error(game_folder_problem(check.missing));
+        }
         log_line("Menü geht nicht (%s), -debug: starte das Rennen", e.what());
         return make_mode(ctx, {"race", opt.track, opt.reverse, false});
     }
@@ -185,12 +191,15 @@ void log_frame_distribution(std::vector<float> ms) {
 
 int run(int argc, char** argv) {
     int exit_code = 0;
-    log_open(path_join(program_directory(), "nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
+    log_open(program_file("nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
+    log_line("%s", program_line(NFSU_VERSION).c_str());
     const Options opt = parse_options(argc, argv);
     log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(),
              opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
+    log_line("%s", game_data_line(opt.data_dir).c_str());
+    log_start_step("settings");
 
-    const std::string ini = path_join(program_directory(), "nfsu.ini");
+    const std::string ini = program_file("nfsu.ini");
     Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
     const std::string installed = installed_language();
@@ -204,6 +213,7 @@ int run(int argc, char** argv) {
     if (opt.autopilot) re::limit_memory("NFSU_TEST_MEM_MB", opt.record_path.empty() ? 1536 : 4096);
     // Der Autopilot spielt vom Programmstart an: Vorspann an, außer mit -skipintro.
     if (opt.autopilot) settings.skip_intro = opt.skip_intro == 1;
+    log_start_step("window");
     Display display(settings.display, opt.background || opt.showcase, ini);
     int win_w = 0, win_h = 0;
     display.initial_size(win_w, win_h);
@@ -227,6 +237,7 @@ int run(int argc, char** argv) {
     // Autopilot ohne Bild (kein Zusehen, keine Aufnahme, kein -shot): läuft auch, wenn Direct3D 9 bei gesperrtem
     // Bildschirm kein Gerät hergibt (#3741).
     const bool unseen = opt.autopilot && !watched && !recording && opt.shot_path.empty();
+    log_start_step("graphics device");
     Device device(window.handle(), recording ? Recorder::kWidth : window.width(),
                   recording ? Recorder::kHeight : window.height(),
                   {unseen ? WithoutGpu::NullDevice : WithoutGpu::Fail, settings.display.renderer, settings.display.look,
@@ -238,6 +249,7 @@ int run(int argc, char** argv) {
     display.open(window, device);
     // Runs that press their keys themselves ignore the mouse of whoever sits in front.
     window.ignore_mouse(!display.may_capture_mouse() || opt.autopilot || opt.autodrive || !opt.keys.empty());
+    log_start_step("sound");
     // nach dem Fenster: wird vor ihm zerstört
     GameAudio audio(
         window.handle(), opt.data_dir, language.name,
@@ -274,6 +286,7 @@ int run(int argc, char** argv) {
     PerfOverlay perf(ctx, ini,
                      !opt.background && !nfsu::background_mode() && !opt.autopilot && !opt.showcase && !opt.turbo &&
                          !recording && opt.shot_path.empty());
+    log_start_step("first screen");
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
     std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
 
@@ -295,6 +308,7 @@ int run(int argc, char** argv) {
     const bool profile_frames = prof_env && *prof_env && std::string(prof_env) != "0";
     std::vector<float> profile_ms;                                      // every frame, for the distribution
     std::vector<double> profile_update, profile_draw, profile_present;  // ms per frame
+    log_start_step("game running");
     while (mode && window.pump_messages()) {
         const auto frame_start = std::chrono::steady_clock::now();
         // Aufnahme: ohne Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es

@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+#include "core/file.h"
+#include "core/log.h"
+
 namespace nfsu::media {
 
 std::vector<std::string> movie_name_candidates(const std::string& name, const GameLanguage& language) {
@@ -25,6 +28,15 @@ std::vector<std::string> movie_name_candidates(const std::string& name, const Ga
     for (const GameLanguage& l : game_languages())
         if (*l.story_prefix) out.push_back(tagged(l.story_prefix));
     return out;
+}
+
+std::string find_movie(const std::string& folder, const std::string& name, const GameLanguage& language) {
+    for (const std::string& candidate : movie_name_candidates(name, language)) {
+        const std::string path = path_join(folder, candidate + ".mad");
+        if (file_exists(path)) return path;
+    }
+    log_line("Film %s: keine Datei in %s", name.c_str(), folder.c_str());
+    return "";
 }
 
 }  // namespace nfsu::media

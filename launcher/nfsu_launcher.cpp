@@ -607,7 +607,9 @@ FolderState Launcher::check_folder(const std::string& folder) {
     const GameFolderCheck check = check_game_folder(ansi(folder));
     if (!check.ok)
         return {false, Severity::Error,
-                tr("The game is not in this folder (%1 is missing or empty).", {from_ansi(check.missing)})};
+                tr("The game is not in this folder (%1 is missing or empty). Choose the folder of your installed "
+                   "Need for Speed Underground.",
+                   {from_ansi(check.missing)})};
     return base;
 }
 

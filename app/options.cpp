@@ -335,7 +335,7 @@ Options parse_options(int argc, char** argv) {
         if (o.event_id >= 0 || !o.career_file.empty() || !o.mode.empty() || !o.keys.empty() || o.autodrive)
             throw std::runtime_error("-autopilot excludes -mode, -keys, -autodrive, -career and -event-id\n" +
                                      std::string(usage()));
-        if (o.profile_dir.empty()) o.profile_dir = path_join(program_directory(), "nfsu-autopilot");
+        if (o.profile_dir.empty()) o.profile_dir = program_file("nfsu-autopilot");
         if (!o.over_car_given) o.over_power = kAutopilotCar.power, o.over_grip = kAutopilotCar.grip;
     }
     if (!o.showcase_window.empty() &&

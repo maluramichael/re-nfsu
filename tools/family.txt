@@ -1,0 +1,4 @@
+# Exceptions to the standard of the game family, one per line, two spaces before the reason (check_family.py of the
+# playbook): <rule> <path or word>  <reason>
+reports report_folder_names  NFS-7675 and NFS-7695
+gate reports  2026-12-30 NFS-7667
