@@ -601,3 +601,31 @@ NFSU_TEST_DATA(menu_mouse_quick_race_parts) {
     hand.click("Upgrade_2_5");
     check(flow.screen() == Screen::Tuning && !flow.dialog(), "a click on the fitted level does nothing");
 }
+
+// Graphics pages by mouse: the original rows, plus/minus buttons and on/off rows.
+NFSU_TEST_DATA(menu_mouse_graphics) {
+    Settings settings;
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_settings(&settings);
+    flow.update(3000);
+    Hand hand(flow, game_dir, flow.language());
+    hand.click("Options");
+    hand.click("Display");
+    hand.click("OptionName_4");
+    check(flow.screen() == Screen::OptionsGraphics && flow.player().package().name == "PC_graphics.fng",
+          "Configure Graphics Card clicked");
+    hand.click("cardetail_minus_button");
+    check(settings.graphics == graphics_preset(1), "minus on Details lowers the preset");
+    hand.click("cardetail_plus_button");
+    check(settings.graphics == graphics_preset(2), "plus raises it again");
+    hand.click("Customize");
+    check(flow.screen() == Screen::OptionsGraphicsCustomize &&
+              flow.player().package().name == "PC_customize_graphics.fng",
+          "Customize Display Settings clicked");
+    hand.click("Carenvmap_minus_button");
+    check(settings.graphics.car_reflection == 1, "minus of Car Reflection Update Rate lowers it");
+    hand.click("car_headlight_option");
+    check(settings.graphics.headlights == 0, "click on Car Headlight switches it off");
+    hand.bar("Back_button");
+    check(flow.screen() == Screen::OptionsGraphics, "BACK returns to PC_graphics.fng");
+}

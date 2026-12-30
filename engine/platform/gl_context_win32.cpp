@@ -140,6 +140,11 @@ void* gl_proc_address(const char* name) {
     return address;
 }
 
+void gl_set_swap_interval(bool enabled) {
+    using SwapInterval = BOOL(WINAPI*)(int);
+    if (const auto swap_interval = extension<SwapInterval>("wglSwapIntervalEXT")) swap_interval(enabled ? 1 : 0);
+}
+
 void* gl_create_context(void* window_handle) {
     auto* window = static_cast<HWND>(window_handle);
     if (!window || !wgl().open()) return nullptr;
@@ -148,8 +153,7 @@ void* gl_create_context(void* window_handle) {
         log_line("OpenGL: no 3.3 core context (error %lu)", GetLastError());
         return nullptr;
     }
-    using SwapInterval = BOOL(WINAPI*)(int);
-    if (const auto swap_interval = extension<SwapInterval>("wglSwapIntervalEXT")) swap_interval(1);  // as Direct3D 9
+    gl_set_swap_interval(true);  // as Direct3D 9
     return made.release();
 }
 

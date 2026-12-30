@@ -38,8 +38,8 @@ void go_to_row(Menu& menu, const char* tab, const char* id) {
 
 NFSU_TEST(internal_menu_covers_option_fields) {
     for (const OptionField& f : option_fields()) check(has_entry(f.key), std::string("Menüzeile für ") + f.key);
-    for (const char* key :
-         {"integer", "borders", "window", "fullscreen", "skip_intro", "traffic", "street_props", "start_scene"})
+    for (const char* key : {"integer", "borders", "window", "fullscreen", "vsync", "skip_intro", "traffic",
+                            "street_props", "start_scene"})
         check(has_entry(key), std::string("Menüzeile für ") + key);
     const Menu menu(internal_menu_entries(), internal_menu_hooks());
     check(menu.tabs() ==
@@ -52,6 +52,7 @@ NFSU_TEST(internal_menu_covers_option_fields) {
 NFSU_TEST(internal_menu_reads_and_writes_settings) {
     Settings s;
     s.display.integer_scale = false;
+    s.display.vsync = false;
     s.display.mode = WindowMode::Borderless;
     s.display.fullscreen = WindowMode::Borderless;
     s.skip_intro = false;
@@ -62,7 +63,8 @@ NFSU_TEST(internal_menu_reads_and_writes_settings) {
     s.options.jump_camera = 64;
     s.options.bindings.bind_key(GameAction::Throttle, 0, 'W');
     Menu menu = make_menu(s);
-    check(menu.value("integer") == 0 && menu.value("skip_intro") == 0 && menu.value("traffic") == 1,
+    check(menu.value("integer") == 0 && menu.value("vsync") == 0 && menu.value("skip_intro") == 0 &&
+              menu.value("traffic") == 1,
           "Schalter und Auswahl aus Settings");
     check(menu.value("window") == 1 && menu.value("volume_music") == 4 && menu.value("hud_lap_info") == 0 &&
               menu.value("hud_gauges") == 1,
@@ -71,6 +73,7 @@ NFSU_TEST(internal_menu_reads_and_writes_settings) {
     check(menu.value("bind_throttle") == 'W' && menu.value("bind_menu") == 0x79, "Taste: W, Menütaste F10");
 
     menu.set("integer", 1);
+    menu.set("vsync", 1);
     menu.set("window", 2);
     menu.set("volume_music", 10);
     menu.set("hud_lap_info", 1);
@@ -78,9 +81,9 @@ NFSU_TEST(internal_menu_reads_and_writes_settings) {
     menu.set("track_map", 1);
     menu.set("transmission", 1);
     menu.save(settings_store(s));
-    check(s.display.integer_scale && s.display.mode == WindowMode::Exclusive && s.options.volume[2] == 10 &&
-              s.options.hud_lap_info && s.traffic && s.options.track_map == TrackMapMode::TwoD &&
-              s.options.manual_transmission,
+    check(s.display.integer_scale && s.display.vsync && s.display.mode == WindowMode::Exclusive &&
+              s.options.volume[2] == 10 && s.options.hud_lap_info && s.traffic &&
+              s.options.track_map == TrackMapMode::TwoD && s.options.manual_transmission,
           "geänderte Werte stehen in Settings");
     check(s.options.bindings[GameAction::Throttle].keys[0] == 'W', "unveränderte Belegung bleibt");
 

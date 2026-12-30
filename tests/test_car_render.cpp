@@ -184,6 +184,21 @@ NFSU_TEST_DATA(car_render_skin) {
     check(car_paint_argb(141, 15, 15, 128) == 0x808d0f0fu, "car_paint_argb: GLOSS ins Alpha, RED nach R");
 }
 
+NFSU_TEST(car_render_reflection_face_cycle) {
+    // Original table 0x702ac0 / counts 0x702ab0: 0 off, 1 one face per frame, 2 three faces from a 4-row cycle,
+    // 3 all six faces every frame.
+    using Env = CarEnvironment;
+    check(Env::face_mask(0, 0) == 0 && Env::face_mask(0, 7) == 0, "reflection off draws no face");
+    const uint32_t cycle1[6] = {1u << 0, 1u << 1, 1u << 2, 1u << 3, 1u << 4, 1u << 5};
+    const uint32_t cycle2[4] = {(1u << 0) | (1u << 1) | (1u << 4), (1u << 0) | (1u << 2) | (1u << 4),
+                                (1u << 0) | (1u << 3) | (1u << 4), (1u << 0) | (1u << 4) | (1u << 5)};
+    for (uint32_t frame = 0; frame < 12; ++frame) {
+        check(Env::face_mask(1, frame) == cycle1[frame % 6], "level 1 cycles one face per frame");
+        check(Env::face_mask(2, frame) == cycle2[frame % 4], "level 2 cycles three faces from four rows");
+        check(Env::face_mask(3, frame) == 0x3f, "level 3 updates all six faces");
+    }
+}
+
 NFSU_TEST(car_render_cube_faces) {
     // Jede Seite der Cubemap zeigt genau die Richtung, die texCUBE mit demselben Vektor im Ansichtsraum liest
     // (D3D-Regeln: +X sc = -z, tc = -y; -X sc = z; +Y sc = x, tc = z; -Y tc = -z; +Z sc = x; -Z sc = -x).
@@ -321,6 +336,7 @@ NFSU_TEST_DATA(car_render_shadow_height) {
     const FlatGround ground;
     CarScene scene;
     scene.ground = &ground;
+    scene.shadow = 1;  // the blob of 0x56ee20; level 2 adds the SHADOWRAMP outline on top
     scene.view = Mat4::look_at({0, 0, 60.0f}, {0, 0, 0}, {0, 1, 0});
     scene.projection = Mat4::perspective(0.15f, 640.0f / 480.0f, 1.0f, 100.0f);
     auto shadow_at = [&](float height) {

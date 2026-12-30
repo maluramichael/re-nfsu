@@ -52,8 +52,8 @@ Every setting and every switch of `nfsu.exe` has a control. The test `launcher_c
 | Game | Transmission, Stability control, Shift assist, Speedometer units, Drive camera, Jump camera, Drag cameras, Track line (drag), Damage (drag), Broken lamps go dark (drag) | `transmission`, `stability_control`, `shift_assist`, `speed_units`, `drive_camera`, `jump_camera`, `drag_cameras`, `drag_track_line`, `drag_damage`, `drag_dark_lamps` |
 | Game | Track map, HUD gauges, HUD position, HUD leader board, HUD lap info, HUD score, HUD split time | `track_map`, `hud_gauges`, `hud_position`, `hud_leader_board`, `hud_lap_info`, `hud_score`, `hud_split_time` |
 | Picture | Window mode, Alt+Enter switches to, Window size | `window` (`-window`), `fullscreen`, `width` and `height` (`-res`) |
-| Picture | Whole-number scaling, Borders around menu | `integer` (`-integer`), `borders` (`-borders`) |
-| Picture | Renderer: Automatic, Direct3D 9, OpenGL | `renderer` (`-renderer`), see [render-backends.md](render-backends.md) |
+| Picture | Whole-number scaling, Borders around menu, VSync | `integer` (`-integer`), `borders` (`-borders`), `vsync` |
+| Picture | Renderer*: only the renderers built into the game (Direct3D 9, OpenGL); greyed out with its value if only one is built | `renderer` (`-renderer`), see [render-backends.md](render-backends.md) |
 | Picture | Look: As in the original, Enhanced | `look` (`-look`), see [enhanced-look.md](enhanced-look.md) |
 | Picture | Reflections in water and mirror: Grow with the screen, Original size | `reflections` (`-reflections`), see [enhanced-look.md](enhanced-look.md#size-of-the-reflections) |
 | Picture | Gamma: Original, Console | `gamma` (`-gamma`), see [console-gamma.md](console-gamma.md) |
@@ -75,7 +75,7 @@ Notes:
 - "Skip intro movies" covers the movies before the main menu only, the story movies of the career always play (`docs/module-movies.md`).
 - The lists for track and car are filled from the game folder, typing a value works too. "(Default)" and empty fields add no switch.
 - Workshop switches that "Play" would add are named on the start page, so a remembered switch does not run unnoticed. The workshop page shows the whole command line.
-- With `-background`, `-shot`, `-quit` or `-turbo` the engine does not read `nfsu.ini`. "Pass display and intro too" then passes `-window`, `-res`, `-integer`, `-borders` and `-skipintro` or `-intro`, and `-traffic 0` if traffic is off.
+- With `-background`, `-shot`, `-quit` or `-turbo` the engine does not read `nfsu.ini`. "Pass display and intro too" then passes `-window`, `-res`, `-integer`, `-borders` and `-skipintro` or `-intro`, and `-traffic 0` if traffic is off; `vsync` stays in `nfsu.ini`.
 - Keys are captured as Windows key codes and written with the engine's names, so a German layout keeps its keys. Escape ends the capture; the page's reset button brings the defaults back, Escape included.
 
 There are no mods and no online page, the engine has no mod interface and games are chosen in the menu of the game.

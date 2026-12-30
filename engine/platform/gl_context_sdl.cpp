@@ -53,13 +53,17 @@ void* gl_proc_address(const char* name) {
     return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
 }
 
+void gl_set_swap_interval(bool enabled) {
+    SDL_GL_SetSwapInterval(enabled ? 1 : 0);
+}
+
 void* gl_create_context(void* window_handle) {
     auto* window = static_cast<SDL_Window*>(window_handle);
     if (!window) return nullptr;
     SDL_GLContext context = SDL_GL_CreateContext(window);
     if (!context) return nullptr;
     SDL_GL_MakeCurrent(window, context);
-    SDL_GL_SetSwapInterval(1);  // VSync by default, matching Direct3D 9
+    gl_set_swap_interval(true);  // VSync by default, matching Direct3D 9
     return context;
 }
 

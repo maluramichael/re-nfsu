@@ -30,13 +30,19 @@ public:
     void open(Window& window, Device& device);
     // Alt+Enter: window <-> full screen.
     void toggle(Window& window, Device& device);
-    // New values from the options (on leaving the graphics page): whole numbers and borders count at once, the main
-    // loop sets window mode and size with apply_request between two frames. Nothing happens in background mode.
+    // New values from the options (on leaving the graphics page): the main loop sets window mode and size with
+    // apply_request between two frames. Nothing happens in background mode.
     void request(const DisplaySettings& wanted);
+    // Integer scaling, borders and VSync take effect at once; window mode and size stay deferred.
+    void request_live(const DisplaySettings& wanted);
     bool pending() const { return pending_; }
     void apply_request(Window& window, Device& device);
     // Schreibt die Einstellungen des OPTIONS-Menüs in nfsu.ini (nicht in automatischen Läufen).
     void save_options(const GameOptions& options);
+    // Writes the graphics switches from the options screens to nfsu.ini (not in automated runs).
+    void save_graphics(const GraphicsSettings& graphics);
+    // Startup fallback: the selected renderer did not start, remember Automatic and write it to nfsu.ini.
+    void set_renderer(render::Backend renderer);
     // Lage der 640x480-Oberfläche im Bildpuffer.
     ScreenRect ui_rect(const Device& device) const;
     // Maus einfangen erlaubt (nicht in automatischen Läufen, die sollen den Zeiger des Entwicklers nicht sperren).
@@ -51,6 +57,7 @@ private:
     WindowMode current_ = WindowMode::Windowed;
     bool automated_ = false;
     bool pending_ = false;
+    bool pending_window_ = false;
     std::string ini_path_;
 };
 

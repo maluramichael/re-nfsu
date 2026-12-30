@@ -369,20 +369,92 @@ NFSU_TEST_DATA(options_screens_flow) {
     check(flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_3", "back on Setup Player HUD");
     press(flow, MenuKey::Down);
     press(flow, MenuKey::Accept);
-    check(text_of(flow, "OptionNametext_1") == "Window Mode:" && text_of(flow, "OptionData_2") == "1024 x 768",
-          "Grafik offen");
+    check(flow.screen() == Screen::OptionsGraphics && flow.player().package().name == "PC_graphics.fng" &&
+              focused(flow) == "ResolutionOption" && text_of(flow, "Res_03") == "1024 x 768",
+          "Configure Graphics Card opens the original screen");
     flow.take_option_changes();
     press(flow, MenuKey::Down);
-    press(flow, MenuKey::Right);
+    press(flow, MenuKey::Left);
     const OptionsChanges changed = flow.take_option_changes();
-    check(settings.display.width == 1280 && settings.display.height == 960 && changed.save && !changed.display,
-          "nächste Größe 1280x960, Fenster noch unverändert");
+    check(settings.graphics == graphics_preset(1) && changed.save && !changed.display,
+          "Details changes the preset, the window waits");
     press(flow, MenuKey::Back);
-    check(flow.take_option_changes().display, "beim Verlassen stellt die App das Fenster um");
-    check(flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_4", "zurück auf Configure Graphics");
+    check(flow.take_option_changes().display, "leaving the graphics screen applies the display");
+    check(flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_4", "back on Configure Graphics");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::OptionsList && text_of(flow, "OptionNametext_1") == "Window Mode:" &&
+              text_of(flow, "OptionData_2") == "On",
+          "Window Settings: window mode, integer scaling, borders");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Right);
+    const OptionsChanges integer_changes = flow.take_option_changes();
+    check(!settings.display.integer_scale && integer_changes.live_display && !integer_changes.display &&
+              integer_changes.save,
+          "Integer Scaling off at once, window still waits");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Right);
+    const OptionsChanges border_changes = flow.take_option_changes();
+    check(
+        !settings.display.blur_borders && border_changes.live_display && !border_changes.display && border_changes.save,
+        "Borders change at once, window still waits");
+    press(flow, MenuKey::Down);
+    check(text_of(flow, "OptionNametext_4") == "VSync:" && text_of(flow, "OptionData_4") == "On",
+          "Window Settings: VSync row");
+    press(flow, MenuKey::Right);
+    const OptionsChanges vsync_changes = flow.take_option_changes();
+    check(!settings.display.vsync && vsync_changes.live_display && !vsync_changes.display && vsync_changes.save,
+          "VSync off at once, not on leaving the page");
+    press(flow, MenuKey::Down);
+    const render::BuiltBackends built = render::built_backends();
+    const render::Backend renderer_before = settings.display.renderer;
+    const render::Backend active_renderer = render::effective_backend(renderer_before);
+    check(text_of(flow, "OptionNametext_5") == "Renderer*:" &&
+              text_of(flow, "OptionData_5") == render::backend_label(active_renderer),
+          "Window Settings: Renderer* shows the concrete renderer");
+    if (built.count <= 1) {
+        check(text_of(flow, "OptionData_5") == render::backend_label(built.data[0]),
+              "single built renderer is visible");
+        press(flow, MenuKey::Right);
+        check(flow.dialog() == nullptr && settings.display.renderer == renderer_before &&
+                  !flow.take_option_changes().save,
+              "single renderer row is disabled");
+    } else {
+        const render::Backend next = built.data[0] == active_renderer ? built.data[1] : built.data[0];
+        press(flow, MenuKey::Right);
+        check(flow.dialog() != nullptr && settings.display.renderer == renderer_before,
+              "Renderer change asks before applying");
+        if (flow.dialog()) {
+            check(flow.dialog()->package().name == "GenericDialog.fng" &&
+                      flow.dialog()->focus() == find_named(*flow.dialog(), "button2"),
+                  "renderer question uses the quit dialog with Cancel chosen");
+            const int m = flow.dialog()->package().find_object(feng_hash("message_blurb"));
+            const std::string text = m < 0 ? std::string() : to_utf8(flow.dialog()->state(size_t(m)).text);
+            check(text.find("restart") != std::string::npos &&
+                      text.find(render::backend_label(next)) != std::string::npos,
+                  "renderer question names the renderer and the restart");
+        }
+        press(flow, MenuKey::Accept);
+        check(flow.dialog() == nullptr && settings.display.renderer == renderer_before,
+              "Renderer question Cancel keeps the renderer");
+        check(!flow.take_option_changes().save, "cancelled renderer change is not saved");
+        press(flow, MenuKey::Right);
+        press(flow, MenuKey::Left);
+        press(flow, MenuKey::Accept);
+        check(flow.dialog() == nullptr && settings.display.renderer == next,
+              "Renderer question OK applies the renderer");
+        const OptionsChanges renderer_changes = flow.take_option_changes();
+        check(renderer_changes.save && renderer_changes.display, "renderer change is saved for the next start");
+        check(format_settings(settings).find(std::string("renderer = ") + render::backend_name(next)) !=
+                  std::string::npos,
+              "renderer is written to nfsu.ini");
+    }
+    press(flow, MenuKey::Back);
+    check(flow.take_option_changes().display && flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_5",
+          "back on Window Settings");
     press(flow, MenuKey::Back);
     press(flow, MenuKey::Back);
-    check(flow.screen() == Screen::MainMenu && focused(flow) == "Options", "zurück ins Hauptmenü auf OPTIONS");
+    check(flow.screen() == Screen::MainMenu && focused(flow) == "Options", "back in the main menu on OPTIONS");
 }
 
 namespace {
@@ -523,4 +595,20 @@ NFSU_TEST_DATA(options_and_garage_from_main_menu) {
     check(focused(flow) == "Options", "Fokus auf OPTIONS");
     press(flow, MenuKey::Accept);
     check(flow.screen() == Screen::Options, "OPTIONS öffnet");
+}
+
+NFSU_TEST_DATA(options_notice) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.update(3000);
+    flow.show_notice(u"The selected renderer could not be started.");
+    const PackagePlayer* d = flow.dialog();
+    check(d != nullptr && d->package().name == "GenericOKDialog.fng", "notice uses GenericOKDialog.fng");
+    if (d) {
+        const int m = d->package().find_object(feng_hash("message_blurb"));
+        check(m >= 0 && to_utf8(d->state(size_t(m)).text).find("renderer") != std::string::npos,
+              "notice shows its text");
+        check(d->focus() == find_named(*d, "button1"), "notice focuses OK");
+    }
+    press(flow, MenuKey::Accept);
+    check(flow.dialog() == nullptr, "notice closes with Accept");
 }

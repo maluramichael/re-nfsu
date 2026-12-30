@@ -94,6 +94,7 @@ private:
     void show(Screen screen);
     void open_dialog(uint32_t message);
     void ask_before(PauseAction action);
+    void ask_options(const std::u16string& text);
     void press_dialog(MenuKey key);
     void press_bar(BarAction action);
     const FengPackage& require(const char* name) const;
@@ -107,6 +108,7 @@ private:
     std::unique_ptr<PackagePlayer> dialog_;
     PauseAction asked_ = PauseAction::None;  // what OK in the open question does, None: the window only reports
     LeaveCost leave_cost_ = LeaveCost::Loss;
+    bool options_question_ = false;  // the open window asks before a renderer change
     std::unique_ptr<MenuBar> bar_;
     GameOptions applied_;
     PauseAction action_ = PauseAction::None;

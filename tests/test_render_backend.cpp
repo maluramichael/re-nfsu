@@ -182,12 +182,6 @@ std::array<FlatVertex, 4> full_quad(uint32_t color, float z = 0) {
 
 constexpr float kIdentity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
-#ifdef _WIN32
-constexpr Backend kBackends[] = {Backend::Direct3D9, Backend::OpenGl};
-#else
-constexpr Backend kBackends[] = {Backend::OpenGl};
-#endif
-
 template <class Case>
 void with_backend(Backend backend, const Case& run) {
     const nfsu::Window window("nfsu render backend", 256, 256, kHidden);
@@ -203,10 +197,36 @@ void with_backend(Backend backend, const Case& run) {
 template <class Case>
 void with_device(const Case& run) {
     nfsu::set_background_mode();
-    for (const Backend backend : kBackends) with_backend(backend, run);
+    for (const Backend backend : built_backends()) with_backend(backend, run);
 }
 
 }  // namespace
+
+NFSU_TEST(renderer_startup_report) {
+    nfsu::set_background_mode();
+    const BuiltBackends built = built_backends();
+    const nfsu::Window window("nfsu renderer startup", 64, 64, kHidden);
+    DeviceDesc desc{window.handle(), window.width(), window.height(), Backend::Auto};
+    DeviceStartup report;
+    const std::unique_ptr<Device> device = create_device(desc, &report);
+    check(report.requested == Backend::Auto && report.preferred == default_backend() &&
+              report.used == device->backend() && !report.fell_back && report.reason.empty(),
+          "default built renderer starts without fallback");
+    nfsu::gfx::notify_device_destroyed(device.get());
+    for (const Backend missing : {Backend::Direct3D9, Backend::OpenGl}) {
+        if (backend_built(missing)) continue;
+        DeviceDesc request = desc;
+        request.backend = missing;
+        DeviceStartup fallback;
+        const std::unique_ptr<Device> fallback_device = create_device(request, &fallback);
+        check(fallback.fell_back && fallback.requested == missing && fallback.preferred == missing &&
+                  fallback.used == fallback_device->backend() && fallback.used == default_backend() &&
+                  !fallback.reason.empty(),
+              std::string("unbuilt ") + backend_name(missing) + " falls back to the built default");
+        nfsu::gfx::notify_device_destroyed(fallback_device.get());
+    }
+    check(built.count > 0, "a backend is built in");
+}
 
 NFSU_TEST(render_back_buffer) {
     with_device([](Device& device) {

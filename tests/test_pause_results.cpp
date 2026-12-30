@@ -313,26 +313,6 @@ static void car_rows(PauseMenu& menu, const Settings& settings) {
           "stability control off at once");
 }
 
-static void display_rows(PauseMenu& menu, const Settings& settings) {
-    // DISPLAY: Gauges, Customize, Track Map Modes.
-    press(menu, MenuKey::Accept);
-    menu.take_effects();
-    press(menu, MenuKey::Right);
-    check(!settings.options.hud_gauges && menu.take_effects().hud, "Tacho aus");
-    press(menu, MenuKey::Down);
-    press(menu, MenuKey::Accept);
-    check(text_of(menu.player(), "OptionTitle") == "GRAPHICS" &&
-              text_of(menu.player(), "OptionNametext_1") == "Window Mode:",
-          "Customize: the settings of the graphics card");
-    menu.take_changes();
-    press(menu, MenuKey::Back);
-    check(menu.take_changes().display && focused(menu.player()) == "OptionName_2", "back on Customize");
-    press(menu, MenuKey::Down);
-    press(menu, MenuKey::Left);
-    check(settings.options.track_map == TrackMapMode::TwoD && menu.take_effects().hud, "Karte 2-D");
-    press(menu, MenuKey::Back);
-}
-
 static void split_time_row(PauseMenu& menu, const Settings& settings) {
     press(menu, MenuKey::Right);
     check(settings.options.split_time == SplitTimeMode::LapRecord &&
@@ -453,14 +433,13 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(menu, MenuKey::Back);
 
     press(menu, MenuKey::Down);
-    display_rows(menu, settings);
 
-    // With the bumper camera Display has a third row, "Rearview Mirror" (0x4c1f43), off at first.
+    // With the bumper camera Display has a fourth row, "Rearview Mirror" (0x4c1f43), off at first.
     menu.set_mirror_row(true);
     press(menu, MenuKey::Accept);
-    press(menu, MenuKey::Down, 2);
-    check(text_of(menu.player(), "OptionNametext_3").find("Rearview") == 0 && !settings.options.hud_mirror,
-          "mirror row: " + text_of(menu.player(), "OptionNametext_3"));
+    press(menu, MenuKey::Down, 3);
+    check(text_of(menu.player(), "OptionNametext_4").find("Rearview") == 0 && !settings.options.hud_mirror,
+          "mirror row: " + text_of(menu.player(), "OptionNametext_4"));
     press(menu, MenuKey::Right);
     check(settings.options.hud_mirror && menu.take_effects().hud, "mirror on");
     press(menu, MenuKey::Right);

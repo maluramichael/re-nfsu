@@ -14,6 +14,19 @@ endif()
 if(NOT WIN32)
   list(FILTER NFSU_ENGINE_SOURCES EXCLUDE REGEX "/render/d3d9/")
 endif()
+# What is really built in, not what the platform could have: the option screens and the startup fallback ask this.
+set(NFSU_RENDER_D3D9_BUILT OFF)
+set(NFSU_RENDER_OPENGL_BUILT OFF)
+set(_backend_sources ${NFSU_ENGINE_SOURCES})
+list(FILTER _backend_sources INCLUDE REGEX "/render/d3d9/")
+if(_backend_sources)
+  set(NFSU_RENDER_D3D9_BUILT ON)
+endif()
+set(_backend_sources ${NFSU_ENGINE_SOURCES})
+list(FILTER _backend_sources INCLUDE REGEX "/render/gl/")
+if(_backend_sources)
+  set(NFSU_RENDER_OPENGL_BUILT ON)
+endif()
 
 # Shaders: shaders/gl/<name>.<vs|ps>.glsl for OpenGL, shaders/<name>.<vs|ps>.hlsl for Direct3D 9. Both end up in
 # <build>/shaders/<name>_<stage>.h as render::ShaderCode g_<name>_<stage>, so a drawing module names one shader and the
@@ -68,6 +81,12 @@ endif()
 add_custom_target(nfsu_shaders DEPENDS ${NFSU_SHADER_HEADERS})
 add_library(nfsu_engine STATIC ${NFSU_ENGINE_SOURCES} ${NFSU_SHADER_HEADERS})
 target_include_directories(nfsu_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_BINARY_DIR})
+if(NFSU_RENDER_D3D9_BUILT)
+  target_compile_definitions(nfsu_engine PUBLIC NFSU_RENDER_D3D9=1)
+endif()
+if(NFSU_RENDER_OPENGL_BUILT)
+  target_compile_definitions(nfsu_engine PUBLIC NFSU_RENDER_OPENGL=1)
+endif()
 if(WIN32)
   # dsound: Tonausgabe (engine/audio/device_dsound.cpp), dsound.lib aus dem Windows SDK 7.1A, XP-tauglich.
   # ws2_32: UDP socket (engine/platform/udp_socket_win32.cpp).

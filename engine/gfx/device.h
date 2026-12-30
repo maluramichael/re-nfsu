@@ -24,6 +24,7 @@ struct DeviceOptions {
     render::Backend backend = render::Backend::Auto;
     render::Look look = render::Look::Original;
     render::Reflections reflections = render::Reflections::Screen;
+    bool vsync = true;
 };
 
 // The graphics device of the game's window. Which backend draws is decided in engine/render/device.cpp.
@@ -37,11 +38,14 @@ public:
     Device& operator=(Device&&) = delete;
 
     GfxDevice* get() const { return device_.get(); }
+    const render::DeviceStartup& startup() const { return startup_; }
 
     // false, wenn das Gerät gerade verloren ist und dieses Bild ausfallen muss.
     bool begin_frame(uint32_t clear_argb) { return device_->begin_frame(clear_argb); }
     // present false: nur die Szene schließen (Aufnahme: kein Warten auf VSync, Bildpuffer bleibt gültig).
     void end_frame(bool present = true) { device_->end_frame(present); }
+    // Wait for the screen between frames (VSync).
+    void set_vsync(bool enabled) { device_->set_vsync(enabled); }
     bool lost() const { return device_->lost(); }
     // Fenster und randlos: Bildpuffer folgt der Zeichenfläche. Im exklusiven Vollbild ohne Wirkung.
     void resize(int width, int height) { device_->resize(width, height); }
@@ -63,6 +67,7 @@ public:
     int height() const { return device_->height(); }
 
 private:
+    render::DeviceStartup startup_;
     std::unique_ptr<GfxDevice> device_;
 };
 

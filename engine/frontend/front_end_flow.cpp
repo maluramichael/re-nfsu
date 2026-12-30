@@ -519,6 +519,11 @@ void FrontEndFlow::press_dialog(MenuKey key) {
         load_save_result(load_save_.answer(yes, *player_));
         return;
     }
+    if (question == Question::Options) {
+        options_.answer_question(yes);
+        if (screen_ == Screen::OptionsGraphics || screen_ == Screen::OptionsList) show(screen_);
+        return;
+    }
     if (!yes) return;
     switch (question) {
         case Question::DeleteProfile:
@@ -542,6 +547,7 @@ void FrontEndFlow::press_dialog(MenuKey key) {
             break;
         case Question::LoadSave:
         case Question::Garage:
+        case Question::Options:
         case Question::None:
             break;
     }
@@ -577,6 +583,8 @@ void FrontEndFlow::press_options(MenuKey key) {
         show(*next);
     else if (const std::optional<uint32_t> message = options_.take_dialog())
         open_dialog(*message);
+    else if (const std::optional<std::u16string> question = options_.take_question())
+        open_question(Question::Options, *question);
 }
 
 void FrontEndFlow::open_career_dialog() {
@@ -760,6 +768,19 @@ void FrontEndFlow::open_dialog(uint32_t message, bool question) {
     if (text >= 0 && message) dialog_->set_label(text, message);
     const int button = find_named(*dialog_, "button1");
     if (button >= 0 && !question) dialog_->set_label(button, string_hash("OK"));
+    dialog_->set_focus(button);
+}
+
+void FrontEndFlow::show_notice(const std::u16string& text) {
+    const FengPackage* p = find_package(packages_, kNotice);
+    if (!p) return;
+    dialog_ = std::make_unique<PackagePlayer>(*p);
+    question_ = Question::None;
+    sounds_.push_back(UiSound::Dialog);
+    const int message = find_named(*dialog_, "message_blurb");
+    if (message >= 0) dialog_->set_text(message, text);
+    const int button = find_named(*dialog_, "button1");
+    if (button >= 0) dialog_->set_label(button, kOkLabel);
     dialog_->set_focus(button);
 }
 
@@ -982,6 +1003,8 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::OptionsControls:
         case Screen::OptionsTrax:
         case Screen::OptionsHud:
+        case Screen::OptionsGraphics:
+        case Screen::OptionsGraphicsCustomize:
         case Screen::Profile:
         case Screen::Credits:
         case Screen::UgExplained:
@@ -1295,6 +1318,8 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::OptionsControls:
         case Screen::OptionsTrax:
         case Screen::OptionsHud:
+        case Screen::OptionsGraphics:
+        case Screen::OptionsGraphicsCustomize:
             return options_.point(screen_, mouse, *player_, language_);
         case Screen::Profile:
             return profiles_.point(mouse, *player_);

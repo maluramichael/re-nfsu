@@ -4,6 +4,7 @@
 
 #include <vector>
 
+#include "../app/display.h"
 #include "../app/options.h"
 #include "check.h"
 #include "config/settings.h"
@@ -63,6 +64,32 @@ NFSU_TEST(settings_ini) {
     parse_settings("start_scene = 0\n", s);
     check(!s.start_scene && format_settings(s).find("start_scene = 0") != std::string::npos, "start_scene = 0");
     check(format_settings(s).find("street_props = return") != std::string::npos, "street_props is written");
+
+    Settings v;
+    check(v.display.vsync, "Vorgabe: VSync an");
+    parse_settings("vsync = 0\n", v);
+    check(!v.display.vsync, "ini vsync = 0 schaltet VSync aus");
+    parse_settings("vsync = 7\n", v);
+    check(!v.display.vsync, "ungültiger VSync-Wert ändert nichts");
+    check(format_settings(v).find("vsync = 0") != std::string::npos, "vsync wird geschrieben");
+    Settings vsync_back;
+    parse_settings(format_settings(v), vsync_back);
+    check(!vsync_back.display.vsync, "vsync kommt aus der ini zurück");
+}
+
+NFSU_TEST(render_backends_built) {
+    const render::BuiltBackends built = render::built_backends();
+    check(built.count >= 1 && built.count <= 2, "at least one renderer is built into this game");
+    for (const render::Backend b : built) check(render::backend_built(b), "listed renderer is built in");
+    check(!render::backend_built(render::Backend::Auto), "Auto is not a concrete renderer");
+    check(render::default_backend() == built.data[0], "default renderer is the first built one");
+    check(render::effective_backend(render::Backend::Auto) == built.data[0], "Auto resolves to the concrete one");
+    check(std::string(render::backend_label(render::Backend::Direct3D9)) == "Direct3D 9" &&
+              std::string(render::backend_label(render::Backend::OpenGl)) == "OpenGL",
+          "renderer labels");
+    for (const render::Backend b : {render::Backend::Direct3D9, render::Backend::OpenGl})
+        if (!render::backend_built(b))
+            check(render::effective_backend(b) == built.data[0], "unbuilt renderer resolves to the default one");
 }
 
 NFSU_TEST(settings_lobby_server) {
@@ -112,10 +139,12 @@ NFSU_TEST(settings_ini_and_command_line) {
     file.skip_intro = false;
     file.display.width = 1280;
     file.display.height = 960;
+    file.display.vsync = false;
     check(save_settings(ini, file), "ini geschrieben");
     Options o;
     Settings e = nfsu::app::effective_settings(o, ini);
     check(!e.skip_intro && e.display.width == 1280, "ini geht vor der Vorgabe");
+    check(!e.display.vsync, "vsync kommt aus der ini");
     o.skip_intro = 1;
     check(nfsu::app::effective_settings(o, ini).skip_intro, "Kommandozeile geht vor der ini");
     o.skip_intro = -1;
@@ -123,6 +152,43 @@ NFSU_TEST(settings_ini_and_command_line) {
     e = nfsu::app::effective_settings(o, ini);
     check(e.skip_intro && e.display.width == 1024 && !e.display.integer_scale,
           "Hintergrundlauf liest die ini nicht (1024x768, frei skaliert)");
+    remove_file(ini);
+}
+
+NFSU_TEST(display_live_settings_and_saved_renderer) {
+    using namespace nfsu::app;
+    const TempFolder folder("nfsu_test_display");
+    const std::string ini = folder.file("nfsu.ini");
+    Settings saved;
+    saved.display.width = 640;
+    saved.display.height = 480;
+    saved.display.renderer = render::Backend::Direct3D9;
+    saved.display.vsync = true;
+    check(save_settings(ini, saved), "ini written");
+    // As if -renderer opengl had overridden the saved d3d9 for this run.
+    DisplaySettings active = saved.display;
+    active.renderer = render::Backend::OpenGl;
+    const bool automated = false;
+    Display d(active, automated, ini);
+    d.request(d.settings());
+    Settings file;
+    load_settings(ini, file);
+    check(file.display.renderer == render::Backend::Direct3D9, "request keeps the saved renderer on a CLI override");
+    DisplaySettings wanted = d.settings();
+    wanted.vsync = false;
+    d.request_live(wanted);
+    check(!d.settings().vsync && d.pending(), "VSync applies at once");
+    Settings after;
+    load_settings(ini, after);
+    check(!after.display.vsync && after.display.renderer == render::Backend::Direct3D9,
+          "VSync is saved, the saved renderer stays");
+    DisplaySettings explicit_change = d.settings();
+    explicit_change.renderer = render::Backend::Auto;
+    d.request(explicit_change);
+    Settings changed;
+    load_settings(ini, changed);
+    check(changed.display.renderer == render::Backend::Auto, "an explicit renderer change is written");
+    check(d.pending(), "a VSync change stays pending when a following request has the same settings");
     remove_file(ini);
 }
 

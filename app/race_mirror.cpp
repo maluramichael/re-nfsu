@@ -2,6 +2,7 @@
 #include "race_mode.h"
 
 #include "gfx/model.h"
+#include "graphics_wiring.h"
 #include "scene/world_effects.h"
 #include "scene_util.h"
 
@@ -35,6 +36,7 @@ void RaceSession::draw_mirror(GfxDevice* d3d, const CarScene& scene) {
     if (crowd_) view.figures = &crowd_->figures();
     view.moving_models = &moving_models_;
     view.sky = false;
+    view.options = world_render_options(ctx_.settings.graphics);
     view.options.road_reflection = 0;
     view.options.headlights = 0;
     CarScene cars = scene;

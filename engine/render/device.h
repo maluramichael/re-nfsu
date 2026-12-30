@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "render/backend.h"
+#include "render/device_desc.h"
 #include "render/look.h"
 #include "render/no_device_error.h"
 #include "render/types.h"
@@ -188,6 +189,8 @@ public:
     // render targets are black then.
     virtual bool begin_frame(uint32_t clear_argb) = 0;
     virtual void end_frame(bool present = true) = 0;
+    // Wait for the screen between frames (VSync); false presents as soon as the frame is drawn.
+    virtual void set_vsync(bool enabled) = 0;
     virtual void resize(int width, int height) = 0;
     virtual int width() const = 0;
     virtual int height() const = 0;
@@ -277,19 +280,9 @@ struct ProgramDesc {
     std::vector<SamplerBinding> samplers;
 };
 
-struct DeviceDesc {
-    void* window = nullptr;  // HWND or SDL_Window*
-    int width = 0;
-    int height = 0;
-    Backend backend =
-        Backend::Auto;        // Auto: Direct3D 9 on Windows, else OpenGL. One that cannot start gives way to Auto.
-    bool allow_null = false;  // without a graphics device take one that draws nothing (unattended runs)
-    Look look = Look::Original;
-    Reflections reflections = Reflections::Screen;
-};
-
-// Throws NoDeviceError if there is no graphics device.
-std::unique_ptr<Device> create_device(const DeviceDesc& desc);
+// Throws NoDeviceError if there is no graphics device. Tries the preferred backend, then the other built ones;
+// startup (if given) reports the outcome.
+std::unique_ptr<Device> create_device(const DeviceDesc& desc, DeviceStartup* startup = nullptr);
 
 // For the backends: the next Device::serial.
 uint64_t next_device_serial();

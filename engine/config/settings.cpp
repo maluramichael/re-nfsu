@@ -19,10 +19,10 @@ std::string trim(const std::string& s) {
 
 bool is_known_key(const std::string& k) {
     return k == "window" || k == "fullscreen" || k == "width" || k == "height" || k == "integer" || k == "borders" ||
-           k == "renderer" || k == "look" || k == "reflections" || k == "gamma" || k == "skip_intro" ||
+           k == "renderer" || k == "look" || k == "reflections" || k == "gamma" || k == "vsync" || k == "skip_intro" ||
            k == "traffic" || k == "street_props" || k == "start_scene" || k == "cheats" || k == "language" ||
            k == kSongsKey || k == kOwnSongsKey || k == kMusicFolderKey || k == "multi_track" || k == "lobby" ||
-           k == "match_report" || k == re::perf::kLevelKey || k == re::perf::kCornerKey ||
+           k == "match_report" || k == re::perf::kLevelKey || k == re::perf::kCornerKey || is_graphics_key(k) ||
            find_option_field(k) != nullptr;
 }
 
@@ -48,6 +48,8 @@ bool set_display(DisplaySettings& d, const std::string& key, const std::string& 
         d.integer_scale = value == "1";
     else if (key == "borders" && (value == "blur" || value == "black"))
         d.blur_borders = value == "blur";
+    else if (key == "vsync" && (value == "0" || value == "1"))
+        d.vsync = value == "1";
     else if (key == "renderer")
         d.renderer = render::parse_backend(value).value_or(d.renderer);
     else if (key == "look")
@@ -129,6 +131,8 @@ void parse_settings(const std::string& text, Settings& s) {
         if (!split_setting_line(line, key, value)) continue;
         if (key == kMusicFolderKey)  // folder names may have a # or ;
             s.music_folder = trim(line.substr(line.find('=') + 1));
+        else if (is_graphics_key(key))
+            set_graphics_key(s.graphics, key, value);
         else if (!set_switch(s, key, value) && !set_display(s.display, key, value))
             set_option(s.options, key, value);  // unknown or not valid: nothing changes
     }
@@ -141,20 +145,22 @@ std::string format_settings(const Settings& s, const std::string& previous) {
     char buf[1024];
     std::snprintf(buf, sizeof(buf),
                   "# Settings of re-nfsu (nfsu.exe and its launcher). Unknown keys are kept.\n"
-                  "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nrenderer = "
-                  "%s\nlook = %s\nreflections = %s\ngamma = %s\nskip_intro = %d\n"
+                  "window = %s\nfullscreen = %s\nwidth = %d\nheight = %d\ninteger = %d\nborders = %s\nvsync = %d\n"
+                  "renderer = %s\nlook = %s\nreflections = %s\ngamma = %s\nskip_intro = %d\n"
                   "traffic = %s\nstreet_props = %s\nstart_scene = %d\nmulti_track = %d\ncheats = %d\nlanguage = %s\n",
                   window_mode_name(d.mode), window_mode_name(d.fullscreen), d.width, d.height, d.integer_scale ? 1 : 0,
-                  d.blur_borders ? "blur" : "black", render::backend_name(d.renderer), render::look_name(d.look),
-                  render::reflections_name(d.reflections), render::gamma_name(d.gamma), s.skip_intro ? 1 : 0,
-                  s.traffic ? "original" : "off", street_props_name(s.street_props), s.start_scene ? 1 : 0,
-                  s.multi_track ? 1 : 0, s.cheats ? 1 : 0, s.language.c_str());
+                  d.blur_borders ? "blur" : "black", d.vsync ? 1 : 0, render::backend_name(d.renderer),
+                  render::look_name(d.look), render::reflections_name(d.reflections), render::gamma_name(d.gamma),
+                  s.skip_intro ? 1 : 0, s.traffic ? "original" : "off", street_props_name(s.street_props),
+                  s.start_scene ? 1 : 0, s.multi_track ? 1 : 0, s.cheats ? 1 : 0, s.language.c_str());
     std::string out = buf;
     out += "lobby = " + s.lobby + "\n";
     out += std::string("match_report = ") + (s.match_report ? "1" : "0") + "\n";
     out += std::string(re::perf::kLevelKey) + " = " + re::perf::kLevelNames[int(s.performance_display)] + "\n";
     out += std::string(re::perf::kCornerKey) + " = " + re::perf::kCornerNames[int(s.performance_corner)] + "\n";
     out += std::string(kMusicFolderKey) + " = " + s.music_folder + "\n";
+    for (const char* key : graphics_keys())
+        if (const auto value = graphics_key_value(s.graphics, key)) out += std::string(key) + " = " + *value + "\n";
     for (const OptionField& f : option_fields())
         out += std::string(f.key) + " = " + option_value(s.options, f.key) + "\n";
     for (const char* songs : {kSongsKey, kOwnSongsKey})

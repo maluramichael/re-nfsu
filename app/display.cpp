@@ -27,9 +27,11 @@ void Display::open(Window& window, Device& device) {
     current_ = WindowMode::Windowed;
     if (automated_) s_.mode = WindowMode::Windowed;  // Hintergrundmodus: nie Vollbild
     if (s_.mode != WindowMode::Windowed) apply(window, device, s_.mode);
-    log_line("Anzeige: %s, Fenster %dx%d, Bildpuffer %dx%d, Oberfläche %s, Ränder %s", window_mode_name(current_),
-             s_.width, s_.height, device.width(), device.height(), s_.integer_scale ? "ganzzahlig" : "frei",
-             s_.blur_borders ? "unscharf" : "schwarz");
+    device.set_vsync(s_.vsync);
+    log_line("Anzeige: %s, Fenster %dx%d, Bildpuffer %dx%d, Oberfläche %s, Ränder %s, VSync %s",
+             window_mode_name(current_), s_.width, s_.height, device.width(), device.height(),
+             s_.integer_scale ? "ganzzahlig" : "frei", s_.blur_borders ? "unscharf" : "schwarz",
+             s_.vsync ? "an" : "aus");
 }
 
 void Display::apply(Window& window, Device& device, WindowMode mode) {
@@ -76,19 +78,44 @@ void Display::toggle(Window& window, Device& device) {
 
 void Display::request(const DisplaySettings& wanted) {
     if (automated_) return;
-    pending_ = pending_ || wanted.mode != current_ || wanted.width != s_.width || wanted.height != s_.height;
+    const bool renderer_changed = wanted.renderer != s_.renderer;
+    const bool window = wanted.mode != current_ || wanted.width != s_.width || wanted.height != s_.height;
+    pending_window_ = pending_window_ || window;
+    pending_ = pending_ || pending_window_ || wanted.vsync != s_.vsync;
     s_ = wanted;
     Settings file;
     load_settings(ini_path_, file);
+    const render::Backend saved_renderer = file.display.renderer;
     file.display = s_;
-    if (!save_settings(ini_path_, file)) log_line("Anzeige: %s nicht schreibbar", ini_path_.c_str());
+    if (!renderer_changed) file.display.renderer = saved_renderer;
+    if (!save_settings(ini_path_, file)) log_line("Display: %s is not writable", ini_path_.c_str());
+}
+
+void Display::request_live(const DisplaySettings& wanted) {
+    if (automated_) return;
+    const bool vsync_changed = wanted.vsync != s_.vsync;
+    if (s_.integer_scale == wanted.integer_scale && s_.blur_borders == wanted.blur_borders && !vsync_changed) return;
+    s_.integer_scale = wanted.integer_scale;
+    s_.blur_borders = wanted.blur_borders;
+    s_.vsync = wanted.vsync;
+    if (vsync_changed) pending_ = true;
+    Settings file;
+    load_settings(ini_path_, file);
+    file.display.integer_scale = s_.integer_scale;
+    file.display.blur_borders = s_.blur_borders;
+    file.display.vsync = s_.vsync;
+    if (!save_settings(ini_path_, file)) log_line("Display: %s is not writable", ini_path_.c_str());
 }
 
 void Display::apply_request(Window& window, Device& device) {
     if (!pending_) return;
     pending_ = false;
-    apply(window, device, s_.mode);
-    s_.mode = current_;  // exklusiv kann auf randlos zurückfallen
+    device.set_vsync(s_.vsync);
+    if (pending_window_) {
+        pending_window_ = false;
+        apply(window, device, s_.mode);
+        s_.mode = current_;  // exklusiv kann auf randlos zurückfallen
+    }
 }
 
 void Display::save_options(const GameOptions& options) {
@@ -97,6 +124,23 @@ void Display::save_options(const GameOptions& options) {
     load_settings(ini_path_, file);
     file.options = options;
     if (!save_settings(ini_path_, file)) log_line("Optionen: %s nicht schreibbar", ini_path_.c_str());
+}
+
+void Display::save_graphics(const GraphicsSettings& graphics) {
+    if (automated_) return;
+    Settings file;
+    load_settings(ini_path_, file);
+    file.graphics = graphics;
+    if (!save_settings(ini_path_, file)) log_line("Grafik: %s nicht schreibbar", ini_path_.c_str());
+}
+
+void Display::set_renderer(render::Backend renderer) {
+    s_.renderer = renderer;
+    if (automated_) return;
+    Settings file;
+    load_settings(ini_path_, file);
+    file.display.renderer = renderer;
+    if (!save_settings(ini_path_, file)) log_line("Anzeige: %s nicht schreibbar", ini_path_.c_str());
 }
 
 ScreenRect Display::ui_rect(const Device& device) const {
@@ -112,8 +156,10 @@ void Display::save(const Window& window) {
     s_.mode = current_;
     Settings file;
     load_settings(ini_path_, file);  // der Rest der Datei (z. B. skip_intro) bleibt, wie er dort steht
+    const render::Backend saved_renderer = file.display.renderer;
     file.display = s_;
-    if (!save_settings(ini_path_, file)) log_line("Anzeige: %s nicht schreibbar", ini_path_.c_str());
+    file.display.renderer = saved_renderer;  // a run-only -renderer override does not persist
+    if (!save_settings(ini_path_, file)) log_line("Display: %s is not writable", ini_path_.c_str());
 }
 
 }  // namespace nfsu::app

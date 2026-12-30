@@ -242,11 +242,28 @@ int run(int argc, char** argv) {
     Device device(window.handle(), recording ? Recorder::kWidth : window.width(),
                   recording ? Recorder::kHeight : window.height(),
                   {unseen ? WithoutGpu::NullDevice : WithoutGpu::Fail, settings.display.renderer, settings.display.look,
-                   settings.display.reflections});
+                   settings.display.reflections, settings.display.vsync});
     fx::ConsoleGamma console_gamma;
     log_line("Renderer: %s, look: %s, reflections: %s, gamma: %s", render::backend_name(device.get()->backend()),
              render::look_name(device.get()->look()), render::reflections_name(device.get()->reflections()),
              render::gamma_name(settings.display.gamma));
+    std::string startup_notice;
+    const render::DeviceStartup& startup = device.startup();
+    if (startup.fell_back) {
+        const bool renderer_from_cli = !opt.renderer.empty();
+        if (!renderer_from_cli) {
+            settings.display.renderer = render::Backend::Auto;
+            display.set_renderer(render::Backend::Auto);
+        }
+        const std::string notice = std::string("The selected renderer (") + render::backend_label(startup.preferred) +
+                                   ") could not be started" +
+                                   (startup.reason.empty() ? std::string() : " (" + startup.reason + ")") + ". " +
+                                   render::backend_label(startup.used) + " is used instead." +
+                                   (renderer_from_cli ? " The renderer setting in nfsu.ini was left unchanged."
+                                                      : " The renderer setting has been reset to Automatic.");
+        log_line("Renderer: %s", notice.c_str());
+        if (display.may_capture_mouse() && !nfsu::background_mode()) startup_notice = notice;
+    }
     display.open(window, device);
     // Runs that press their keys themselves ignore the mouse of whoever sits in front.
     window.ignore_mouse(!display.may_capture_mouse() || opt.autopilot || opt.autodrive || !opt.keys.empty());
@@ -264,6 +281,7 @@ int run(int argc, char** argv) {
     std::unique_ptr<CareerStore> career = CareerStore::open(opt);
     Context ctx{opt, window, device, audio, display, career.get(), opt.keys, settings, language};
     ctx.home_career = career.get();
+    ctx.startup_notice = startup_notice;
     // Hidden runs and -showcase do not read nfsu.ini: there a profile keeps its options as they were saved.
     if (career && career->profiles && !opt.background && !opt.showcase)
         career->profiles->set_ini_options(settings.options);

@@ -46,4 +46,17 @@ GfxCubeTexture* CarEnvironment::texture() const {
     return cube_.get();
 }
 
+uint32_t CarEnvironment::face_mask(int quality, uint32_t frame) {
+    // g_CubeFaceEnableTable at Speed.exe 0x702ac0 (row stride 6 ints), counts {6, 4, 1} at 0x702ab0 for levels 1..3:
+    // rows 0..5 one face each, rows 6..9 {0,1,4}, {0,2,4}, {0,3,4}, {0,4,5}, row 12 all six.
+    if (quality <= 0) return 0;
+    if (quality == 1) return 1u << (frame % 6u);
+    if (quality == 2) {
+        static constexpr uint32_t kRows[4] = {(1u << 0) | (1u << 1) | (1u << 4), (1u << 0) | (1u << 2) | (1u << 4),
+                                              (1u << 0) | (1u << 3) | (1u << 4), (1u << 0) | (1u << 4) | (1u << 5)};
+        return kRows[frame % 4u];
+    }
+    return 0x3fu;
+}
+
 }  // namespace nfsu

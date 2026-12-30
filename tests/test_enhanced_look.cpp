@@ -8,6 +8,7 @@
 #include "backend_device.h"
 #include "check.h"
 #include "core/background.h"
+#include "fx/race_effects.h"
 #include "gfx/draw_helpers.h"
 #include "gfx/lamp_shadow.h"
 #include "gfx/world_shaders.h"
@@ -118,13 +119,8 @@ void headlight_shadow(Device& device) {
 }  // namespace
 
 NFSU_TEST(render_headlight_shadow) {
-#ifdef _WIN32
-    constexpr std::array kBackends = {Backend::Direct3D9, Backend::OpenGl};
-#else
-    constexpr std::array kBackends = {Backend::OpenGl};
-#endif
     set_background_mode();
-    for (const Backend backend : kBackends) {
+    for (const Backend backend : built_backends()) {
         const Window window("nfsu enhanced look", 256, 256, kHidden);
         DeviceDesc desc{window.handle(), window.width(), window.height(), backend};
         desc.look = Look::Enhanced;
@@ -133,5 +129,30 @@ NFSU_TEST(render_headlight_shadow) {
         headlight_shadow(*device);
         device->end_frame(false);
         gfx::notify_device_destroyed(device.get());
+    }
+}
+
+NFSU_TEST(render_enhanced_look_keeps_post_without_blur) {
+    set_background_mode();
+    for (const Backend backend : built_backends()) {
+        const Window window("nfsu enhanced post", 256, 256, kHidden);
+        for (const Look look : {Look::Original, Look::Enhanced}) {
+            DeviceDesc desc{window.handle(), window.width(), window.height(), backend};
+            desc.look = look;
+            const std::unique_ptr<Device> device = test::backend_device(desc);
+            check(device->begin_frame(kBlack), "frame starts");
+            fx::EffectsOptions options;
+            options.motion_blur = false;
+            options.light_streaks = false;
+            options.particles = false;
+            options.flares = false;
+            fx::RaceEffects effects(device.get(), "", options);
+            const bool target = effects.begin_scene(kBlack, {0, 0, 64, 64});
+            check(target == (look == Look::Enhanced),
+                  std::string("enhanced look keeps the post target without motion blur: ") + render::look_name(look));
+            if (target) effects.end_scene();
+            device->end_frame(false);
+            gfx::notify_device_destroyed(device.get());
+        }
     }
 }

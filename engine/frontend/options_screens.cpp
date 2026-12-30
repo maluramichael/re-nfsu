@@ -59,11 +59,6 @@ constexpr RaceEntry kRaceEntries[] = {
 };
 constexpr int kRaceEntryCount = int(sizeof(kRaceEntries) / sizeof(kRaceEntries[0]));
 
-// Die fünf Auflösungen aus PC_graphics.fng (Res_01..05), dazu drei heutige.
-constexpr int kSizes[][2] = {{640, 480},   {800, 600},  {1024, 768},  {1280, 960},
-                             {1280, 1024}, {1600, 900}, {1600, 1200}, {1920, 1080}};
-constexpr int kSizeCount = int(sizeof(kSizes) / sizeof(kSizes[0]));
-
 std::u16string text(const LanguageTable& language, uint32_t hash) {
     const std::u16string* s = language.find(hash);
     return s ? *s : std::u16string();
@@ -112,7 +107,12 @@ HudRows hud_rows(const PausedRace& race) {
 void OptionsScreens::reset() {
     selected_ = 0;
     row_ = 0;
+    graphics_row_ = 0;
+    customize_row_ = 0;
     capturing_ = false;
+    pending_renderer_.reset();
+    pending_default_ = false;
+    question_sent_ = false;
 }
 
 void OptionsScreens::find_trailers(const std::string& movie_folder) {
@@ -161,6 +161,8 @@ const char* OptionsScreens::package(Screen screen) const {
     if (screen == Screen::OptionsTrax) return TraxScreen::kPackage;
     if (screen == Screen::OptionsHud) return HudSetupScreen::kPackage;
     if (screen == Screen::OptionsList) return race_ ? "MU_PauseOptions_PC.fng" : "MU_Options_PC.fng";
+    if (screen == Screen::OptionsGraphics) return "PC_graphics.fng";
+    if (screen == Screen::OptionsGraphicsCustomize) return "PC_customize_graphics.fng";
     return joypad_ ? "PC_joypad_config.fng" : "PC_keyboard_config.fng";
 }
 
@@ -175,7 +177,11 @@ void OptionsScreens::setup(Screen screen, PackagePlayer& player, const LanguageT
         changes_.preview = trax_list().entries[0].song;
     } else if (screen == Screen::OptionsHud) {
         hud_setup_.open(player, language, settings().options);
-    } else
+    } else if (screen == Screen::OptionsGraphics)
+        setup_graphics(player);
+    else if (screen == Screen::OptionsGraphicsCustomize)
+        setup_customize(player);
+    else
         setup_controls(player), show_controls(player);
 }
 
@@ -185,6 +191,8 @@ std::optional<Screen> OptionsScreens::press(Screen screen, MenuKey key, PackageP
     if (screen == Screen::OptionsList) return press_list(key, player, language);
     if (screen == Screen::OptionsTrax) return press_trax(key, player, language);
     if (screen == Screen::OptionsHud) return press_hud_setup(key, player, language);
+    if (screen == Screen::OptionsGraphics) return press_graphics(key, player);
+    if (screen == Screen::OptionsGraphicsCustomize) return press_customize(key, player);
     return press_controls(key, player);
 }
 
@@ -247,6 +255,8 @@ std::optional<MenuKey> OptionsScreens::point(Screen screen, const MenuMouse& mou
         return key;
     }
     if (screen == Screen::OptionsHud) return hud_setup_.point(mouse, player);
+    if (screen == Screen::OptionsGraphics) return point_graphics(mouse, player);
+    if (screen == Screen::OptionsGraphicsCustomize) return point_customize(mouse, player);
     return point_controls(mouse, player);
 }
 
@@ -272,7 +282,8 @@ std::optional<MenuKey> OptionsScreens::point_list(const MenuMouse& mouse, Packag
         if (!left && !right && !mouse.over(player, numbered("OptionName_%d", n))) continue;
         if (i != row_) focus_row(player, i);
         if (!mouse.clicked()) return std::nullopt;
-        if (row.kind == Kind::Action || !row.available()) return MenuKey::Accept;
+        if (row.kind == Kind::Action) return MenuKey::Accept;
+        if (!row.available()) return row.setting == Setting::None ? std::nullopt : std::optional(MenuKey::Accept);
         if (left) return MenuKey::Left;
         if (right) return MenuKey::Right;
         if (row.kind == Kind::Choice || row.max <= 0) return std::nullopt;
@@ -361,6 +372,13 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
                           : text(language, o.track_map == TrackMapMode::TwoD ? 0xeaf13f17 : 0x496817d5),
                       Setting::TrackMap);
     };
+    auto window_settings_row = [&] {
+        Row r;
+        r.label = widen("Window Settings:");
+        r.kind = Kind::Action;
+        r.setting = Setting::ConfigureWindow;
+        return r;
+    };
     std::vector<Row> r;
     switch (category_) {
         case OptionsCategory::Audio: {
@@ -417,8 +435,9 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
         case OptionsCategory::Display:
             if (race_) {
                 r.push_back(toggle(0x5e51cab9, o.hud_gauges, Setting::Gauges));
-                // "Customize" opens the settings of the graphics card (0x4bf770: PC_Customize_Graphics.fng).
+                // "Customize" opens PC_Customize_Graphics.fng (0x4bf770).
                 r.push_back(row(0x111ec4d4, {}, Kind::Action, Setting::ConfigureGraphics));
+                r.push_back(window_settings_row());
                 if (mirror_row_) r.push_back(toggle(0xd02c18bc, o.hud_mirror, Setting::Mirror));  // 0x4bf2d0
                 r.push_back(track_map());
                 break;
@@ -428,6 +447,7 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
                 choice(0x51735c50, text(language, o.speed_in_mph ? 0x8569ab44 : 0x8569a25f), Setting::SpeedUnits));
             r.push_back(row(0x16175623, {}, Kind::Action, Setting::SetupHud));           // Setup Player HUD
             r.push_back(row(0x3b35ff73, {}, Kind::Action, Setting::ConfigureGraphics));  // Configure Graphics Card
+            r.push_back(window_settings_row());
             r.push_back(toggle(0xa9877c52, o.hud_leader_board, Setting::LeaderBoard));
             break;
         case OptionsCategory::Hud: {
@@ -459,12 +479,18 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
                                : d.mode == WindowMode::Exclusive ? "Fullscreen"
                                                                  : "Window";
             r.push_back(own("Window Mode:", widen(mode), Setting::WindowMode));
-            r.push_back(own("Resolution:",
-                            widen(d.width > 0 ? std::to_string(d.width) + " x " + std::to_string(d.height)
-                                              : std::string("Automatic")),
-                            Setting::Resolution));
             r.push_back(own("Integer Scaling:", d.integer_scale ? on : off, Setting::IntegerScale));
             r.push_back(own("Borders:", widen(d.blur_borders ? "Blur" : "Black"), Setting::Borders));
+            r.push_back(own("VSync:", d.vsync ? on : off, Setting::VSync));
+            const render::BuiltBackends backends = render::built_backends();
+            if (backends.count <= 1) {
+                const render::Backend only = backends.count == 1 ? backends.data[0] : render::default_backend();
+                Row renderer = own("Renderer*:", widen(render::backend_label(only)), Setting::None);
+                r.push_back(renderer);  // disabled row with its value still visible
+            } else {
+                r.push_back(own("Renderer*:", widen(render::backend_label(render::effective_backend(d.renderer))),
+                                Setting::Renderer));
+            }
             break;
         }
     }
@@ -472,7 +498,6 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
 }
 
 void OptionsScreens::change(const Row& row, int step) {
-    changes_.save = true;
     Settings& s = settings();
     GameOptions& o = s.options;
     DisplaySettings& d = s.display;
@@ -550,31 +575,44 @@ void OptionsScreens::change(const Row& row, int step) {
             if (d.mode != WindowMode::Windowed) d.fullscreen = d.mode;
             break;
         }
-        case Setting::Resolution: {
-            int i = 0;
-            for (int k = 0; k < kSizeCount; ++k)
-                if (kSizes[k][0] == d.width && kSizes[k][1] == d.height) i = k;
-            i = step_in(i, step, kSizeCount);
-            d.width = kSizes[i][0];
-            d.height = kSizes[i][1];
-            break;
-        }
         case Setting::IntegerScale:
             d.integer_scale = !d.integer_scale;
+            changes_.live_display = true;
             break;
         case Setting::Borders:
             d.blur_borders = !d.blur_borders;
+            changes_.live_display = true;
             break;
+        case Setting::VSync:
+            d.vsync = !d.vsync;
+            changes_.live_display = true;
+            break;
+        case Setting::Renderer: {
+            const render::BuiltBackends backends = render::built_backends();
+            if (backends.count <= 1) break;
+            const render::Backend active = render::effective_backend(d.renderer);
+            int i = 0;
+            for (; i < int(backends.count); ++i)
+                if (backends.data[size_t(i)] == active) break;
+            if (i >= int(backends.count)) i = 0;
+            i = step_in(i, step, int(backends.count));
+            pending_renderer_ = backends.data[size_t(i)];
+            pending_default_ = false;
+            question_sent_ = false;
+            break;
+        }
         case Setting::None:
         case Setting::ControllerSetup:
         case Setting::SecondControllerSetup:
         case Setting::ConfigureGraphics:
+        case Setting::ConfigureWindow:
         case Setting::SetupHud:
         case Setting::SaveGame:
         case Setting::LoadGame:
         case Setting::Trailer:
             break;
     }
+    if (row.setting != Setting::Renderer) changes_.save = true;
 }
 
 void OptionsScreens::setup_list(PackagePlayer& player, const LanguageTable& language) {
@@ -686,7 +724,7 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
         case MenuKey::Right:
             if (row.kind == Kind::Action) break;
             if (!row.available()) {
-                dialog_ = kFeatureDisabledText;
+                if (row.setting != Setting::None) dialog_ = kFeatureDisabledText;
                 break;
             }
             change(row, key == MenuKey::Left ? -1 : 1);
@@ -694,7 +732,7 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
             break;
         case MenuKey::Accept:
             if (!row.available()) {
-                dialog_ = kFeatureDisabledText;
+                if (row.setting != Setting::None) dialog_ = kFeatureDisabledText;
             } else if (row.setting == Setting::ControllerSetup || row.setting == Setting::SecondControllerSetup) {
                 second_player_ = row.setting == Setting::SecondControllerSetup;
                 row_ = 0, column_ = 0, joypad_ = false;
@@ -702,6 +740,19 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
             } else if (row.setting == Setting::SetupHud) {
                 return Screen::OptionsHud;
             } else if (row.setting == Setting::ConfigureGraphics) {
+                if (race_) {
+                    customize_back_ = Screen::OptionsList;
+                    customize_back_row_ = row_;
+                    customize_back_category_ = category_;
+                    customize_row_ = 0;
+                    return Screen::OptionsGraphicsCustomize;
+                }
+                graphics_back_ = Screen::OptionsList;
+                graphics_back_row_ = row_;
+                graphics_back_category_ = category_;
+                graphics_row_ = 0;
+                return Screen::OptionsGraphics;
+            } else if (row.setting == Setting::ConfigureWindow) {
                 category_ = OptionsCategory::Graphics;
                 row_ = 0;
                 return Screen::OptionsList;
@@ -716,7 +767,7 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
             if (category_ == OptionsCategory::Graphics) {
                 changes_.display = true;
                 category_ = OptionsCategory::Display;
-                row_ = race_ ? 1 : 3;
+                row_ = race_ ? 2 : 4;
                 return Screen::OptionsList;
             }
             return Screen::Options;

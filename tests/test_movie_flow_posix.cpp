@@ -53,7 +53,9 @@ NFSU_TEST_DATA(garage_movie_in_real_game_flow) {
     int movie = 0, garage = 0, at = 0;
     for (std::string line; std::getline(log, line);) {
         ++at;
-        if (!movie && line.find("Film: ") != std::string::npos && line.find("04GUM") != std::string::npos) movie = at;
+        if (!movie && line.find("Film: ") != std::string::npos &&
+            (line.find("04GUM") != std::string::npos || line.find("04_GUM") != std::string::npos))
+            movie = at;
         if (line.find("Frontend: MU_Garage.fng") != std::string::npos) garage = at;
     }
     log.close();

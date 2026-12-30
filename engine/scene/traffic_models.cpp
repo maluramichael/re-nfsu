@@ -15,6 +15,7 @@ TrafficModels::Entry& TrafficModels::entry(const std::string& car, int paint) {
     try {
         CarOptions options;
         options.traffic_skin = paint;
+        options.lod = lod_;
         const CarAssembly assembly = assemble_car(catalog_, car, options);
         e.model = std::make_unique<CarModel>(device_, textures_, assembly);
         e.solids.reserve(assembly.pieces.size());

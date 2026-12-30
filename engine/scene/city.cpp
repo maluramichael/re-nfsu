@@ -307,7 +307,8 @@ void City::collect(const CityView& view, const std::vector<int16_t>& ids, uint32
             const int size = projected_size(view.eye, view.forward, p.position, slot.radius, focal);
             bool present[6];
             for (int l = 0; l < 6; ++l) present[l] = slot.models[l] != nullptr;
-            const int lod = choose_lod_for_view(flags, slot.lod.min_size, present, size);
+            const int lod =
+                choose_lod_for_view(flags, slot.lod.min_size, present, size, view.options.world_detail < 2 ? 2 : 0);
             if (lod < 0) {
                 if (culled_lod) ++*culled_lod;
                 continue;
@@ -356,6 +357,7 @@ void City::draw_items(GfxDevice* device, const FrameState& f, const std::vector<
         const auto cache_it = group_cache_.find(&m);
         if (cache_it == group_cache_.end()) continue;
         const CachedModel& cached = cache_it->second;
+        if (!f.options.crowds && cached.base_effect == WorldEffect::Bone) continue;
         const WorldEffect effect = remap_effect(cached.base_effect, d.in_headlight && f.headlight, f.options);
         const WorldShaders::Program prog =
             f.kind == DrawKind::LampShadow ? WorldShaders::LampDepth : program_of(effect);

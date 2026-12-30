@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "display.h"
 #include "gfx/device.h"
+#include "graphics_wiring.h"
 #include "race_mode.h"
 #include "scene/world_effects.h"
 #include "scene_util.h"
@@ -106,6 +107,7 @@ CityView RaceSession::city_view_of(size_t player, const ScreenRect& region) cons
 }
 
 void RaceSession::draw_environment(View& own, const CityView& view, CarScene& scene) {
+    if (ctx_.settings.graphics.car_reflection <= 0) return;
     GfxDevice* d3d = ctx_.device.get();
     if (!own.environment) {
         try {
@@ -114,15 +116,16 @@ void RaceSession::draw_environment(View& own, const CityView& view, CarScene& sc
             log_line("Rennen: keine Cubemap (%s), Autos ohne Spiegelung", e.what());
         }
     }
-    if (own.environment) {
-        own.environment->render(
-            d3d, view.eye, view.view,
-            [&](const Mat4& v, const Mat4& p, int) {
-                city_->draw(d3d, textures_, cube_side_view(view, v, p, own.environment->edge()));
-            },
-            clear_color());
-        scene.environment = own.environment.get();
-    }
+    if (!own.environment) return;
+    const bool world = ctx_.settings.graphics.world_env_map;
+    own.environment->render(
+        d3d, view.eye, view.view,
+        [&](const Mat4& v, const Mat4& p, int) {
+            if (!world) return;
+            city_->draw(d3d, textures_, cube_side_view(view, v, p, own.environment->edge()));
+        },
+        clear_color(), ctx_.settings.graphics.car_reflection);
+    scene.environment = own.environment.get();
 }
 
 // Eigene Regel (#3993): Liegt die Sonderkamera hinter etwas, das nur das Bild kennt (Dächer, Requisiten), endet
@@ -147,10 +150,12 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
     View& own = views_[player];
     fx::RaceEffects& fx = *own.fx;
 
+    const GraphicsSettings& graphics = ctx_.settings.graphics;
     CityView view = city_view_of(player, region);
     const Mat4 car = shown_vehicle(player).world_matrix();
     view.headlight_car = &car;
     const std::optional<size_t> inside = drives_from_inside(player) ? std::optional(player) : std::nullopt;
+    view.options = world_render_options(graphics);
 
     CarScene scene;
     scene.view = view.view;
@@ -159,7 +164,12 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
     scene.time = float(clock_);
     scene.ground = &sim_->collision();
     scene.lamps = &city_->light_tree();
+    scene.shadow = car_shadow_level(graphics);
 
+    fx::EffectsOptions effects = effects_options(graphics);
+    if (split()) effects.motion_blur = effects.light_streaks = false;
+    effects.split_screen = split();
+    fx.set_options(effects);
     draw_environment(own, view, scene);
 
     if (mirror_shown()) draw_mirror(d3d, scene);

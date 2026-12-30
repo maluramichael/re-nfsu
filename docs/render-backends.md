@@ -7,7 +7,8 @@ The game draws through one interface, `engine/render/device.h`. Behind it sits a
 | Direct3D 9, shader model 2 | `engine/render/d3d9` | Windows, XP included | The original draws with Direct3D 9. It is the only API with drivers for XP on every card of that time. |
 | OpenGL 3.3 Core | `engine/render/gl` | macOS, Linux, by choice Windows | 3.3 is the minimum the renderer needs. macOS returns the highest core version its driver has (4.1 on current Macs). |
 
-`renderer = auto | d3d9 | opengl` in `nfsu.ini`, `-renderer` or "Renderer" in the launcher choose at start. `auto` is Direct3D 9 on Windows and OpenGL everywhere else. One Windows program holds both. It loads `d3d9.dll` and `opengl32.dll` only when it uses them, so it starts on Windows XP without OpenGL 3.3. A renderer that cannot start gives way to `auto`, and `nfsu.log` says why. The line `Renderer:` there names the one that draws.
+`renderer = auto | d3d9 | opengl` in `nfsu.ini`, `-renderer` or "Renderer*" in the launcher choose at start. `auto` is Direct3D 9 where it is built in, else OpenGL (on Windows both; other systems OpenGL only). CMake defines `NFSU_RENDER_D3D9` / `NFSU_RENDER_OPENGL` from the backend sources actually in the build; the options offer only those. One Windows program holds both. It loads `d3d9.dll` and `opengl32.dll` only when it uses them, so it starts on Windows XP without OpenGL 3.3. A renderer that cannot start gives way to another built one: the engine reports the failure, names the one that draws in `nfsu.log` and in a notice in the main menu, and resets `renderer = auto` only when the failed renderer was the saved selection (a `-renderer` override leaves the saved value unchanged). The line `Renderer:` there names the actual backend.
+The in-game row under DISPLAY, Window Settings is "Renderer*": it shows the concrete backend (not Automatic), offers only built renderers, is greyed out with its value when the build has one, and asks with the quit dialog before saving. The change takes effect at the next start.
 
 With OpenGL there is no exclusive full screen: the game takes a borderless window instead.
 
@@ -23,6 +24,7 @@ It asks for what a Direct3D 9 card can do, so the same drawing code runs on XP. 
 - Indices have 16 bits where possible, with a base vertex. Not every Direct3D 9 card takes 32.
 - Whoever may lose the device deals with it alone. Direct3D 9 has to free all render targets before a reset: the backend does that and makes them again. The game sees one frame left out.
 - Pixels have their centre on whole numbers when vertices come in screen coordinates, as in Direct3D 9. The first row of a picture is the top one.
+- Presentation waits for the screen (`set_vsync(true)`) or draws as fast as it can (`false`): Direct3D 9 switches `PresentationInterval`, OpenGL the swap interval (SDL / WGL).
 
 ## Shaders
 

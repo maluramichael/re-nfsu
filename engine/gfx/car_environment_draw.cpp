@@ -24,10 +24,13 @@ CarEnvironment::CarEnvironment(GfxDevice* device) : edge_(kEdge * render::pictur
 }
 
 void CarEnvironment::render(GfxDevice* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world,
-                            uint32_t clear_color) {
+                            uint32_t clear_color, int quality) {
+    const uint32_t mask = face_mask(quality, frame_++);
+    if (!mask) return;
     const render::StateSnapshot saved = device->save_state();
     const Mat4 projection = face_projection();
     for (int face = 0; face < 6; ++face) {
+        if (!(mask & (1u << face))) continue;
         device->set_render_target(face_targets_[size_t(face)].get());
         device->set_viewport({0, 0, edge_, edge_});
         device->clear(render::ClearPlanes::ColorDepth, clear_color);

@@ -31,6 +31,8 @@ void* gl_create_context(void* window_handle);
 void gl_destroy_context(void* context);
 // Copies the current swap chain to the window, skipping hidden windows (headless runs read the back buffer instead).
 void gl_present();
+// Waits for the screen between frames (VSync) or presents immediately.
+void gl_set_swap_interval(bool enabled);
 bool gl_current_window_hidden();
 
 }  // namespace nfsu::platform

@@ -51,6 +51,7 @@ struct Context {
     // race between games (app/net_play.h), from the first wait until the next menu
     std::shared_ptr<NetPlay> net{};  // NOLINT(readability-redundant-member-init)
     double now = 0;                  // s, the time Context::net gets
+    std::string startup_notice{};    // one-time notice after launch (renderer fallback), shown in the menu
 };
 
 // Split screen: what the second player drives.

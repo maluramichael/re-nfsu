@@ -121,8 +121,9 @@ uint32_t car_neon_argb(const CarNeon& neon, float time, float fade);
 struct CarAssembly {
     std::string car;
     bool traffic = false;
-    float ground_offset = 0;      // Fahrzeugursprung liegt so weit über dem Boden (Radius minus Nabenhöhe)
-    Vec3 bounds_min, bounds_max;  // Hüllquader aller Teile in Autokoordinaten, um 0.1 erweitert (0x56a130)
+    float ground_offset = 0;           // Fahrzeugursprung liegt so weit über dem Boden (Radius minus Nabenhöhe)
+    Vec3 bounds_min, bounds_max;       // Hüllquader aller Teile in Autokoordinaten, um 0.1 erweitert (0x56a130)
+    std::vector<Vec3> shadow_outline;  // 2D-Hülle des Autos in Autokoordinaten für den hochwertigen Schatten (Stufe 2)
     std::vector<Solid> solids;
     std::vector<CarPiece> pieces;
     std::array<CarWheelMount, 4> wheel_mounts{};
@@ -168,8 +169,8 @@ struct CarScene {
     const GroundSource* ground = nullptr;
     // Street lamps of the track; nullptr = studio lights only (garage).
     const LightTree* lamps = nullptr;
-    bool shadow = true;  // Schatten unter dem Auto (Option [0x700e7c], Render 0x56dc30)
-    float time = 0;      // Sekunden, für das pulsierende Neon
+    int shadow = 2;  // Car Shadow [0x700e7c]: 0 off, 1 blob, 2 with the SHADOWRAMP outline (Render 0x56dc30)
+    float time = 0;  // Sekunden, für das pulsierende Neon
 
     Vec3 eye() const;      // Kameraposition in der Welt
     Vec3 forward() const;  // Blickrichtung in der Welt
@@ -211,11 +212,14 @@ private:
     void draw_shadow(GfxDevice* device, const TextureCache& textures, const CarScene& scene, const CarPose& pose) const;
     void draw_shadow_batch(GfxDevice* device, const TextureCache& textures, const CarScene& scene,
                            car_model_detail::ShadowVertex* v, const uint16_t* idx, bool shadow, bool neon, float up,
-                           uint32_t hash) const;
+                           uint32_t hash, const car_model_detail::ShadowVertex* ramp = nullptr,
+                           uint32_t ramp_vertices = 0, const uint16_t* ramp_idx = nullptr, uint32_t ramp_indices = 0,
+                           uint32_t ramp_hash = 0) const;
 
     std::string car_;
     float ground_offset_ = 0;
     Vec3 bounds_min_, bounds_max_;
+    std::vector<Vec3> shadow_outline_;
     uint32_t shadow_texture_ = 0, shadow_texture_front_end_ = 0;
     CarNeon neon_;
     std::array<CarWheelMount, 4> wheel_mounts_{};

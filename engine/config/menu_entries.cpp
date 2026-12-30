@@ -33,6 +33,7 @@ constexpr Spec kSpecs[] = {
      "top_left|top_right|bottom_left|bottom_right"},
     {"window", "Graphics", "Window mode", Kind::Choice, "windowed|borderless|exclusive"},
     {"fullscreen", "Graphics", "Alt+Enter switches to", Kind::Choice, "borderless|exclusive"},
+    {"vsync", "Graphics", "VSync", Kind::Toggle, nullptr},
     {"volume_master", "Sound", "Volume", Kind::Number, "0|10"},
     {"volume_speech", "Sound", "Speech and movie volume", Kind::Number, "0|10"},
     {"volume_music", "Sound", "Music volume", Kind::Number, "0|10"},
@@ -127,6 +128,7 @@ std::string read_value(const Settings& s, const std::string& key) {
     if (key == "fullscreen") return window_mode_name(d.fullscreen);
     if (key == "integer") return d.integer_scale ? "1" : "0";
     if (key == "borders") return d.blur_borders ? "blur" : "black";
+    if (key == "vsync") return d.vsync ? "1" : "0";
     if (key == "skip_intro") return s.skip_intro ? "1" : "0";
     if (key == re::perf::kLevelKey) return re::perf::kLevelNames[int(s.performance_display)];
     if (key == re::perf::kCornerKey) return re::perf::kCornerNames[int(s.performance_corner)];
@@ -150,6 +152,8 @@ void write_value(Settings& s, const std::string& key, const std::string& value) 
         d.integer_scale = value == "1";
     } else if (key == "borders") {
         d.blur_borders = value != "black";
+    } else if (key == "vsync") {
+        d.vsync = value != "0";
     } else if (key == "skip_intro") {
         s.skip_intro = value == "1";
     } else if (key == re::perf::kLevelKey) {

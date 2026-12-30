@@ -29,7 +29,7 @@ Unterschiede durch ps_2_0: `TextureTransformFlags = Projected` wirkt in ps_2_0 n
 
 - `Mesh_FixupGroups 0x40c890` wählt einmal je Mesh über die Tabelle `0x701440` (aus dem Abbild: `{0x01, 4}`, `{0x40, 2}`, `{0x80, 5}`, sonst 0): Mesh-Flags (MeshHeader +0xc) Bit 0x01 = `worldbone`, 0x40 = `worldreflect`, 0x80 = `car`. In STREAML1RA tragen 109 Meshes 0x40, fast alle `TRS*_ROAD*` (Test `world_reflect_meshes_l1ra`).
 - `Solid_QueueGroups 0x40c910` leitet beim Einreihen um (drei Tabellen mit 7 Zeigern, aus dem Abbild gelesen): mit Flag 0x200 und HEADLIGHTS `[0x700e80]` ohne Spiegelung `0x706818` (0 -> 1, 2 -> 1), mit Spiegelung `0x706798` (0 -> 1, 2 -> 3); ohne 0x200 und ohne Spiegelung `0x706898` (2 -> 0); mit Spiegelung keine Umleitung (Test `world_effect_slots`). Die Rückfallregel "Platz 1, Technik > 1, Mischtextur -> Platz 0" betrifft nur feste-Pipeline-Techniken und entfällt.
-- Grafikoptionen als `WorldRenderOptions` an `CityView`, Standard Stufe 3 von `GraphicsQuality_Set 0x410ed0`: Scheinwerfer 1, Straßenspiegelung 2, Lichtschein 1, Texturanimation 1.
+- Grafikoptionen als `WorldRenderOptions` an `CityView`, Standard Stufe 3 von `GraphicsQuality_Set 0x410ed0`: Scheinwerfer 1, Straßenspiegelung 2, Lichtschein 1, Texturanimation 1, World Detail 3 (unter 2 `quality_mode = 2`) und Crowds (Bone-Gruppen).
 
 ### R3. Nasse Straße: Spiegelung als eigene Ansicht (V, Autos in der Spiegelung I)
 

@@ -25,13 +25,18 @@ public:
     explicit CarEnvironment(GfxDevice* device);
     int edge() const { return edge_; }
 
-    // All six faces on every call, in both backends: the faces hang on the camera, so faces left over from
-    // earlier frames show the wrong picture as soon as the camera turns (NFS-6343).
+    // Face mask of one frame for the original Car Reflection Update Rate [0x700e74]:
+    //   0 off, 1 one face per frame, 2 three faces from the 4-row cycle 0x702ac0, 3 all six faces.
+    // The faces hang on the camera, so at rate 1 and 2 only the scheduled faces are redrawn; the others keep
+    // their last picture, as in View_BuildMatrices 0x40ad60.
+    static uint32_t face_mask(int quality, uint32_t frame);
+
+    // Redraws the faces of face_mask(quality, frame) in both backends (default: all six every call, NFS-6343).
     // draw_world(view, projection, face) draws the world with the given matrices (no cars).
     // Render target, depth surface and viewport are restored afterwards.
     using DrawWorld = std::function<void(const Mat4& view, const Mat4& projection, int face)>;
-    void render(GfxDevice* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world,
-                uint32_t clear_color);
+    void render(GfxDevice* device, Vec3 eye, const Mat4& camera_view, const DrawWorld& draw_world, uint32_t clear_color,
+                int quality = 3);
 
     GfxCubeTexture* texture() const;
 
@@ -46,6 +51,7 @@ private:
     std::unique_ptr<render::Texture> depth_;
     std::array<std::unique_ptr<render::RenderTarget>, 6> face_targets_;
     int edge_;
+    uint32_t frame_ = 0;
 };
 
 }  // namespace nfsu

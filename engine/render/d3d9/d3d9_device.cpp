@@ -50,6 +50,7 @@ public:
         : serial_(next_device_serial()),
           look_(desc.look),
           reflections_(desc.reflections),
+          vsync_(desc.vsync),
           context_(std::make_shared<Context>()) {
         d3d_ = ComPtr<IDirect3D9>(create_d3d9());
         if (!d3d_) throw std::runtime_error("Direct3DCreate9 failed (is DirectX 9.0c installed?)");
@@ -64,7 +65,7 @@ public:
         params_.BackBufferHeight = UINT(desc.height);
         params_.EnableAutoDepthStencil = TRUE;
         params_.AutoDepthStencilFormat = D3DFMT_D24S8;
-        params_.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+        params_.PresentationInterval = desc.vsync ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
         params_.hDeviceWindow = static_cast<HWND>(desc.window);
         create_device(desc.allow_null);
         d_ = context_->device.get();
@@ -84,7 +85,6 @@ public:
     D3d9Device& operator=(const D3d9Device&) = delete;
     D3d9Device(D3d9Device&&) = delete;
     D3d9Device& operator=(D3d9Device&&) = delete;
-
     uint64_t serial() const override { return serial_; }
     Backend backend() const override { return Backend::Direct3D9; }
     Look look() const override { return look_; }
@@ -92,9 +92,7 @@ public:
     uint32_t max_samples(Format color) const override {
         return color == Format::RGBA16F ? max_float_samples_ : max_samples_;
     }
-
     // ---- frame ----
-
     bool begin_frame(uint32_t clear_argb) override {
         const HRESULT hr = restore();
         if (hr != std::exchange(restored_, hr))
@@ -105,22 +103,23 @@ public:
         clear(ClearPlanes::ColorDepth, clear_argb, 1.0, 0);
         return SUCCEEDED(d_->BeginScene());
     }
-
     void end_frame(bool present) override {
         d_->EndScene();
         if (present) d_->Present(nullptr, nullptr, nullptr, nullptr);
     }
-
+    void set_vsync(bool enabled) override {
+        if (std::exchange(vsync_, enabled) == enabled) return;
+        params_.PresentationInterval = enabled ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
+        if (FAILED(reset())) log_line("VSync switch failed, will retry");
+    }
     void resize(int width, int height) override {
         if (exclusive_ || width <= 0 || height <= 0) return;
         params_.BackBufferWidth = UINT(width);
         params_.BackBufferHeight = UINT(height);
         if (FAILED(reset())) log_line("Reset nach Größenänderung fehlgeschlagen, später erneut");
     }
-
     int width() const override { return back_target_->width(); }
     int height() const override { return back_target_->height(); }
-
     bool set_windowed(int width, int height) override {
         params_.Windowed = TRUE;
         params_.BackBufferFormat = D3DFMT_UNKNOWN;
@@ -750,6 +749,7 @@ private:
     uint64_t serial_ = 0;
     Look look_ = Look::Original;
     Reflections reflections_ = Reflections::Screen;
+    bool vsync_ = true;
     uint32_t max_samples_ = 1;
     uint32_t max_float_samples_ = 0;
     DWORD max_anisotropy_ = 1;

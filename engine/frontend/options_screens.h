@@ -45,7 +45,8 @@ struct PausedRace {
 // Was die App nach einer Änderung tun muss.
 struct OptionsChanges {
     bool audio = false;          // Lautstärken sofort übernehmen
-    bool display = false;        // Fenster und Oberfläche neu einstellen (beim Verlassen der Grafik)
+    bool display = false;        // window mode and size: apply when the graphics page is left
+    bool live_display = false;   // integer scaling, borders and VSync apply at once
     bool save = false;           // Einstellungen des Menüs speichern: im Profil, ohne Profil in nfsu.ini
     bool songs = false;          // hand the song list to the music
     std::optional<int> preview;  // EA Trax: play this song now
@@ -84,6 +85,10 @@ public:
                                  const LanguageTable& language);
     // Meldung für GenericOKDialogMedium.fng.
     std::optional<uint32_t> take_dialog();
+    // Zwei-Knopf-Rückfrage (GenericDialog.fng): vor einer Einstellung, die einen Neustart braucht (Renderer), und
+    // vor Default Settings. answer_question(true) übernimmt den neuen Wert, false lässt den alten stehen.
+    std::optional<std::u16string> take_question();
+    void answer_question(bool yes);
     OptionsChanges take_changes();
     // Beim Öffnen aus dem Hauptmenü: oben anfangen.
     void reset();
@@ -130,9 +135,11 @@ private:
         Score,
         Mirror,
         WindowMode,
-        Resolution,
         IntegerScale,
         Borders,
+        VSync,
+        Renderer,
+        ConfigureWindow,
         SaveGame,
         LoadGame,
         Trailer,
@@ -173,6 +180,14 @@ private:
     void keep_own_song();
     std::optional<Screen> press_trax(MenuKey key, PackagePlayer& player, const LanguageTable& language);
     std::optional<Screen> press_hud_setup(MenuKey key, PackagePlayer& player, const LanguageTable& language);
+    void setup_graphics(PackagePlayer& player);
+    void show_graphics(PackagePlayer& player);
+    std::optional<Screen> press_graphics(MenuKey key, PackagePlayer& player);
+    std::optional<MenuKey> point_graphics(const MenuMouse& mouse, PackagePlayer& player);
+    void setup_customize(PackagePlayer& player);
+    void show_customize(PackagePlayer& player);
+    std::optional<Screen> press_customize(MenuKey key, PackagePlayer& player);
+    std::optional<MenuKey> point_customize(const MenuMouse& mouse, PackagePlayer& player);
     std::optional<Screen> press_controls(MenuKey key, PackagePlayer& player);
 
     Settings own_;
@@ -190,11 +205,22 @@ private:
     std::vector<size_t> trailers_;  // indices into kTrailers
     std::optional<std::string> trailer_;
     std::optional<uint32_t> dialog_;
+    std::optional<render::Backend> pending_renderer_;
+    bool pending_default_ = false;
+    bool question_sent_ = false;
     OptionsChanges changes_;
     TraxScreen trax_;
     std::vector<std::string> own_files_;  // music folder, empty: the songs of the game
     SongList own_list_;                   // its songs, built when the screen opens
     HudSetupScreen hud_setup_;
+    int graphics_row_ = 0;
+    int customize_row_ = 0;
+    Screen graphics_back_ = Screen::OptionsList;
+    int graphics_back_row_ = 0;
+    OptionsCategory graphics_back_category_ = OptionsCategory::Display;
+    Screen customize_back_ = Screen::OptionsGraphics;
+    int customize_back_row_ = 0;
+    OptionsCategory customize_back_category_ = OptionsCategory::Display;
 };
 
 }  // namespace nfsu::frontend

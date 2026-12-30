@@ -9,6 +9,7 @@
 //   width, height                                    Zeichenfläche im Fenster (fehlt: größtes Vielfaches von 640x480)
 //   integer    = 1 | 0                               Oberfläche ganzzahlig skalieren (gfx/viewport.h)
 //   borders    = blur | black                        Ränder um das Menü
+//   vsync      = 1 | 0                               auf die Bildausgabe warten (Vorgabe 1)
 //   renderer   = auto | d3d9 | opengl                what draws (default auto: d3d9 on Windows, else opengl)
 //   look       = original | enhanced                 the picture of the original or a richer one (default original)
 //   reflections = screen | original                 wet road and mirror grow with the screen or keep their size
@@ -26,10 +27,12 @@
 //   music_folder = <folder>                          own MP3s instead of the songs of the game (audio/own_music.h),
 //                                                    empty: off. UTF-8, the whole line counts, also behind a #
 //   language   = auto | English | French | ...        texts, speech and movies (core/language.h), default auto
+//   gfx_*                                            graphics switches (config/graphics_options.h), default level 3
 // Dazu die Schlüssel des OPTIONS-Menüs (Ton, Spiel, Belegung): config/game_options.h.
 #include <string>
 
 #include "config/game_options.h"
+#include "config/graphics_options.h"
 #include "config/street_props_mode.h"
 #include "core/language.h"
 #include "gfx/viewport.h"
@@ -46,6 +49,7 @@ struct DisplaySettings {
     int width = 0, height = 0;  // 0: Vorgabe nach Monitor
     bool integer_scale = true;
     bool blur_borders = true;
+    bool vsync = true;
     render::Backend renderer = render::Backend::Auto;
     render::Look look = render::Look::Original;
     render::Reflections reflections = render::Reflections::Screen;
@@ -69,6 +73,7 @@ struct Settings {
     bool match_report = false;      // anonymous, after a network race (docs/module-net.md "Match report")
     std::string music_folder;       // UTF-8
     std::string language = "auto";  // of the copy, or one of core/language.h
+    GraphicsSettings graphics;
     GameOptions options;
 };
 

@@ -300,11 +300,24 @@ void declare_picture(re::launcher::Model& model) {
                .with_choices({{"blur", "Blurred"}, {"black", "Black"}}))
         .as_switch("-borders")
         .passed_when(as_switches);
-    preset(game_key(model.add("picture", Kind::Choice, "renderer", "Renderer"))
-               .with_choices({{"auto", "Automatic"}, {"d3d9", "Direct3D 9"}, {"opengl", "OpenGL"}}))
-        .with_help("Automatic is Direct3D 9. OpenGL needs a graphics card with version 3.3 or newer.")
+    preset(game_key(model.add("picture", Kind::Check, "vsync", "VSync")))
+        .with_help("Wait for the screen between frames. Off shows frames as fast as they are drawn.");
+    const render::BuiltBackends built = render::built_backends();
+    std::vector<Choice> renderer_choices;
+    for (const render::Backend backend : built)
+        renderer_choices.push_back({render::backend_name(backend), render::backend_label(backend)});
+    if (renderer_choices.empty()) renderer_choices.push_back({"opengl", "OpenGL"});
+    Control& renderer =
+        game_key(model.add("picture", Kind::Choice, "renderer", "Renderer*")).with_choices(std::move(renderer_choices));
+    renderer.with_default(render::backend_name(built.count > 0 ? built.data[0] : render::default_backend()))
+        .with_help(
+            "Renderer. The game must be restarted after a change. OpenGL needs a graphics card with version 3.3 or "
+            "newer.")
         .as_switch("-renderer")
         .passed_when(as_switches);
+    if (built.count <= 1)
+        renderer.disabled_when(
+            [](const re::launcher::Model&) { return "Only one renderer is available in this build."; });
     preset(game_key(model.add("picture", Kind::Choice, "look", "Look"))
                .with_choices({{"original", "Original"}, {"enhanced", "Enhanced"}}))
         .with_help("Enhanced: smooth edges, sharper roads and reflections. For newer graphics cards.")
@@ -620,6 +633,7 @@ FolderState Launcher::check_folder(const std::string& folder) {
 std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
     if (ref.ini != "game") return ini.get(ref.section, ref.key);
     std::string value = engine_value(ini.text(), ref.key);
+    if (ref.key == "renderer" && value == "auto") value = render::backend_name(render::default_backend());
     if (control.kind == Kind::Keys) return joined_keys(split_binding(value));
     if (is_binding_key(ref.key)) return split_binding(value).joy;
     return value;

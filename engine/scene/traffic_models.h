@@ -26,8 +26,8 @@ public:
     static constexpr float kBehind = 15.0f;
 
     // Die Texturen von catalog müssen schon im Cache sein (CarCatalog::upload_textures).
-    TrafficModels(GfxDevice* device, TextureCache& textures, const CarCatalog& catalog)
-        : device_(device), textures_(textures), catalog_(catalog) {}
+    TrafficModels(GfxDevice* device, TextureCache& textures, const CarCatalog& catalog, int lod = 0)
+        : device_(device), textures_(textures), catalog_(catalog), lod_(lod) {}
 
     // Baut das Modell beim ersten Aufruf. nullptr, wenn das Auto nicht ladbar ist (einmal im Log).
     const CarModel* model(const std::string& car, int paint);
@@ -49,6 +49,7 @@ private:
     GfxDevice* device_;
     TextureCache& textures_;
     const CarCatalog& catalog_;
+    int lod_ = 0;
     std::map<std::pair<std::string, int>, Entry> models_;
 };
 

@@ -102,6 +102,7 @@ private:
     void cast_cars(GfxDevice* d3d, const CarScene& scene, const CastPlacer& place, size_t player) const;
     void draw_traffic(GfxDevice* d3d, const CarScene& scene, bool reflected) const;
     void load_traffic(GfxDevice* d3d);
+    void sync_car_lod();  // rebuild cars and traffic when Car Geometry Detail changed while paused
     // The people at the start and the finish line, race_crowd.cpp. Those at the start are loaded before the
     // simulation: their scene says how long the countdown is.
     std::optional<Crowd::Parts> load_start_people(const RaceSetup& setup) const;
@@ -172,6 +173,8 @@ private:
     std::vector<audio::StartRevs> start_revs_;       // until GO, for the racers after the players
     std::unique_ptr<netrace::NetRace> net_race_;     // only between games, after sim_
     std::vector<std::unique_ptr<CarModel>> models_;  // je Teilnehmer, gleiche Reihenfolge wie sim_
+    std::vector<CarOptions> racer_options_;          // build inputs of models_, for a live Car Geometry Detail change
+    int car_lod_ = -1;                               // LOD currently built into models_ and traffic_models_
     std::vector<CarDamage> damage_;                  // the same order, only in a drag race
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<TrafficModels> traffic_models_;  // nach catalog_ und textures_, nur mit Verkehr

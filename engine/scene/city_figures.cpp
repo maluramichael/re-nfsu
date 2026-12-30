@@ -23,7 +23,7 @@ Vec3 transform_point(Vec3 p, const Mat4& m) {
 void City::collect_figures(const CityView& view, bool reflected, const Frustum& frustum) {
     std::vector<FigureDraw>& draws = reflected ? reflected_figures_ : figures_;
     draws.clear();
-    if (!view.figures) return;
+    if (!view.figures || !view.options.crowds) return;
     for (const SkinnedFigure& figure : *view.figures) {
         const auto model = models_.find(reflected ? figure.reflection_model : figure.model);
         if (model == models_.end() || !model->second->skinned()) continue;

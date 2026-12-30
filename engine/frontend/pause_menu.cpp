@@ -48,7 +48,7 @@ constexpr PackageSource kSources[] = {
     {"Global\\INGAMEB.BUN",
      {"MU_Pause_PC.fng", "MU_PauseOptionsSelector.fng", "MU_PauseOptions_PC.fng", kMenubar, kConfirm}},
     {"FrontEnd\\FrontB.lzc", {"PC_keyboard_config.fng", "PC_joypad_config.fng"}},
-    {"Global\\GLOBALB.BUN", {kDialog, kQuestion}},
+    {"Global\\GLOBALB.BUN", {kDialog, kQuestion, "PC_customize_graphics.fng", nullptr}},
 };
 
 }  // namespace
@@ -121,6 +121,8 @@ void PauseMenu::open() {
 void PauseMenu::show_list(const char* focus) {
     screen_.reset();
     dialog_.reset();
+    asked_ = PauseAction::None;
+    options_question_ = false;
     player_ = std::make_unique<PackagePlayer>(require(kList));
     for (int i = 0; i < 4; ++i) {
         const int o = find_named(*player_, "OptionName_" + std::to_string(i + 1));
@@ -134,6 +136,8 @@ void PauseMenu::show(Screen screen) {
     const char* name = options_.package(screen);
     screen_ = screen;
     dialog_.reset();
+    asked_ = PauseAction::None;
+    options_question_ = false;
     player_ = std::make_unique<PackagePlayer>(require(name));
     options_.setup(screen, *player_, language_);
     bar_ = MenuBar::for_screen(&require(kMenubar), *player_);
@@ -142,6 +146,7 @@ void PauseMenu::show(Screen screen) {
 
 void PauseMenu::open_dialog(uint32_t message) {
     asked_ = PauseAction::None;
+    options_question_ = false;
     dialog_ = std::make_unique<PackagePlayer>(require(kDialog));
     sounds_.push_back(UiSound::Dialog);
     const int text = find_named(*dialog_, "message_blurb");
@@ -159,18 +164,41 @@ void PauseMenu::ask_before(PauseAction action) {
     else
         dialog_ = ask(require(kConfirm), action == PauseAction::Restart ? kAskRestart : leave_text(leave_cost_));
     asked_ = action;
+    options_question_ = false;
+    sounds_.push_back(UiSound::Dialog);
+}
+
+// Confirmation before a setting that needs a restart (renderer), same dialog as QUIT TO WINDOWS.
+void PauseMenu::ask_options(const std::u16string& text) {
+    dialog_ = std::make_unique<PackagePlayer>(require(kQuestion));
+    const int message = find_named(*dialog_, "message_blurb");
+    if (message >= 0) dialog_->set_text(message, text);
+    dialog_->set_label(find_named(*dialog_, "button1"), string_hash("OK"));
+    dialog_->set_label(find_named(*dialog_, "button2"), string_hash("Cancel"));
+    dialog_->set_focus(find_named(*dialog_, "button2"));
+    asked_ = PauseAction::None;
+    options_question_ = true;
     sounds_.push_back(UiSound::Dialog);
 }
 
 void PauseMenu::press_dialog(MenuKey key) {
-    if (asked_ != PauseAction::None && choose_answer(*dialog_, key)) {
+    if ((asked_ != PauseAction::None || options_question_) && choose_answer(*dialog_, key)) {
         sounds_.push_back(static_cast<UiSound>(key));
         return;
     }
     if (key != MenuKey::Accept && key != MenuKey::Back) return;
-    if (asked_ != PauseAction::None && key == MenuKey::Accept && answer_is_ok(*dialog_)) action_ = asked_;
+    const bool yes = key == MenuKey::Accept && answer_is_ok(*dialog_);
+    const bool options_question = options_question_;
+    if (asked_ != PauseAction::None && yes) action_ = asked_;
+    if (options_question_) options_.answer_question(yes);
     asked_ = PauseAction::None;
+    options_question_ = false;
     dialog_.reset();
+    if (options_question && screen_) {
+        show(*screen_);
+        sounds_.push_back(key == MenuKey::Accept ? UiSound::Select : UiSound::Back);
+        return;
+    }
     sounds_.push_back(key == MenuKey::Accept ? UiSound::Select : UiSound::Back);
 }
 
@@ -224,6 +252,8 @@ void PauseMenu::press(MenuKey key) {
             show(*next);
         else if (const std::optional<uint32_t> message = options_.take_dialog())
             open_dialog(*message);
+        else if (const std::optional<std::u16string> question = options_.take_question())
+            ask_options(*question);
         return;
     }
     // Die Liste. Die Rücktaste tut hier nichts: im laufenden Rennen verlässt sie es.

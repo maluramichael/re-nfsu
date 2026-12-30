@@ -19,6 +19,8 @@ struct WorldRenderOptions {
     int road_reflection = 2;    // [0x700e90] ROADREFLECTION: 0 aus, 1 Welt, 2 Welt und Autos (Stufe 2, 3)
     int light_glow = 1;         // [0x700ea0] LIGHTGLOW: Lampen-Flares, jede Stufe 1
     int texture_animation = 1;  // [0x700ea4] Texturanimation 0x545ea0 und UV-Verschiebung 0x40f3d0, jede Stufe 1
+    int world_detail = 3;       // [0x700eb0] 1..3; unter 2 quality mode 2 in choose_lod_for_view (0x40a580)
+    bool crowds = true;         // [0x700e8c] Crowds: Gruppen mit Effektplatz Bone (worldbone.efx) zeichnen
 };
 
 // Die sieben Effektplätze (0x71abb8 + k * 0xe0), Dateinamen aus der Tabelle 0x7010c0 (Zeichenketten ab 0x7014e0).

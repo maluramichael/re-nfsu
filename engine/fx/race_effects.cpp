@@ -76,6 +76,12 @@ void RaceEffects::set_track(int track_id) {
 
 RaceEffects::~RaceEffects() = default;
 
+void RaceEffects::set_options(EffectsOptions options) {
+    if (!options_.light_streaks && options.light_streaks) post_.reset_light_streaks();
+    options_ = options;
+    system_.set_low_detail(options_.low_detail);
+}
+
 void RaceEffects::load_world_emitters(int track_id) {
     const std::string path = path_join(path_join(data_dir_, "Tracks"), "TRACKB" + std::to_string(track_id) + ".lzc");
     if (!file_exists(path)) return;
@@ -249,7 +255,9 @@ void RaceEffects::replace_view(Vec3 eye, const Mat4& view) {
 }
 
 bool RaceEffects::begin_scene(uint32_t clear_argb, const render::Viewport& area) {
-    scene_active_ = (options_.motion_blur || options_.light_streaks) && post_.begin_scene_target(clear_argb, area);
+    const bool enhanced = device_->look() == render::Look::Enhanced;
+    scene_active_ =
+        (options_.motion_blur || options_.light_streaks || enhanced) && post_.begin_scene_target(clear_argb, area);
     if (streaks_on()) post_.fade_light_streaks(view_dt_);
     return scene_active_;
 }

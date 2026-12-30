@@ -17,6 +17,7 @@
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#include "graphics_wiring.h"
 #include "hit_sound_input.h"
 #include "net_play.h"
 #include "platform/os.h"
@@ -34,19 +35,13 @@ constexpr float kScriptKeyPause = 0.8f;  // -keys: Abstand zwischen zwei Tasten 
 constexpr float kFinishLinger = 4.0f;    // Sekunden nach dem Ziel bis zum Ergebnis
 const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
-CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const std::string& paint,
-                     const std::string& rim, const CarPartChoices& parts, int brake_level) {
-    CarOptions o;
-    o.brake_level = brake_level;
-    if (!paint.empty()) o.paint = paint;
-    o.rim = rim;
-    o.parts = parts;  // Preset des Gegners oder Optik aus der Garage
+CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const CarOptions& options) {
     try {
-        return assemble_car(catalog, car, o);
+        return assemble_car(catalog, car, options);
     } catch (const std::exception& e) {
-        log_line("Rennen: %s mit Lack '%s', Felge '%s' geht nicht (%s), nehme Serie", car.c_str(), paint.c_str(),
-                 rim.c_str(), e.what());
-        return assemble_car(catalog, car, CarOptions());
+        log_line("Rennen: %s mit Lack '%s', Felge '%s' geht nicht (%s), nehme Serie", car.c_str(),
+                 options.paint.c_str(), options.rim.c_str(), e.what());
+        return assemble_car(catalog, car, CarOptions{});
     }
 }
 
@@ -150,7 +145,14 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         if (second && r.car == sim_->racer(0).car && parts == request.car_parts) repaint(paint, parts);
         // Upgraded discs come with the brake upgrade of a player's car; the AI wears the part of its preset.
         const int brake_level = human || net_car ? r.upgrades.level[size_t(kBrakePath)] : 0;
-        const CarAssembly assembly = assemble(catalog, r.car, paint, rim, parts, brake_level);
+        CarOptions car_options;
+        if (!paint.empty()) car_options.paint = paint;
+        car_options.rim = rim;
+        car_options.parts = parts;  // preset of the opponent or look from the garage
+        car_options.brake_level = brake_level;
+        car_options.lod = car_detail_lod(ctx_.settings.graphics);
+        racer_options_.push_back(car_options);
+        const CarAssembly assembly = assemble(catalog, r.car, car_options);
         if (first && !parts.empty())
             log_line("Rennen: Spielerauto mit %u Optikteilen aus der Garage", unsigned(parts.size()));
         models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
@@ -167,13 +169,17 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
 
     // Effekte: Lichter und Auspuffmarker je Auto. Die Straßenlampen zeichnet City (0x544f30 mit Sektionswahl
     // 0x544e90), deshalb hier kein set_track, sonst lägen sie doppelt im Bild.
+    fx::EffectsOptions effects = effects_options(ctx_.settings.graphics);
+    // Split screen runs without motion blur and light trails. The enhanced look keeps its post target per view
+    // because it needs the target for smooth edges and glow even when both switches are off.
+    if (split()) effects.motion_blur = effects.light_streaks = false;
+    effects.split_screen = split();
     for (size_t p = 0; p < players_; ++p) {
-        fx::EffectsOptions effects;
-        effects.split_screen = split();
         views_[p].fx = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir, effects);
         views_[p].fx->load_world_emitters(track_id_);
         for (size_t k = 0; k < sim_->racer_count(); ++k) views_[p].fx->add_car(k, sim_->racer(k).car, car_solids[k]);
     }
+    car_lod_ = car_detail_lod(ctx_.settings.graphics);
     load_traffic(d3d);
     seed_ = setup.seed;
     const bool with_scene = !ctx.net && opt.start_scene.value_or(ctx.settings.start_scene && watched);
@@ -241,10 +247,31 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
 
 // Modelle aller Verkehrstypen mit allen Lacken vorab (beim Nachsetzen wechselt der Lack, 0x59b5d0) und die
 // Lichter je Verkehrsauto hinter denen der Rennautos.
+void RaceSession::sync_car_lod() {
+    const int lod = car_detail_lod(ctx_.settings.graphics);
+    if (lod == car_lod_ || !catalog_ || models_.size() != racer_options_.size()) return;
+    GfxDevice* d3d = ctx_.device.get();
+    for (size_t k = 0; k < models_.size(); ++k) {
+        CarOptions options = racer_options_[k];
+        options.lod = lod;
+        const CarAssembly assembly = assemble(*catalog_, sim_->racer(k).car, options);
+        models_[k] = std::make_unique<CarModel>(d3d, textures_, assembly);
+        if (k < damage_.size()) models_[k]->set_damage(damage_[k].shown());
+        std::vector<uint32_t> solids;
+        solids.reserve(assembly.pieces.size());
+        for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);
+        for (size_t p = 0; p < players_; ++p) views_[p].fx->add_car(k, sim_->racer(k).car, solids);
+    }
+    load_traffic(d3d);
+    car_lod_ = lod;
+    log_line("Race: car geometry detail changed to LOD %d", lod);
+}
+
 void RaceSession::load_traffic(GfxDevice* d3d) {
     const Traffic* traffic = sim_->traffic();
     if (!traffic) return;
-    traffic_models_ = std::make_unique<TrafficModels>(d3d, textures_, *catalog_);
+    traffic_models_ =
+        std::make_unique<TrafficModels>(d3d, textures_, *catalog_, car_detail_lod(ctx_.settings.graphics));
     for (size_t i = 0; i < traffic->size(); ++i) {
         const TrafficKind& kind = traffic->kinds()[size_t(traffic->car(i).kind)];
         for (const uint8_t paint : kind.paints) traffic_models_->model(kind.car, paint);
@@ -432,7 +459,12 @@ void RaceSession::update_pause(float dt) {
     apply_options(pause_->take_effects());
     const frontend::OptionsChanges changes = pause_->take_changes();
     if (changes.display) ctx_.display.request(ctx_.settings.display);  // Display, Customize
-    if (changes.save) save_options(ctx_);
+    if (changes.live_display) ctx_.display.request_live(ctx_.settings.display);
+    if (changes.save) {
+        save_options(ctx_);
+        ctx_.display.save_graphics(ctx_.settings.graphics);
+    }
+    sync_car_lod();
     switch (pause_->take_action()) {
         case frontend::PauseAction::Resume:
             resume();

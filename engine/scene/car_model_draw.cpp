@@ -73,8 +73,9 @@ const bool shadow_cleanup_registered = (gfx::register_device_cleanup(release_sha
 using car_model_detail::ShadowVertex;
 
 void CarModel::draw_shadow_batch(GfxDevice* device, const TextureCache& textures, const CarScene& scene,
-                                 ShadowVertex* v, const uint16_t* idx, bool shadow, bool neon, float up,
-                                 uint32_t hash) const {
+                                 ShadowVertex* v, const uint16_t* idx, bool shadow, bool neon, float up, uint32_t hash,
+                                 const ShadowVertex* ramp, uint32_t ramp_vertices, const uint16_t* ramp_idx,
+                                 uint32_t ramp_indices, uint32_t ramp_hash) const {
     const float lift = 0.0f;
     const render::StateSnapshot saved = device->save_state();
     CarShadowResources& res = shadow_resources(device);
@@ -82,18 +83,21 @@ void CarModel::draw_shadow_batch(GfxDevice* device, const TextureCache& textures
     gfx::upload_mat4_row(params, (scene.view * scene.projection).m);
     res.params->update(0, params, sizeof(params));
     const render::SamplerDesc sampler = gfx::clamp_sampler(render::Filter::Linear, render::MipFilter::Linear);
-    auto issue = [&](const ShadowVertex* vertices, render::Texture* texture, bool additive) {
+    auto issue = [&](const ShadowVertex* vertices, uint32_t vertex_count, render::Texture* texture,
+                     const uint16_t* indices, uint32_t index_count, bool additive) {
         device->bind_pipeline(additive ? res.additive_pipeline.get() : res.normal_pipeline.get());
         device->set_constant_buffer(0, res.params.get());
         device->set_texture(0, texture, sampler);
-        device->draw_indexed_immediate(render::PrimitiveTopology::TriangleList, 16, vertices, sizeof(ShadowVertex), idx,
-                                       54, false);
+        device->draw_indexed_immediate(render::PrimitiveTopology::TriangleList, vertex_count, vertices,
+                                       sizeof(ShadowVertex), indices, index_count, false);
     };
-    if (shadow) issue(v, textures.find(hash), false);
+    if (ramp && ramp_vertices > 0 && ramp_indices > 0 && textures.drawable(ramp_hash))
+        issue(ramp, ramp_vertices, textures.find(ramp_hash), ramp_idx, ramp_indices, false);
+    if (shadow) issue(v, 16, textures.find(hash), idx, 54, false);
     const uint32_t glow = neon ? car_neon_argb(neon_, scene.time, up * (1.0f - lift)) : 0;
     if (glow >> 24) {
         for (int i = 0; i < 16; ++i) v[i].color = glow;
-        issue(v, textures.find(neon_.texture), neon_.additive);
+        issue(v, 16, textures.find(neon_.texture), idx, 54, neon_.additive);
     }
     device->restore_state(saved);
 }

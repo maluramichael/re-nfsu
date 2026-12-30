@@ -19,6 +19,8 @@ Switch it on in the launcher (Picture, Look), with `look = enhanced` in `nfsu.in
 
 Not from the original, chosen by eye: the strength of the glow (constants in `glow.cpp`), the smooth edges of the shadows and how far off a surface a shadow starts (`shaders/lampshadow.hlsli`).
 
+In races the enhanced look keeps its own scene target for smooth edges and glow even when Motion Blur and Light Trails are switched off. The original Light Glow row only controls the original flares and lamp glow; the enhanced bloom stays part of the look.
+
 ## Size of the reflections
 
 The original draws the wet road and the rear view mirror into pictures of a fixed size, made for a screen of 640 x 480. On a large screen they show coarse steps. So both grow with the screen, in both looks, and stay as fine against the rest of the picture as at 640 x 480:

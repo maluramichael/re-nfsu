@@ -5,7 +5,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-
 #include "assets/character_roster.h"
 #include "core/race_time.h"
 #include "frontend/career_screens.h"
@@ -63,6 +62,7 @@ public:
     const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
     // Window over the screen or nullptr: a message (Accept and Back close it) or a question (Left and Right choose).
     const PackagePlayer* dialog() const { return dialog_.get(); }
+    void show_notice(const std::u16string& text);                 // GenericOKDialog.fng notice, e.g. renderer fallback
     void show_song(const SongText& song) { chyron_.show(song); }  // new song (song_chyron.h)
     const PackagePlayer* chyron() const { return song_waits() ? nullptr : chyron_.player(); }
     const LanguageTable& language() const { return language_; }
@@ -214,8 +214,7 @@ private:
     void open_cover(int slot);
     void setup_cover();
     void open_dialog(uint32_t message, bool question = false);
-    void open_notice(uint32_t message, uint32_t button_label);  // one button (GenericOKDialog.fng)
-    enum class Question { None, DeleteProfile, LogOut, Quit, Garage, Reward, LoadSave, Series, PerformancePart };
+    void open_notice(uint32_t message, uint32_t button_label);          // one button (GenericOKDialog.fng)
     void cue_key(UiSound key);                                          // the sound of a key on the open screen
     void open_question(Question question, const std::u16string& text);  // OK and Cancel, the cursor on Cancel
     void press_dialog(MenuKey key);

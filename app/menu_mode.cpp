@@ -13,10 +13,12 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "display.h"
+#include "frontend/feng_text.h"
 #include "frontend/teleport.h"
 #include "fx/race_effects.h"
 #include "game_audio.h"
 #include "gfx/device.h"
+#include "graphics_wiring.h"
 #include "movie_mode.h"
 #include "platform/window.h"
 #include "post_race.h"
@@ -56,6 +58,10 @@ MenuMode::MenuMode(Context& ctx, const ModeRequest& request)
     if (request.trailers) menu_.flow().open_trailers();
     if (request.splash) menu_.flow().open_splash();
     if (!request.explainer.empty()) menu_.flow().open_mode_list(request.explainer);
+    if (!ctx.startup_notice.empty()) {
+        menu_.flow().show_notice(frontend::widen(ctx.startup_notice));
+        ctx.startup_notice.clear();
+    }
     ctx.audio.play_menu_music();
     log_line("Menü: Hauptmenü geladen");
 }
@@ -204,7 +210,11 @@ void MenuMode::update_options() {
     if (changes.preview) ctx_.audio.preview_song(*changes.preview);
     if (changes.preview_end) ctx_.audio.end_preview();
     if (changes.display) ctx_.display.request(ctx_.settings.display);
-    if (changes.save) save_options(ctx_);
+    if (changes.live_display) ctx_.display.request_live(ctx_.settings.display);
+    if (changes.save) {
+        save_options(ctx_);
+        ctx_.display.save_graphics(ctx_.settings.graphics);
+    }
 }
 
 // Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),
@@ -220,6 +230,7 @@ void MenuMode::update_car(float dt) {
     if (scene_) scene_->motion().update(dt, road_speed);
     std::string wanted = flow.shown_car();
     CarOptions options;
+    options.lod = car_detail_lod(ctx_.settings.graphics);
     if (!wanted.empty())
         options.parts = flow.shown_parts(), options.brake_level = flow.shown_brake_level();
     else if (car_)
@@ -240,14 +251,19 @@ void MenuMode::update_car(float dt) {
     if (swap_.state == FeCarSwap::State::Waiting || swap_.state == FeCarSwap::State::Leaving) return;
     // A further change while the new car drives in waits until it has arrived.
     if (swap_.state == FeCarSwap::State::Entering && car_ && other && !gone) return;
-    if (gone || other || options.parts != car_parts_ || options.brake_level != car_brake_level_ || !car_)
+    if (gone || other || options.lod != car_lod_ || options.parts != car_parts_ ||
+        options.brake_level != car_brake_level_ || !car_)
         load_car(wanted, options);
 }
 
 void MenuMode::load_car(const std::string& wanted, const CarOptions& options) {
     car_choice_ = menu_.flow().car_choice();
-    if (wanted == car_name_ && options.parts == car_parts_ && options.brake_level == car_brake_level_ && car_) return;
+    if (wanted == car_name_ && options.lod == car_lod_ && options.parts == car_parts_ &&
+        options.brake_level == car_brake_level_ && car_)
+        return;
     car_name_ = wanted;
+    car_lod_ = options.lod;
+    log_line("Menu: loading %s at LOD %d", wanted.c_str(), car_lod_);
     car_parts_ = options.parts;
     car_brake_level_ = options.brake_level;
     car_lights_.clear();
@@ -442,16 +458,19 @@ void MenuMode::draw() {
 
 void MenuMode::draw_tunnel_passes(CarScene& scene, const FeView& view, const CarPose& pose) {
     GfxDevice* d3d = ctx_.device.get();
-    if (car_) {
+    const GraphicsSettings& graphics = ctx_.settings.graphics;
+    if (car_ && graphics.car_reflection > 0) {
         // Environment map of the car (views 10..15): the road TRFE_ROAD02_Y and the lamps.
         try {
             if (!environment_) environment_ = std::make_unique<CarEnvironment>(d3d);
+            const bool world = graphics.world_env_map;
             environment_->render(
                 d3d, {pose.body.m[3][0], 0, 1}, scene.view,
                 [&](const Mat4& v, const Mat4& p, int) {
+                    if (!world) return;
                     scene_->draw_environment(d3d, {v, p, float(environment_->edge())});
                 },
-                0xff000000);
+                0xff000000, graphics.car_reflection);
             scene.environment = environment_.get();
         } catch (const std::exception& e) {
             log_line("Menü: keine Cubemap (%s)", e.what());
@@ -508,6 +527,7 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
     scene.view = fe_camera_view(cam);
     scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 1000.0f);
     scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
+    scene.shadow = car_shadow_level(ctx_.settings.graphics);
     scene.time = scene_ ? scene_->motion().time : 0.0f;
 
     // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem

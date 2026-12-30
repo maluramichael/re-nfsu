@@ -56,6 +56,10 @@ constexpr float kShadowFadeHeight = 3.0f;  // m above the ground until the shado
 constexpr float kShadowRestSlack = 0.02f;  // m, own choice: springs and rounding of a car that stands on its wheels
 constexpr float kShadowFloorFrontEnd = 0.02f, kShadowLiftInGame = 0.04f, kShadowInnerLift = 0.08f;
 constexpr int kShadowAlphaFrontEnd = 0x5c, kShadowAlphaInGame = 0x72;
+// High-quality outline shadow (Car Shadow level 2): SHADOWRAMP in GLOBALB.BUN, a 128x8 gradient from opaque at u=0
+// to nearly clear at u=1, faded outwards over [0x6b5e08] = 0.333 m around the car's footprint.
+constexpr float kShadowRampWidth = 0.333f;
+constexpr uint32_t kShadowRampHash = string_hash("SHADOWRAMP");
 // Hüllquader 0x56a130: Kanten um [0x6cc7b8] = 0.1 nach außen.
 constexpr float kBoundsMargin = 0.1f;
 
@@ -70,6 +74,30 @@ constexpr uint32_t kExhaustMarkers[] = {marker_hash::Exhaust,      marker_hash::
                                         marker_hash::RightExhaust, marker_hash::CentreExhaust,
                                         marker_hash::ExhaustLeft,  marker_hash::ExhaustRight};
 constexpr uint32_t kPlateMarkers[] = {marker_hash::RearLicensePlate, marker_hash::LicensePlateRear};
+
+// 2D-Hülle (Andrew, gegen den Uhrzeigersinn) für den Umriss des hochwertigen Schattens.
+std::vector<Vec3> convex_hull_xy(std::vector<Vec3> p) {
+    std::sort(p.begin(), p.end(), [](const Vec3& a, const Vec3& b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+    p.erase(std::unique(p.begin(), p.end(), [](const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y; }),
+            p.end());
+    if (p.size() < 3) return p;
+    const auto cross = [](const Vec3& o, const Vec3& a, const Vec3& b) {
+        return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    };
+    std::vector<Vec3> h(2 * p.size());
+    size_t k = 0;
+    for (const Vec3& v : p) {
+        while (k >= 2 && cross(h[k - 2], h[k - 1], v) <= 0.0f) --k;
+        h[k++] = v;
+    }
+    for (size_t i = p.size() - 1, t = k + 1; i > 0; --i) {
+        const Vec3& v = p[i - 1];
+        while (k >= t && cross(h[k - 2], h[k - 1], v) <= 0.0f) --k;
+        h[k++] = v;
+    }
+    h.resize(k - 1);
+    return h;
+}
 
 Mat4 scaling(float x, float y, float z) {
     Mat4 m = Mat4::identity();
@@ -656,6 +684,7 @@ private:
     // gleichwertig).
     void compute_bounds() {
         Vec3 lo = {1e9f, 1e9f, 1e9f}, hi = {-1e9f, -1e9f, -1e9f};
+        std::vector<Vec3> points;
         for (const CarPiece& p : out_.pieces) {
             if (p.slot == CarSlot::Brake) continue;  // inside the wheels
             const Solid& s = out_.solids[p.solid];
@@ -668,6 +697,7 @@ private:
                 Vec3 pos;
                 std::memcpy(&pos, s.vertices.data() + size_t(v) * s.vertex_stride, sizeof(pos));
                 pos = transform_point(pos, m);
+                points.push_back({pos.x, pos.y, 0.0f});
                 lo = {std::min(lo.x, pos.x), std::min(lo.y, pos.y), std::min(lo.z, pos.z)};
                 hi = {std::max(hi.x, pos.x), std::max(hi.y, pos.y), std::max(hi.z, pos.z)};
             }
@@ -675,6 +705,7 @@ private:
         if (lo.x > hi.x) lo = hi = {};
         out_.bounds_min = lo - Vec3{kBoundsMargin, kBoundsMargin, kBoundsMargin};
         out_.bounds_max = hi + Vec3{kBoundsMargin, kBoundsMargin, kBoundsMargin};
+        out_.shadow_outline = convex_hull_xy(std::move(points));
     }
 
     const TextureImage* own_texture(const std::string& name) const {
@@ -867,6 +898,7 @@ CarModel::CarModel(GfxDevice* device, TextureCache& textures, const CarAssembly&
       ground_offset_(assembly.ground_offset),
       bounds_min_(assembly.bounds_min),
       bounds_max_(assembly.bounds_max),
+      shadow_outline_(assembly.shadow_outline),
       shadow_texture_(assembly.shadow_texture),
       shadow_texture_front_end_(assembly.shadow_texture_front_end),
       neon_(assembly.neon),
@@ -932,7 +964,8 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
     const uint32_t hash = front_end ? shadow_texture_front_end_ : shadow_texture_;
     const bool shadow = textures.drawable(hash);
     const bool neon = neon_.texture != 0 && textures.drawable(neon_.texture);
-    if (!shadow && !neon) return;
+    const bool high_quality = scene.shadow >= 2 && textures.drawable(kShadowRampHash);
+    if (!shadow && !neon && !high_quality) return;
     // Point k of the 4x4 grid on the plane of the wheels, the box of the car scaled by grow.
     const float scale_x = front_end ? kShadowScaleXFrontEnd : kShadowScaleXInGame;
     const float scale_y = front_end ? kShadowScaleYFrontEnd : kShadowScaleYInGame;
@@ -953,6 +986,7 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
         }
     const Vec3 origin = {pose.body.m[3][0], pose.body.m[3][1], pose.body.m[3][2]};
     const float lift = shadow_lift(ground, origin, ground_offset_);
+    const float grow = kShadowHeightGrowth * lift + 1.0f;
     // The neon fades with the shadow (0x56f003, 0x56f176).
     const float strength = std::clamp(pose.body.m[2][2], 0.0f, 1.0f) * (1.0f - lift);
     const int alpha =
@@ -961,7 +995,7 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
 
     ShadowVertex v[16];
     for (int k = 0; k < 16; ++k) {
-        Vec3 p = grid_point(k, kShadowHeightGrowth * lift + 1.0f);
+        Vec3 p = grid_point(k, grow);
         if (front_end)
             p.z = kShadowFloorFrontEnd;
         else
@@ -980,7 +1014,71 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
             for (uint16_t q : {a, b, d, a, d, c}) idx[n++] = q;
         }
 
-    draw_shadow_batch(device, textures, scene, v, idx, shadow, neon, strength, hash);
+    // Car Shadow level 2: the original high-quality path (0x56dc30, condition 1 < [0x700e7c]) adds a projected
+    // silhouette shadow with SHADOWRAMP around the regular blob. Here that is the convex footprint of the car: a
+    // filled polygon with a soft ramp border [0x6b5e08] = 0.333 m wide (u = 0 opaque, u = 1 nearly clear).
+    std::vector<ShadowVertex> ramp;
+    std::vector<uint16_t> ramp_idx;
+    if (high_quality && shadow_outline_.size() >= 3) {
+        const size_t hn = shadow_outline_.size();
+        const uint32_t ramp_color = (uint32_t(alpha / 3) << 24) | 0x808080u;
+        const auto ramp_point = [&](float lx, float ly) {
+            Vec3 p = transform_point({lx, ly, -ground_offset_}, pose.body);
+            if (front_end) {
+                p.z = kShadowFloorFrontEnd;
+            } else if (scene.ground) {
+                GroundHit hit;
+                p.z = scene.ground->query(p, hit) ? hit.height + kShadowLiftInGame : p.z + kShadowLiftInGame;
+            } else {
+                p.z += kShadowLiftInGame;
+            }
+            if (front_end) p.z += pose.body.m[3][2] - ground_offset_;
+            return p;
+        };
+        Vec3 centre = {};
+        for (const Vec3& p : shadow_outline_) {
+            centre.x += p.x;
+            centre.y += p.y;
+        }
+        centre.x /= float(hn);
+        centre.y /= float(hn);
+        const float w = kShadowRampWidth * grow;
+        const auto edge_normal = [](const Vec3& a, const Vec3& b) {
+            const float dx = b.x - a.x, dy = b.y - a.y;
+            const float len = std::sqrt(dx * dx + dy * dy);
+            return len > 0 ? Vec3{dy / len, -dx / len, 0} : Vec3{};
+        };
+        std::vector<Vec3> hull(hn), outer(hn);
+        for (size_t i = 0; i < hn; ++i) {
+            const Vec3& p = shadow_outline_[i];
+            const Vec3 n1 = edge_normal(shadow_outline_[(i + hn - 1) % hn], p);
+            const Vec3 n2 = edge_normal(p, shadow_outline_[(i + 1) % hn]);
+            const Vec3 off = normalize(n1 + n2) * w;
+            hull[i] = ramp_point(p.x, p.y);
+            outer[i] = ramp_point(p.x + off.x, p.y + off.y);
+        }
+        ramp.reserve(3 * hn + 1);
+        const Vec3 cp = ramp_point(centre.x, centre.y);
+        ramp.push_back({cp.x, cp.y, cp.z, ramp_color, 0.0f, 0.5f});
+        for (const Vec3& p : hull) ramp.push_back({p.x, p.y, p.z, ramp_color, 0.0f, 0.0f});
+        const uint16_t hull_base = uint16_t(ramp.size());
+        for (const Vec3& p : hull) ramp.push_back({p.x, p.y, p.z, ramp_color, 0.0f, 0.0f});
+        const uint16_t outer_base = uint16_t(ramp.size());
+        for (const Vec3& p : outer) ramp.push_back({p.x, p.y, p.z, ramp_color, 1.0f, 0.0f});
+        for (size_t i = 0; i < hn; ++i) {
+            const uint16_t a = uint16_t(1 + i), b = uint16_t(1 + (i + 1) % hn);
+            for (uint16_t q : {uint16_t(0), a, b}) ramp_idx.push_back(q);
+        }
+        for (size_t i = 0; i < hn; ++i) {
+            const size_t j = (i + 1) % hn;
+            const uint16_t in0 = uint16_t(hull_base + i), in1 = uint16_t(hull_base + j);
+            const uint16_t out0 = uint16_t(outer_base + i), out1 = uint16_t(outer_base + j);
+            for (uint16_t q : {in0, in1, out0, in1, out1, out0}) ramp_idx.push_back(q);
+        }
+    }
+
+    draw_shadow_batch(device, textures, scene, v, idx, shadow, neon, strength, hash, ramp.data(), uint32_t(ramp.size()),
+                      ramp_idx.data(), uint32_t(ramp_idx.size()), kShadowRampHash);
 }
 
 }  // namespace nfsu

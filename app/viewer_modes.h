@@ -7,6 +7,7 @@
 #include <string>
 
 #include "core/math.h"
+#include "fx/enhanced_picture.h"
 #include "fx/race_effects.h"
 #include "gfx/car_environment.h"
 #include "gfx/texture_cache.h"
@@ -35,6 +36,7 @@ private:
     float fx_dt_ = 0;
     std::unique_ptr<CarModel> car_;
     std::unique_ptr<CarEnvironment> environment_;
+    fx::EnhancedPicture enhanced_;
     Mat4 car_world_ = Mat4::identity();
     FreeCamera camera_;
     std::unique_ptr<WallOverlay> walls_;
@@ -54,6 +56,7 @@ private:
     Context& ctx_;
     TextureCache textures_;
     std::unique_ptr<CarModel> car_;
+    fx::EnhancedPicture enhanced_;
     float yaw_ = 0.6f;
     float distance_ = 6.5f;
 };

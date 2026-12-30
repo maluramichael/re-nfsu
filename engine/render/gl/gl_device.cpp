@@ -183,7 +183,8 @@ public:
           height_(desc.height),
           serial_(next_device_serial()),
           look_(desc.look),
-          reflections_(desc.reflections) {
+          reflections_(desc.reflections),
+          vsync_(desc.vsync) {
         const GlApi& gl = state_->api();
         const char* version = reinterpret_cast<const char*>(gl.glGetString(GL_VERSION));
         const char* renderer = reinterpret_cast<const char*>(gl.glGetString(GL_RENDERER));
@@ -202,6 +203,7 @@ public:
         bind_back_buffer();
         state_->set_scissor_enabled(false);
         state_->set_resource_observer(this);
+        platform::gl_set_swap_interval(vsync_);
     }
 
     GlDevice(const GlDevice&) = delete;
@@ -281,6 +283,12 @@ public:
         state_->check("Present");
         pipeline_ = nullptr;
         platform::gl_present();
+    }
+
+    void set_vsync(bool enabled) override {
+        if (vsync_ == enabled) return;
+        vsync_ = enabled;
+        platform::gl_set_swap_interval(enabled);
     }
 
     void resize(int width, int height) override {
@@ -1339,6 +1347,7 @@ private:
     uint64_t serial_ = 0;
     Look look_ = Look::Original;
     Reflections reflections_ = Reflections::Screen;
+    bool vsync_ = true;
     uint32_t max_samples_ = 1;
     bool partial_alpha_ = false;  // GL_SAMPLE_ALPHA_TO_COVERAGE is on
     GLint max_anisotropy_ = 1;
@@ -1482,6 +1491,7 @@ public:
           current_target_(back_target_.get()) {}
     bool begin_frame(uint32_t) override { return true; }
     void end_frame(bool) override {}
+    void set_vsync(bool) override {}
     void resize(int w, int h) override {
         width_ = w;
         height_ = h;

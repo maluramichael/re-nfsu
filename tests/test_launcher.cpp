@@ -148,7 +148,11 @@ NFSU_TEST(launcher_covers_every_switch_and_ini_key) {
     std::vector<std::pair<std::string, std::string>> keys;
     while (std::getline(ini, line)) {
         const size_t eq = line.find(" = ");
-        if (!line.empty() && line[0] != '#' && eq != std::string::npos) keys.emplace_back("", line.substr(0, eq));
+        if (!line.empty() && line[0] != '#' && eq != std::string::npos) {
+            const std::string key = line.substr(0, eq);
+            // Graphics switches are edited in the game's options under Graphics, not in the launcher.
+            if (!is_graphics_key(key)) keys.emplace_back("", key);
+        }
     }
     check(keys.size() > 30, "keys of nfsu.ini: " + std::to_string(keys.size()));
     for (const std::string& key : s.app.model.uncovered_keys("game", keys)) check(false, "no control for " + key);
@@ -263,8 +267,10 @@ NFSU_TEST(launcher_passes_display_and_intro_on_request) {
     s.set("window", "borderless");
     s.set("size", "1600x900");
     s.set("integer", "0");
+    s.set("vsync", "0");
     s.set("borders", "black");
-    s.set("renderer", "opengl");
+    const render::BuiltBackends built = render::built_backends();
+    if (built.count > 1) s.set("renderer", "opengl");
     s.set("look", "enhanced");
     s.set("reflections", "original");
     s.set("gamma", "console");
@@ -273,9 +279,19 @@ NFSU_TEST(launcher_passes_display_and_intro_on_request) {
     s.set("display_as_switches", "1");
     const nfsu::app::Options d = parse_command_line(s.command_line());
     check(d.window == "borderless" && d.res_width == 1600 && d.res_height == 900 && d.integer_scale == 0 &&
-              d.borders == "black" && d.renderer == "opengl" && d.look == "enhanced" && d.reflections == "original" &&
-              d.gamma == "console" && d.skip_intro == 0 && d.traffic == -1,
+              d.borders == "black" && (built.count > 1 ? d.renderer == "opengl" : d.renderer.empty()) &&
+              d.look == "enhanced" && d.reflections == "original" && d.gamma == "console" && d.skip_intro == 0 &&
+              d.traffic == -1,
           "picture and intro as switches: " + s.command_line());
+    if (built.count <= 1) {
+        const Control* renderer = s.app.model.find("renderer");
+        check(renderer && !s.app.model.disabled_reason(*renderer).empty() &&
+                  renderer->value == render::backend_name(built.data[0]),
+              "single built renderer is shown disabled with its value");
+        check(s.app.model.value("renderer") == render::backend_name(built.data[0]),
+              "renderer shows the concrete built value, not auto");
+    }
+    check(s.command_line().find("-vsync") == std::string::npos, "VSync stays in nfsu.ini");
     s.set("skip_intro", "1");
     s.set("size", "0x0");
     s.set("traffic", "0");  // "off"
