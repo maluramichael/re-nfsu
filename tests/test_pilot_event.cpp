@@ -97,8 +97,8 @@ NFSU_TEST_DATA(pilot_event) {
                 RaceSimulation sim(game_dir, setup);
                 float next_trace = 0;
                 RollWatch roll;
-                const test::PilotDrive d = test::drive_with_pilot(
-                    sim, setup.mode == DriveMode::Drag, kRaceLimit, attempt, [&](const RaceSimulation& s) {
+                const test::PilotDrive d =
+                    test::drive_with_pilot(sim, kRaceLimit, attempt, [&](const RaceSimulation& s) {
                         if (roll.update(*s.racer(0).vehicle, float(s.race().race_time()))) print_roll(roll.spot());
                         if (trace <= 0 || float(s.race().race_time()) < next_trace) return;
                         next_trace += trace;

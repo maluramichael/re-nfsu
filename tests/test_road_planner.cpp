@@ -40,7 +40,7 @@ double seconds_to_leave(const std::string& game_dir, float speed) {
     float from = 0;
     double needed = -1;
     constexpr double kLimit = 60;  // s, he passes the place after about 30 s
-    test::drive_with_pilot(sim, false, kLimit, 0, [&](const RaceSimulation& s) {
+    test::drive_with_pilot(sim, kLimit, 0, [&](const RaceSimulation& s) {
         Vehicle& car = *s.racer(0).vehicle;
         const RacerStatus& me = s.race().racer(0);
         const float along = me.progress * s.race().route().length();

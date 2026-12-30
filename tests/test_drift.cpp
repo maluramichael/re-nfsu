@@ -176,7 +176,7 @@ NFSU_TEST_DATA(drift_autopilot) {
     setup.over_car = autopilot_car(setup.mode);
     setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
     RaceSimulation sim(game_dir, setup);
-    nfsu::test::drive_with_pilot(sim, false, 300);
+    nfsu::test::drive_with_pilot(sim, 300);
     const DriftScoring* d = sim.drift();
     check(sim.race().racer(0).finished, "Autopilot fährt beide Runden zu Ende");
     // Er driftet, gewinnt aber noch nicht jede Wertung (docs/durchspielen.md).

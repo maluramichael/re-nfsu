@@ -222,7 +222,7 @@ NFSU_TEST_DATA(drag_career_pilot) {
         bool won = false;
         for (int attempt = 0; attempt < nfsu::test::kAttempts && !won; ++attempt) {
             RaceSimulation sim(game_dir, setup);
-            nfsu::test::drive_with_pilot(sim, true, 90, attempt);
+            nfsu::test::drive_with_pilot(sim, 90, attempt);
             const RacerStatus& me = sim.race().racer(0);
             won = me.finished && !me.retired && me.finish_place == 1;
             tried += " " + std::to_string(me.finish_place) + "/" + std::to_string(me.retired);
@@ -249,7 +249,7 @@ NFSU_TEST_DATA(drag_pilot_stock_car) {
     int attempt = 0;
     for (; attempt < 3 && !won; ++attempt) {
         RaceSimulation sim(game_dir, setup);
-        nfsu::test::drive_with_pilot(sim, true, 90, attempt);
+        nfsu::test::drive_with_pilot(sim, 90, attempt);
         won = career_stage_won(run, career_stage_rows(sim, run));
     }
     check(won, "event 11 won without the over-car, attempts: " + std::to_string(attempt));
