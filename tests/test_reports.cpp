@@ -45,6 +45,8 @@ public:
     }
     GameCopy(const GameCopy&) = delete;
     GameCopy& operator=(const GameCopy&) = delete;
+    GameCopy(GameCopy&&) = delete;
+    GameCopy& operator=(GameCopy&&) = delete;
 
     const std::string& path() const { return folder_.path(); }
 
