@@ -583,3 +583,21 @@ NFSU_TEST_DATA(menu_mouse_online) {
     asked = flow.online().take_requests();
     check(asked.size() == 1 && asked[0].kind == OnlineRequest::Kind::Join && asked[0].game == 2, "second game joined");
 }
+
+// The performance page of the quick race: a click looks at a level, a second one takes it over the brands. The fitted
+// level takes no click.
+NFSU_TEST_DATA(menu_mouse_quick_race_parts) {
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.update(3000);
+    for (const MenuKey key : {MenuKey::Accept, MenuKey::Accept, MenuKey::Customize}) flow.press(key);
+    Hand<FrontEndFlow> hand(flow, game_dir, flow.language());
+    hand.click("Upgrade_2_5");
+    check(flow.screen() == Screen::Tuning && flow.levels()[kTurboPath] == 0, "the first click looks at the turbo");
+    hand.click("Upgrade_2_5");
+    check(flow.screen() == Screen::TuningBrand, "the second one leads to the brands");
+    hand.click("mouse_over_select");
+    hand.dialog("button1");
+    check(flow.screen() == Screen::Tuning && flow.levels()[kTurboPath] == 2, "OK fits it");
+    hand.click("Upgrade_2_5");
+    check(flow.screen() == Screen::Tuning && !flow.dialog(), "a click on the fitted level does nothing");
+}

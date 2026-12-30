@@ -37,6 +37,8 @@ constexpr uint32_t Unhighlight = 0x7ab5521a;                                  //
 constexpr uint32_t kHide = feng_hash("HIDE"), kAppear = feng_hash("APPEAR");  // parts that fade in one after another
 }  // namespace script
 
+constexpr uint32_t kOkLabel = 0x639;  // "OK", button of the windows
+
 // Language texts that several pages ask with.
 namespace question_text {
 constexpr uint32_t kInstallPart = 0x76d94941;  // "Install this part now?"
@@ -46,6 +48,8 @@ constexpr uint32_t kInstallPart = 0x76d94941;  // "Install this part now?"
 namespace refusal_text {
 constexpr uint32_t kInstalled = 0x368294c0;     // "That part is already installed."
 constexpr uint32_t kTooExpensive = 0x2c0344a3;  // "Your bankroll is too low to buy this part"
+constexpr uint32_t kNeedsLevel1 = 0xe82e5ffb;   // "You must install level 1 upgrade before ..."
+constexpr uint32_t kNeedsLevel2 = 0xe82e5ffc;   // the same for level 2 before level 3
 }  // namespace refusal_text
 
 }  // namespace nfsu::frontend

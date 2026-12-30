@@ -30,6 +30,7 @@
 #include "frontend/song_chyron.h"
 #include "frontend/stats_screen.h"
 #include "frontend/track_table.h"
+#include "frontend/tuning_page.h"
 
 namespace nfsu::frontend {
 
@@ -133,7 +134,7 @@ public:
     // What the chosen car of the lists drives with: its look and its performance parts.
     CarPartChoices ride_parts() const;
     UpgradeSpec ride_upgrades() const;
-    int ride_turbo_brand() const;                     // Career::turbo_brand for the career car, else 0
+    int ride_turbo_brand() const;                     // Career::turbo_brand or Garage::turbo_brands, 0 = none
     size_t car_choice() const { return car_index_; }  // entry of the lists, two can be the same model
     const LoadSaveScreen& load_save() const { return load_save_; }
     // Tastenbelegung: die nächste Taste bzw. den nächsten Joystick-Eingang annehmen.
@@ -143,7 +144,7 @@ public:
 
     // Autowahl, Tuning und Garage zeigen das gewählte Auto in 3D hinter dem Paket.
     bool shows_car() const {
-        return screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::RideSelect ||
+        return screen_ == Screen::CarSelect || is_tuning(screen_) || screen_ == Screen::RideSelect ||
                screen_ == Screen::Garage || screen_ == Screen::UgChooseCar || screen_ == Screen::UgReward;
     }
     const std::string& car() const;
@@ -156,7 +157,6 @@ public:
     const RewardScreens& reward() const { return reward_; }
     GarageView car_view() const;
     const std::array<int, 11>& levels() const { return levels_; }
-    int tuning_row() const { return tuning_row_; }
 
 private:
     void show(Screen screen);
@@ -165,7 +165,7 @@ private:
     void point_dialog(const MenuMouse& mouse);
     std::optional<MenuKey> point_screen(const MenuMouse& mouse);
     std::optional<MenuKey> point_buttons(const MenuMouse& mouse);
-    void point_parts(const MenuMouse& mouse);
+    std::optional<MenuKey> point_parts(const MenuMouse& mouse);
     void ask_quit();
     void cue_speech(const std::string& package);
     bool in_career() const;
@@ -230,7 +230,9 @@ private:
     void online_result(const OnlineScreens::Outcome& outcome);
     void show_main_description();
     void show_tuning();
-    void change_level(int step);
+    void move_tuning(int dx, int dy);
+    bool accept_tuning();
+    void fit_part();
     void on_focus_changed();
     void on_accept(uint32_t object_hash);
     void handle_notifications();
@@ -267,9 +269,7 @@ private:
     size_t car_index_ = 0;
     std::vector<size_t> choosable_;  // indices into cars_: what the open list of cars offers
     std::array<int, 11> levels_{};
-    int tuning_row_ = 0;
-    std::array<std::u16string, 9> tuning_labels_{};  // Pfadnamen aus dem Paket (Upgrade_N)
-    bool tuning_labels_ready_ = false;
+    TuningPage tuning_;
     CareerScreens career_;
     OptionsScreens options_;
     GarageScreens garage_;

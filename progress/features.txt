@@ -145,8 +145,7 @@ Customise | Paint and body parts colours | livery_paint_rules,livery_car_assembl
 Customise | Vinyls and decals | livery_vinyl_rules,livery_hidden_uniques,livery_decal_rules,garage_vinyl_screens,garage_decal_screens,garage_livery_icons
 Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,garage_all_parts_assemble,garage_icons
 Customise | Customize Ride: Performance entry | garage_customize_ride,garage_customize_ride_performance,garage_customize_ride_bought_levels
-# NFS-7650
-Customise | Part brands outside the career | -
+Customise | Part brands outside the career | brand_page_customize_ride,brand_page_customize_ride_order,brand_page_quick_race,brand_ride_save,menu_mouse_quick_race_parts
 # NFS-7651
 Customise | Customize Ride: presets | -
 # NFS-7652

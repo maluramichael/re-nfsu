@@ -14,6 +14,6 @@ sprint   | Sprint through downtown with nitrous and reflections       | -mode ra
 cars     | Car selection with the car in 3D                           | -mode menu -keys accept,accept -shot-at 9
 tracks   | Track selection with map, length and best time            | -mode menu -keys accept,down,accept,accept,right -shot-at 9
 options  | Race options of the quick race, kept per profile          | -mode menu -keys accept,accept,accept,accept -shot-at 9
-tuning   | Performance upgrades per path                              | -mode menu -keys accept,accept,customize,right,down,right -shot-at 8
+tuning   | Performance upgrades per path                              | -mode menu -keys accept,accept,customize,right,accept,accept,accept,down,right -shot-at 10
 magazines | Magazine covers earned in career mode                   | -mode menu -career gallery-magazines.txt -keys up,accept,down,down,down,right,accept -shot-at 22
 cover    | A magazine front page with the car you drove back then     | -mode menu -career gallery-magazines.txt -keys up,accept,down,down,down,right,accept,accept -shot-at 22

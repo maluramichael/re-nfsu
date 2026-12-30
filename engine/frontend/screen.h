@@ -10,7 +10,8 @@ enum class Screen {
     ModeSelect,
     TrackSelect,
     CarSelect,
-    Tuning,
+    Tuning,       // performance levels outside the career (tuning_page.h)
+    TuningBrand,  // brand of the part chosen in Tuning (brand_page.h)
     UgMenu,
     UgMap,
     UgBriefing,
@@ -44,11 +45,11 @@ enum class Screen {
 // Name für Logzeilen.
 inline const char* screen_name(Screen s) {
     static const char* const kNames[] = {
-        "MainMenu",    "ModeSelect",     "TrackSelect", "CarSelect",   "Tuning",      "UgMenu",          "UgMap",
-        "UgBriefing",  "UgShop",         "UgBrand",     "UgRank",      "UgStats",     "UgExplained",     "UgChooseCar",
-        "UgMagazine",  "UgMagazineList", "UgCover",     "Options",     "OptionsList", "OptionsControls", "OptionsTrax",
-        "OptionsHud",  "RideSelect",     "Garage",      "Profile",     "Credits",     "UgReward",        "LoadSave",
-        "RaceOptions", "OnlineMenu",     "OnlineModes", "OnlineGames", "OnlineRoom"};
+        "MainMenu",    "ModeSelect",  "TrackSelect",    "CarSelect",   "Tuning",      "TuningBrand", "UgMenu",
+        "UgMap",       "UgBriefing",  "UgShop",         "UgBrand",     "UgRank",      "UgStats",     "UgExplained",
+        "UgChooseCar", "UgMagazine",  "UgMagazineList", "UgCover",     "Options",     "OptionsList", "OptionsControls",
+        "OptionsTrax", "OptionsHud",  "RideSelect",     "Garage",      "Profile",     "Credits",     "UgReward",
+        "LoadSave",    "RaceOptions", "OnlineMenu",     "OnlineModes", "OnlineGames", "OnlineRoom"};
     return kNames[static_cast<int>(s)];
 }
 
@@ -60,6 +61,11 @@ inline bool is_career_screen(Screen s) {
 // The two pages of the performance shop.
 inline bool is_performance_shop(Screen s) {
     return s == Screen::UgShop || s == Screen::UgBrand;
+}
+
+// The two pages of the performance parts outside the career.
+inline bool is_tuning(Screen s) {
+    return s == Screen::Tuning || s == Screen::TuningBrand;
 }
 
 inline bool is_online_screen(Screen s) {

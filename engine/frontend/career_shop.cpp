@@ -10,10 +10,6 @@
 #include "game/career.h"
 
 namespace nfsu::frontend {
-namespace {
-constexpr uint32_t kNeedsLevel1 = 0xe82e5ffb;  // "You must install level 1 upgrade before ..."
-constexpr uint32_t kNeedsLevel2 = 0xe82e5ffc;  // the same for level 2 before level 3
-}  // namespace
 
 int CareerShop::path() const {
     return kTuningPath[row_];
@@ -62,7 +58,7 @@ std::optional<uint32_t> CareerShop::refusal() const {
         case Purchase::NoMoney:
             return refusal_text::kTooExpensive;
         case Purchase::LevelMissing:
-            return level_ == 3 ? kNeedsLevel2 : kNeedsLevel1;
+            return level_ == 3 ? refusal_text::kNeedsLevel2 : refusal_text::kNeedsLevel1;
         case Purchase::Bought:
         case Purchase::Installed:
         case Purchase::Locked:

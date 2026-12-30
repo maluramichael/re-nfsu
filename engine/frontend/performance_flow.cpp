@@ -2,6 +2,7 @@
 // speed and handling stand for on each screen (performance_bars.h, docs/module-garage.md "Performance bars").
 #include <algorithm>
 #include <string>
+#include <utility>
 
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
@@ -37,6 +38,7 @@ UpgradeSpec FrontEndFlow::shown_upgrades() const {
 int FrontEndFlow::shown_brake_level() const {
     // The shop previews the brake disc of the level looked at (PreviewPhysicsUpgrade 0x5046d0).
     if (is_performance_shop(screen_) && career_.shop().path() == kBrakePath) return career_.shop().level();
+    if (is_tuning(screen_) && tuning_.path() == kBrakePath) return tuning_.level();
     return shown_upgrades().level[size_t(kBrakePath)];
 }
 
@@ -48,11 +50,14 @@ void FrontEndFlow::show_performance() {
 
     const UpgradeSpec installed = shown_upgrades();
     const CarPerformance now = ratings_->performance(name, installed);
-    if (is_performance_shop(screen_)) {
+    if (is_performance_shop(screen_) || is_tuning(screen_)) {
         // Our list of the paths is one page for two of the original: the bars of the garage show the car as it is,
         // their markers and the fields at the top the level looked at. The brand page has the bars with the markers.
         UpgradeSpec looked_at = installed;
-        looked_at.level[size_t(career_.shop().path())] = career_.shop().level();
+        if (is_tuning(screen_))
+            looked_at.level[size_t(tuning_.path())] = tuning_.level();
+        else
+            looked_at.level[size_t(career_.shop().path())] = career_.shop().level();
         const CarPerformance preview = ratings_->performance(name, looked_at);
         show_garage_bars(*background_, now, &preview);
         show_named(*background_, "Stats", !stats_page);  // message 0x2401cd38
@@ -64,37 +69,108 @@ void FrontEndFlow::show_performance() {
     if (stats_page) show_stat_fields(*player_, now);
 }
 
-// MU_PerformanceStats.fng: per row the name of the path from the package and its level, the chosen row is marked.
 void FrontEndFlow::show_tuning() {
-    for (const char* n : {"INSTALLED", "OWNED", "NOT_OWNED"}) hide_prefixed(*player_, n);
-    for (int i = 0; i < 9; ++i) {
-        const int o = object(("Upgrade_" + std::to_string(i + 1)).c_str());
-        if (o < 0) continue;
-        if (!tuning_labels_ready_)
-            tuning_labels_[size_t(i)] =
-                object_text(player_->package().objects[size_t(o)], player_->state(size_t(o)), &language_);
-        const int level = levels_[size_t(kTuningPath[i])];
-        player_->set_text(o, (i == tuning_row_ ? u"> " : u"") + tuning_labels_[size_t(i)]);
-        // Fields Upgrade_<level>_<row> (0 = S, 4 = U of the Junkman): only the one of the fitted level shows.
-        for (int l = 0; l <= 4; ++l)
-            player_->set_visible(object(("Upgrade_" + std::to_string(l) + "_" + std::to_string(i + 1)).c_str()),
-                                 l == level);
+    if (screen_ == Screen::TuningBrand) {
+        tuning_.brands().show(*player_, language_);
+        if (middle_) tuning_.brands().show_arrows(*middle_);
+        return;
     }
-    tuning_labels_ready_ = true;
+    tuning_.show(*player_, levels_);
     show_car();
 }
 
-// The next level in this direction that the page has.
-void FrontEndFlow::change_level(int step) {
-    if (step == 0) return;
-    const int path = kTuningPath[tuning_row_];
-    int& fitted = levels_[size_t(path)];
-    for (int level = fitted + step; level >= 0 && level <= kUpgradeLevels; level += step) {
-        if (!garage_.offers_upgrade(path, level)) continue;
-        fitted = level;
-        break;
+// Up and down choose the path, left and right look at the next level in this direction that the page has.
+void FrontEndFlow::move_tuning(int dx, int dy) {
+    if (screen_ == Screen::TuningBrand) {
+        tuning_.brands().move(dx + dy);
+    } else if (dy != 0) {
+        tuning_.move_row(dy, levels_);
+    } else if (dx != 0) {
+        for (int level = tuning_.level() + dx; level >= 0 && level <= kUpgradeLevels; level += dx) {
+            if (!garage_.offers_upgrade(tuning_.path(), level)) continue;
+            tuning_.look_at(tuning_.row(), level);
+            break;
+        }
     }
     show_tuning();
+}
+
+// As in the career, but nothing is paid: a level leads to its brands and they to the question, stock at once to the
+// question (Speed.exe 1.4, 0x50b2d0, 0x50bb70). true: key C in the car list opened the page and the level is fitted, so
+// it goes on with this car.
+bool FrontEndFlow::accept_tuning() {
+    if (screen_ == Screen::Tuning) {
+        const Career* c = career_.career();
+        const bool fitted = tuning_.level() == levels_[size_t(tuning_.path())];
+        if (garage_.is_open()) {
+            if (const auto refusal = tuning_.refusal(levels_, c && c->finished())) {
+                open_notice(*refusal, kOkLabel);
+                return false;
+            }
+        } else if (fitted) {
+            return true;
+        }
+        tuning_.brands().open(packages_for(career_.part_packages(), tuning_.path(), tuning_.level()));
+        if (!tuning_.brands().brands().empty()) {
+            show(Screen::TuningBrand);
+            return false;
+        }
+    }
+    open_question(Question::PerformancePart, text_of(question_text::kInstallPart));
+    if (dialog_) dialog_->set_focus(find_named(*dialog_, "button1"));
+    return false;
+}
+
+// The brand of a turbo stays with the car and picks its sound (0x50be93). Unlike a purchase in the career it opens no
+// decals. Stock keeps the brand of the last turbo.
+void FrontEndFlow::fit_part() {
+    if (!is_tuning(screen_)) {
+        career_.take_part(language_, garage_.part_database().get());
+        show(Screen::UgShop);
+        return;
+    }
+    levels_[size_t(tuning_.path())] = tuning_.level();
+    const int brand = tuning_.brands().brand();
+    if (Career* c = career_.career(); c && tuning_.path() == kTurboPath && brand != 0) {
+        c->garage().turbo_brands[car()] = brand;
+        save_ = true;
+    }
+    show(Screen::Tuning);
+}
+
+// The row and the level of the field Upgrade_<level>_<row> under the pointer.
+static std::optional<std::pair<int, int>> part_field(const MenuMouse& mouse, const PackagePlayer& page) {
+    for (int row = 0; row < 9; ++row)
+        for (int level = 0; level <= kUpgradeLevels; ++level)
+            if (mouse.in_rect(page, "Upgrade_" + std::to_string(level) + "_" + std::to_string(row + 1)))
+                return std::pair(row, level);
+    return std::nullopt;
+}
+
+// Nine paths with a field per level (our own page, career_shop.h): a click looks at that level, one on the level that
+// is already chosen takes it. The original covers the whole page with "mouse_over_select".
+std::optional<MenuKey> FrontEndFlow::point_parts(const MenuMouse& mouse) {
+    const auto field = mouse.clicked() ? part_field(mouse, *player_) : std::nullopt;
+    if (!field) return std::nullopt;
+    const auto [row, level] = *field;
+    if (screen_ == Screen::UgShop) {
+        if (career_.shop().row() == row && career_.shop().level() == level) return MenuKey::Accept;
+        career_.look_at_part(row, level);
+        career_.move(screen_, 0, 0, *player_, background_.get(), language_);
+        cue_speech(kTuning);
+    } else {
+        const int path = kTuningPath[row];
+        if (tuning_.row() == row && tuning_.level() == level) {
+            // Without a garage Accept on the fitted level goes on to the tracks, that is no matter of a click.
+            const bool goes_on = !garage_.is_open() && level == levels_[size_t(path)];
+            return goes_on ? std::nullopt : std::optional(MenuKey::Accept);
+        }
+        if (!garage_.offers_upgrade(path, level)) return std::nullopt;
+        tuning_.look_at(row, level);
+        show_tuning();
+    }
+    sounds_.push_back(UiSound::Right);
+    return std::nullopt;
 }
 
 }  // namespace nfsu::frontend

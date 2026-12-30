@@ -1,5 +1,6 @@
-// The brands of the performance shop: reader of the packages (assets/part_packages.h), the page between level and
-// purchase (frontend/brand_page.h) and the brand of the turbo in the career, which picks its sound.
+// The brands of the performance parts: reader of the packages (assets/part_packages.h), the page between level and
+// purchase (frontend/brand_page.h), in the career and outside it, and the brand of the turbo, which picks its sound.
+#include <set>
 #include <string>
 #include <vector>
 
@@ -57,12 +58,29 @@ void open_shop(FrontEndFlow& flow, int path) {
     for (int i = 0; i < 9 && flow.career_screens().shop().path() != path; ++i) press(flow, {MenuKey::Down});
 }
 
-std::string turbo_bank(const Career& c) {
+std::string turbo_bank(int level, int brand) {
     audio::RaceCarSound car;
-    car.turbo_level = c.levels()[kTurboPath];
-    car.turbo_brand = audio::fitted_turbo_brand(car.turbo_level, c.turbo_brand());
+    car.turbo_level = level;
+    car.turbo_brand = audio::fitted_turbo_brand(level, brand);
     const std::string path = audio::race_sound_paths("game", car)[static_cast<size_t>(audio::Bank::Turbo)];
     return path.substr(path.find("TURBO_"));
+}
+
+std::string turbo_bank(const Career& c) {
+    return turbo_bank(c.levels()[kTurboPath], c.turbo_brand());
+}
+
+std::string question(const FrontEndFlow& flow) {
+    return flow.dialog() ? text(*flow.dialog(), flow.language(), "message_blurb") : std::string();
+}
+
+// From the main menu to the performance page of the first car in CUSTOMIZE RIDE, on the turbo.
+void open_customize_ride_turbo(FrontEndFlow& flow) {
+    flow.update(3000);
+    const int customize = find_named(flow.player(), "Customize");
+    for (int i = 0; i < 8 && flow.player().focus() != customize; ++i) press(flow, {MenuKey::Down});
+    press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Right, MenuKey::Accept});
+    press(flow, {MenuKey::Down, MenuKey::Down, MenuKey::Down, MenuKey::Down});
 }
 
 }  // namespace
@@ -158,6 +176,108 @@ NFSU_TEST_DATA(brand_page) {
     check(flow.screen() == Screen::UgShop && shop.path() == kTurboPath && shop.level() == 2, "Back keeps the level");
     press(flow, {MenuKey::Back});
     check(flow.screen() == Screen::Garage && flow.take_save_request(), "the purchase is saved on leaving");
+}
+
+NFSU_TEST(brand_ride_save) {
+    Career a({});
+    a.garage().turbo_brands["MIATA"] = 46;
+    Career b({});
+    check(b.load(a.save()) && b.garage().turbo_brands == a.garage().turbo_brands && !b.garage().empty(),
+          "the brand of a car in CUSTOMIZE RIDE survives saving and loading");
+    b.new_game("CIVIC", 1, 0);
+    check(b.garage().turbo_brands.count("MIATA") == 1, "a new career keeps it");
+    check(b.load(Career({}).save()) && b.garage().turbo_brands.empty(), "a save without the line has none");
+    Career broken({});
+    broken.garage().turbo_brands["MIATA"] = 1000;
+    check(!b.load(broken.save()), "a number that is no brand is refused");
+}
+
+// Outside the career the same page asks only whether to install, takes no money and opens no decals (Speed.exe 1.4,
+// 0x50bb70, 0x50be63).
+NFSU_TEST_DATA(brand_page_customize_ride) {
+    Career c = rich_career(game_dir);
+    check(c.buy_upgrade(kTurboPath, 1, 46) == Purchase::Bought, "turbo level 1 bought in the career");
+    const float cash = c.cash();
+    const std::set<uint32_t> decals = c.garage().brands;
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    open_customize_ride_turbo(flow);
+    const std::string car = flow.shown_car();
+    press(flow, {MenuKey::Right, MenuKey::Right});
+    check(flow.screen() == Screen::Tuning && flow.levels()[kTurboPath] == 0, "a level is looked at, not fitted");
+    press(flow, {MenuKey::Accept});
+    check(flow.screen() == Screen::TuningBrand && flow.shown_car() == car, "a level leads to its brands");
+    if (flow.screen() != Screen::TuningBrand) return;
+    const auto shown = [&](const char* name) { return text(flow.player(), flow.language(), name); };
+    check(shown("PerformanceHeading") == "Brand Package 1" && shown("UpgradeBlurb").find("HKS USA") == 0, "HKS first");
+    press(flow, {MenuKey::Right});
+    check(shown("PerformanceHeading") == "Brand Package 2" && shown("UpgradeBlurb").find("GReddy") == 0, "then GReddy");
+    press(flow, {MenuKey::Accept});
+    check(flow.asking() && question(flow) == "Install this part now?", "asks only whether to install");
+    press(flow, {MenuKey::Right, MenuKey::Accept});
+    check(flow.screen() == Screen::TuningBrand && flow.levels()[kTurboPath] == 0, "Cancel fits nothing");
+    flow.take_save_request();
+    press(flow, {MenuKey::Accept, MenuKey::Accept});
+    check(flow.screen() == Screen::Tuning && flow.levels()[kTurboPath] == 1 && flow.ride_turbo_brand() == 20,
+          "OK fits the turbo of GReddy");
+    check(c.cash() == cash && c.garage().brands == decals && c.turbo_brand() == 46,
+          "no money, no decals, the career car keeps its own brand");
+    Career loaded = load_career(game_dir);
+    check(flow.take_save_request() && loaded.load(c.save()) && loaded.garage().turbo_brands[car] == 20,
+          "the save keeps the brand of the car");
+
+    press(flow, {MenuKey::Accept});
+    check(question(flow) == "That part is already installed.", "installed already: " + question(flow));
+    press(flow, {MenuKey::Accept, MenuKey::Left, MenuKey::Accept});
+    check(flow.asking() && flow.screen() == Screen::Tuning, "stock has no brands, only the question");
+    press(flow, {MenuKey::Accept});
+    check(flow.levels()[kTurboPath] == 0 && flow.ride_turbo_brand() == 20, "stock keeps the brand of the last turbo");
+    press(flow, {MenuKey::Right, MenuKey::Accept, MenuKey::Back});
+    check(flow.screen() == Screen::Tuning && flow.levels()[kTurboPath] == 0, "Back from the brands fits nothing");
+    press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Accept, MenuKey::Back});
+    check(flow.screen() == Screen::Garage && flow.ride_turbo_brand() == 22, "fitted with the first brand, the hub");
+    press(flow, {MenuKey::Customize});
+    check(flow.levels()[kTurboPath] == 0 && flow.ride_turbo_brand() == 0, "Change to stock forgets the brand");
+}
+
+// Before the finale only stock and the next level go in, also outside the career (0x50aac0).
+NFSU_TEST_DATA(brand_page_customize_ride_order) {
+    Career c = rich_career(game_dir);
+    for (int level = 1; level <= 2; ++level)
+        check(c.buy_upgrade(kTurboPath, level) == Purchase::Bought, "turbo level bought in the career");
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    open_customize_ride_turbo(flow);
+    press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Accept});
+    const std::string refusal = "You must install level 1 upgrade before^installing level 2 upgrade.";
+    check(flow.screen() == Screen::Tuning && question(flow) == refusal, "level 2 needs level 1: " + question(flow));
+    press(flow, {MenuKey::Accept, MenuKey::Left, MenuKey::Accept, MenuKey::Accept, MenuKey::Accept});
+    press(flow, {MenuKey::Right, MenuKey::Accept, MenuKey::Accept, MenuKey::Accept});
+    check(flow.levels()[kTurboPath] == 2, "one after the other");
+    press(flow, {MenuKey::Left, MenuKey::Accept});
+    check(flow.screen() == Screen::Tuning && question(flow) == refusal, "down only over stock: " + question(flow));
+    press(flow, {MenuKey::Accept, MenuKey::Left, MenuKey::Accept, MenuKey::Accept});
+    check(flow.levels()[kTurboPath] == 0, "stock always goes");
+}
+
+// Key C in the car list of the quick race: the brand goes into the race and picks the bank of the turbo.
+NFSU_TEST_DATA(brand_page_quick_race) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Customize});
+    press(flow, {MenuKey::Down, MenuKey::Down, MenuKey::Down, MenuKey::Down, MenuKey::Right, MenuKey::Accept});
+    check(flow.screen() == Screen::TuningBrand, "the brands of the turbo");
+    press(flow, {MenuKey::Right, MenuKey::Accept, MenuKey::Accept});
+    check(flow.screen() == Screen::Tuning && flow.levels()[kTurboPath] == 1, "fitted");
+    press(flow, {MenuKey::Accept});
+    check(flow.screen() == Screen::TrackSelect, "Accept on the fitted level goes on to the tracks");
+    press(flow, {MenuKey::Accept, MenuKey::Accept});
+    const auto race = flow.take_race_request();
+    check(race && race->turbo_brand == 20 && race->upgrades.level[kTurboPath] == 1, "the race gets the brand");
+    if (race)
+        check(turbo_bank(race->upgrades.level[kTurboPath], race->turbo_brand) == "TURBO_00A_MB.abk", "and its sound");
 }
 
 NFSU_TEST_DATA(brand_page_autopilot) {

@@ -172,6 +172,7 @@ NFSU_TEST_DATA(frontend_navigation) {
     flow.press(MenuKey::Customize);
     flow.press(MenuKey::Right);
     flow.press(MenuKey::Right);
+    for (int i = 0; i < 3; ++i) flow.press(MenuKey::Accept);  // level, brand, question
     check(flow.screen() == FrontEndFlow::Screen::Tuning && flow.levels()[2] == 2, "Tuning: Motor Stufe 2");
     flow.press(MenuKey::Back);
     flow.press(MenuKey::Accept);

@@ -363,7 +363,8 @@ GarageScreens::Result GarageScreens::extra() {
         enter(next);
         return Result::Changed;
     } else if (p.kind == Kind::Hub && !shop_->career_mode()) {
-        if (!shop_->installed().empty()) {
+        const bool had_brand = career_->garage().turbo_brands.erase(car()) > 0;  // 0x57d183
+        if (had_brand || !shop_->installed().empty()) {
             career_->garage().rides[car()].clear();
             changed();
         }

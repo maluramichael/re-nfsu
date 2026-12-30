@@ -214,10 +214,11 @@ NFSU_TEST_DATA(garage_customize_ride_performance) {
     c.win_event(113, 1);
     const float cash = c.cash();
     press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Right});
+    press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Accept});  // level, brand, question
     check(flow.levels()[kEnginePath] == 3 && c.cash() == cash, "after the finale every level, free");
     check(c.levels()[kEnginePath] == 0, "the career car stays as it is");
-    press(flow, {MenuKey::Accept});
-    check(flow.screen() == Screen::Garage && flow.levels()[kEnginePath] == 3, "Accept: the hub, the engine is fitted");
+    press(flow, {MenuKey::Back});
+    check(flow.screen() == Screen::Garage && flow.levels()[kEnginePath] == 3, "Back: the hub, the engine is fitted");
     press(flow, {MenuKey::Customize});
     check(flow.levels()[kEnginePath] == 0, "Change to stock takes the performance parts off too");
 }

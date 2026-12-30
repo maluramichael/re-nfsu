@@ -32,7 +32,7 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 
 | Seite | Paket | Einträge |
 |---|---|---|
-| Knoten | `MU_Garage.fng` | Visual, Performance (führt auf die Übersicht der Leistungsteile, in der Karriere von dort zu den [Marken](#brands-of-a-performance-part); [in CUSTOMIZE RIDE](#performance-in-customize-ride)), Trade In (nur Karriere, "Trading the career car") |
+| Knoten | `MU_Garage.fng` | Visual, Performance (führt auf die Übersicht der Leistungsteile, von dort zu den [Marken](#brands-of-a-performance-part); [in CUSTOMIZE RIDE](#performance-in-customize-ride)), Trade In (nur Karriere, "Trading the career car") |
 | Visual | `MU_GaragePartsChooseVisual.fng` | Body, Rims, Accessories, Paint, Decals, Vinyl |
 | Karosserie | `MU_GaragePartsCategoryVisual.fng` | Frontstoßstange, Heckstoßstange, Schweller, Spoiler, Haube, Dachhutze |
 | Zubehör | `MU_GarageAccessoriesCategory.fng` | Neon, Scheinwerfer, Rückleuchten, Endrohr, Scheibentönung |
@@ -182,11 +182,13 @@ NFS-6962. `MU_GaragePerformanceBrand.fng` comes between the level and the purcha
 | Owned level that is not installed | goes over the page again, costs nothing, the brand is written anew | 0x50b2d0, 0x50ab00 |
 | Installed level, too expensive, level below missing | no page, only a message, see below | 0x50b2d0 |
 | Stock | "Install this part now?", then installed without a brand, the brand of the last turbo stays | 0x50b2d0 |
-| Outside the career | the same page, only the question whether to install, the brand counts as well | 0x50be82 |
+| Outside the career | the same page, only "Install this part now?", no price. The brand counts for the sound as well, but opens no decals | 0x50bb70, 0x50be63, 0x50be93 |
+| Order outside the career | before the finale only stock and the level above the fitted one go in. For every other level the message names a missing level, also on the way down from 3 to 1: that way leads over stock. After the finale every level goes in | 0x50b3dc, 0x50aac0 |
+| "Change to stock" | forgets the brand | 0x57d183, 0x4ac807 |
 
-The brand of a turbo picks its sound ([module-audio.md](module-audio.md)). There is one per car, not one per level. The save keeps it in the optional line `turbobrand`.
+The brand of a turbo picks its sound ([module-audio.md](module-audio.md)). There is one per car, not one per level. The save keeps the one of the career car in the optional line `turbobrand`, those of the cars in CUSTOMIZE RIDE in `rideturbobrand <car> <number>` (`Garage::turbo_brands`). A turbo that nobody chose a brand for sounds like the first one, HKS.
 
-Different from the original: the quick race and CUSTOMIZE RIDE have no such page, their levels are set in the overview.
+Outside the career (NFS-7650) `FrontEndFlow::accept_tuning` opens the page, from CUSTOMIZE RIDE and from key C in the car list. Left and right only look at a level (`engine/frontend/tuning_page.*`), Accept leads over the brands to the question. Different from the original **(A)**: behind key C every level is there, in any order, and Accept on the fitted level goes on to the tracks.
 
 ## Order of the levels
 
@@ -232,7 +234,7 @@ NFS-7649. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 | Nothing is paid | 0x50ab90 |
 | "Change to stock" takes the performance parts off as well | 0x4acb90, 0x4ac7fa |
 
-The rebuild opens the overview that key C has in the car list, held to these levels as long as the garage is open. Left and right fit a level at once, without the question of the original **(A)**. Different from the original: the levels belong to all cars of the quick race together and are not saved, there every car keeps its own (0x5047db). A level set with key C stays on the car even if the garage does not list it.
+The rebuild opens the overview that key C has in the car list, held to these levels as long as the garage is open. Accept leads to the [brands](#brands-of-a-performance-part). Different from the original: the levels belong to all cars of the quick race together and are not saved, there every car keeps its own (0x5047db). A level set with key C stays on the car even if the garage does not list it.
 
 ## Nicht nachgebaut
 

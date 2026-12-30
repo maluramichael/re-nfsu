@@ -28,7 +28,7 @@ void FrontEndFlow::show_garage_name() {
         for (const MenuCar& c : cars_)
             if (c.name == shown_car()) name = c.label;
     // Split screen: the plate says which player is choosing, and what.
-    if (split_ && (screen_ == Screen::CarSelect || screen_ == Screen::Tuning) && !cars_.empty()) {
+    if (split_ && (screen_ == Screen::CarSelect || is_tuning(screen_)) && !cars_.empty()) {
         const std::string& car_name = cars_[car_index_].label;
         set_named_text(*background_, "PlayerName_P1",
                        text_of(kPlayerLabel[first_car_ ? 1 : 0]) + u": " + widen(car_name));
@@ -113,8 +113,12 @@ UpgradeSpec FrontEndFlow::ride_upgrades() const {
 }
 
 int FrontEndFlow::ride_turbo_brand() const {
-    const Career* c = car_kind() == MenuCarKind::Career ? career_.career() : nullptr;
-    return c ? c->turbo_brand() : 0;
+    const Career* c = career_.career();
+    if (!c) return 0;
+    if (car_kind() == MenuCarKind::Career) return c->turbo_brand();
+    if (car_kind() != MenuCarKind::Customizable) return 0;
+    const auto chosen = c->garage().turbo_brands.find(car());
+    return chosen != c->garage().turbo_brands.end() ? chosen->second : 0;
 }
 
 // The lists of the car selection (0x4bc170), of CUSTOMIZE RIDE (0x4c66d0) and of the first career car (0x4c42d0) leave

@@ -17,7 +17,6 @@
 #include "frontend/feng_hash.h"
 #include "frontend/feng_renderer.h"
 #include "frontend/feng_text.h"
-#include "frontend/tuning_rows.h"
 #include "game/career.h"
 #include "game/magazine_cover.h"
 #include "game/magazines.h"
@@ -31,7 +30,6 @@ constexpr const char* kTrackSelect = "MU_QuickRaceTrackSelect.fng";
 constexpr const char* kBrowserBack = "MU_HorizontalBrowserBack.fng";
 constexpr const char* kRaceOptions = "MU_QuickRaceOptions_PC.fng";
 constexpr const char* kCarSelect = "MU_QuickRaceCarSelect.fng";
-constexpr const char* kTuning = "MU_PerformanceStats.fng";
 constexpr const char* kPartBrand = "MU_GaragePerformanceBrand.fng";
 constexpr const char* kGarageMain = "GarageMain.fng";
 constexpr const char* kUgMenu = "MU_UG_UndergroundMenu.fng";
@@ -56,7 +54,6 @@ constexpr const char* kLoadSave = "PC_LoadSave.fng";
 constexpr const char* kQuestion = "GenericDialog.fng";
 constexpr const char* kNotice = "GenericOKDialog.fng";
 
-constexpr uint32_t kOkLabel = 0x639;              // "OK"
 constexpr uint32_t kContinueLabel = 0xde02cf84;   // "CONTINUE"
 constexpr uint32_t kDeleteQuestion = 0x2c8ec31d;  // "Are you sure you want to delete^the profile named %s?"
 constexpr uint32_t kLogOutQuestion = 0xea9cda09;  // "Warning! This will log you out of the game! ..."
@@ -233,6 +230,12 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
     }
 }
 
+// The bar with the two arrows behind a row of pictures.
+static std::unique_ptr<PackagePlayer> browser_bar(const std::vector<FengPackage>& packages) {
+    const FengPackage* bar = find_package(packages, kBrowserBack);
+    return bar ? std::make_unique<PackagePlayer>(*bar) : nullptr;
+}
+
 void FrontEndFlow::show(Screen screen) {
     // A unique part comes before everything else after a race (0x4ab670).
     if (screen == Screen::UgMenu && open_reward()) screen = Screen::UgReward;
@@ -246,6 +249,7 @@ void FrontEndFlow::show(Screen screen) {
                        : screen == Screen::UgBriefing     ? kUgBriefing
                        : screen == Screen::UgShop         ? kTuning
                        : screen == Screen::UgBrand        ? kPartBrand
+                       : screen == Screen::TuningBrand    ? kPartBrand
                        : screen == Screen::UgRank         ? kUgRank
                        : screen == Screen::UgStats        ? kUgStats
                        : screen == Screen::UgExplained    ? kUgExplained
@@ -328,13 +332,11 @@ void FrontEndFlow::show(Screen screen) {
     else if (screen == Screen::Garage) {
         setup_garage_back();
         // Leiste unter jeder Garagenseite außer der Lackwahl, die ihre eigene mitbringt (0x504be0, 0x505780).
-        const FengPackage* bar = find_package(packages_, kBrowserBack);
-        if (bar && !garage_.own_bar()) middle_ = std::make_unique<PackagePlayer>(*bar);
+        if (!garage_.own_bar()) middle_ = browser_bar(packages_);
         garage_.show(*player_, middle_.get(), background_.get(), language_);
     } else if (screen == Screen::UgReward) {
         setup_garage_back();
-        if (const FengPackage* bar = find_package(packages_, kBrowserBack))
-            middle_ = std::make_unique<PackagePlayer>(*bar);
+        middle_ = browser_bar(packages_);
         garage_.show_frame(middle_.get(), background_.get(), language_);
         if (middle_) {  // the mark beside the picture: "U" (state 4 of 0x4f9b70)
             const int mark = find_named(*middle_, "UpgradeLevelIcon");
@@ -345,16 +347,24 @@ void FrontEndFlow::show(Screen screen) {
     } else if (is_career_screen(screen)) {
         if (is_performance_shop(screen)) setup_garage_back();
         if (screen == Screen::UgBrand) {
-            if (const FengPackage* bar = find_package(packages_, kBrowserBack))
-                middle_ = std::make_unique<PackagePlayer>(*bar);
+            middle_ = browser_bar(packages_);
             garage_.show_frame(middle_.get(), background_.get(), language_);
         }
         career_.setup(screen, *player_, background_.get(), language_);
         if (screen == Screen::UgBrand && middle_) career_.brands().show_arrows(*middle_);
         show_map_track();
         open_career_dialog();
-    } else
-        setup_garage_back(), show_tuning();
+    } else {
+        setup_garage_back();
+        if (screen == Screen::TuningBrand) {
+            middle_ = browser_bar(packages_);
+            garage_.show_frame(middle_.get(), background_.get(), language_);
+        } else {
+            if (!is_tuning(from)) tuning_.move_row(0, levels_);
+            tuning_.open(*player_, language_);
+        }
+        show_tuning();
+    }
     update_bar();
     cue_speech(name);
     // Wartet ein Magazin, kommt es vor dem Knotenpunkt (0x4ab640); eine Meldung (Finale) hat Vorrang.
@@ -417,7 +427,7 @@ void FrontEndFlow::reset_career_state() {
     request_.reset();
     car_index_ = 0;
     levels_ = {};
-    tuning_row_ = 0;
+    tuning_ = {};
     mode_ = RaceMode::Circuit;
     track_entries_.clear();
     track_index_ = 0;
@@ -524,8 +534,7 @@ void FrontEndFlow::press_dialog(MenuKey key) {
             quit_ = true;
             break;
         case Question::PerformancePart:
-            career_.take_part(language_, garage_.part_database().get());
-            show(Screen::UgShop);
+            fit_part();
             break;
         case Question::Reward:
             take_reward();
@@ -993,10 +1002,8 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
-            if (garage_.is_open()) {  // CUSTOMIZE RIDE: the levels are fitted already
-                show(Screen::Garage);
-                break;
-            }
+        case Screen::TuningBrand:
+            if (is_tuning(screen_) && !accept_tuning()) break;
             if (split_ && !first_car_) {  // now player 2 chooses, from a stock car
                 first_car_ = SecondCar{car(), ride_upgrades(), ride_parts(), ride_turbo_brand()};
                 first_levels_ = std::exchange(levels_, {});
@@ -1112,11 +1119,8 @@ void FrontEndFlow::press(MenuKey key) {
             } else if (screen_ == Screen::UgChooseCar || screen_ == Screen::CarSelect ||
                        screen_ == Screen::RideSelect) {
                 step_car(dx);
-            } else if (screen_ == Screen::Tuning) {
-                if (dy != 0)
-                    tuning_row_ = (tuning_row_ + 9 + dy) % 9, show_tuning();
-                else
-                    change_level(dx);
+            } else if (is_tuning(screen_)) {
+                move_tuning(dx, dy);
             } else if (screen_ == Screen::UgRank) {
                 if (dx != 0) rank_.move(dx, *player_);
             } else if (screen_ == Screen::UgStats) {
@@ -1157,7 +1161,7 @@ void FrontEndFlow::press(MenuKey key) {
             // Knöpfe ohne Accept-Antwort im Paket (Mode_N) und die Streckenwahl ohne Knopf: der
             // Bildschirmcode reagiert auf die Taste selbst (wie Screen_MU_QuickRaceModeSelect 0x4b7a94).
             if (!handled && screen_ == before) {
-                if (screen_ == Screen::CarSelect || screen_ == Screen::Tuning || screen_ == Screen::UgMap ||
+                if (screen_ == Screen::CarSelect || is_tuning(screen_) || screen_ == Screen::UgMap ||
                     is_performance_shop(screen_) || screen_ == Screen::RideSelect || screen_ == Screen::Garage ||
                     screen_ == Screen::UgChooseCar || screen_ == Screen::UgMagazine)
                     on_accept(0);
@@ -1209,6 +1213,8 @@ void FrontEndFlow::press(MenuKey key) {
                 show(Screen::CarSelect);
             } else if (screen_ == Screen::CarSelect)
                 show(online_car_ ? Screen::OnlineMenu : Screen::ModeSelect);
+            else if (screen_ == Screen::TuningBrand)
+                show(Screen::Tuning);
             else if (screen_ == Screen::Tuning)
                 show(garage_.is_open() ? Screen::Garage : Screen::CarSelect);
             else if (screen_ == Screen::Garage)
@@ -1284,35 +1290,6 @@ std::optional<MenuKey> FrontEndFlow::point_buttons(const MenuMouse& mouse) {
     return mouse.clicked() ? std::optional(MenuKey::Accept) : std::nullopt;
 }
 
-// Nine paths with a field per level (our own page, career_shop.h): a click looks at that level, one on the level that
-// is already chosen takes it. The original covers the whole page with "mouse_over_select".
-void FrontEndFlow::point_parts(const MenuMouse& mouse) {
-    if (!mouse.clicked()) return;
-    const bool shop = screen_ == Screen::UgShop;
-    for (int row = 0; row < 9; ++row) {
-        for (int level = 0; level <= 3; ++level) {
-            if (!mouse.in_rect(*player_, "Upgrade_" + std::to_string(level) + "_" + std::to_string(row + 1))) continue;
-            int& tuned = levels_[size_t(kTuningPath[row])];
-            const bool chosen = shop ? career_.shop().row() == row && career_.shop().level() == level
-                                     : tuning_row_ == row && tuned == level;
-            if (shop && chosen) {
-                press(MenuKey::Accept);
-            } else if (shop) {
-                career_.look_at_part(row, level);
-                career_.move(screen_, 0, 0, *player_, background_.get(), language_);
-                cue_speech(kTuning);
-            } else {
-                if (!garage_.offers_upgrade(kTuningPath[row], level)) return;
-                tuning_row_ = row;
-                tuned = level;
-                show_tuning();
-            }
-            if (!chosen) sounds_.push_back(UiSound::Right);
-            return;
-        }
-    }
-}
-
 static std::optional<MenuKey> point_reward(const MenuMouse& mouse, const PackagePlayer& page,
                                            const RewardScreens& reward) {
     if (!mouse.clicked()) return std::nullopt;
@@ -1348,8 +1325,7 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         }
         case Screen::Tuning:
         case Screen::UgShop:
-            point_parts(mouse);
-            return std::nullopt;
+            return point_parts(mouse);
         case Screen::RaceOptions:
             return point_race_options(mouse);
         case Screen::TrackSelect:
@@ -1358,6 +1334,7 @@ std::optional<MenuKey> FrontEndFlow::point_screen(const MenuMouse& mouse) {
         case Screen::UgChooseCar:
         case Screen::UgMap:
         case Screen::UgBrand:
+        case Screen::TuningBrand:
         case Screen::UgRank:
         case Screen::UgStats:
             if (!mouse.clicked()) return std::nullopt;
