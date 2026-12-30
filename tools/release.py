@@ -2,7 +2,8 @@
 
     uv run --no-project python -I tools/release.py 0.3.0 [--dry-run]
 
-.github/workflows/build.yml does the rest: it builds the setup from exactly that commit and makes the GitHub release.
+--dry-run tags nothing; on Windows it builds the setup and the portable zip of this version in .local/bin.
+.github/workflows/build.yml does the rest: it builds the setup and the portable zip from exactly that commit and makes the GitHub release.
 Text of the release: tools/release-notes.md, without it GitHub writes one from the commits.
 """
 from __future__ import annotations
@@ -13,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import machine
 from machine import REPO, git, run
 
 
@@ -35,11 +37,14 @@ def main() -> None:
     if not github:
         sys.exit("origin has no push address on GitHub")
     if o.dry_run:
+        if machine.WINDOWS:
+            run(sys.executable, "-I", REPO / "tools/build_setup.py", "--version", o.version, "--portable",
+                failure="tools/build_setup.py failed")
         print(f"dry run: would put {tag} on {head[:7]} and push it to origin ({github[1]})")
         return
     run("git", "tag", "-a", tag, "-m", f"re-nfsu {o.version}")
     run("git", "push", "origin", tag, failure=f"tag {tag} not pushed")
-    print(f"tag {tag} pushed, GitHub now builds the setup and makes the release:")
+    print(f"tag {tag} pushed, GitHub now builds the downloads and makes the release:")
     print(f"  gh run list -R {github[1]} --workflow build.yml --limit 1")
     print(f"  https://github.com/{github[1]}/releases/tag/{tag}")
 

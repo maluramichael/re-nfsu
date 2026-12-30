@@ -21,6 +21,10 @@ Still: `re-nfsu-setup.exe /S /game <ordner> [/desktop] [/force]` und `/S /uninst
 
 Der Code 2 (unbekannte Fassung ohne `/force`) kommt nicht vor. `/force` wird angenommen, damit Aufrufe wie bei den anderen re-Projekten laufen, und hat keine Wirkung.
 
+## Portable zip
+
+`re-nfsu-<version>-portable.zip` holds the files of the setup in one folder, `re-nfsu/`, plus a `README.txt`: no installer, no registry entry, no admin rights. Settings, saves and log lie beside the program. `tools/build_setup.py --portable` packs it (the list is `PORTABLE` there), the workflow attaches it to every release, and `tools/release.py <version> --dry-run` builds it locally.
+
 ## Pflichtdateien
 
 Alles, was ein Start ohne weitere Schalter wirklich öffnet: Menü und ein Rennen auf Strecke 1001 mit dem RX7.

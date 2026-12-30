@@ -1,4 +1,4 @@
-# Baut Engine und Setup bei jedem Push und hängt das Setup als Artefakt an, dazu das Archiv für Linux; ein Tag v* legt
+# Baut Engine und Setup bei jedem Push und hängt Setup und portables Zip als Artefakte an, dazu das Archiv für Linux; ein Tag v* legt
 # ein GitHub-Release mit beiden an. Ohne Push nach master: gh workflow run build --ref <branch>.
 # Vorlage: re-playbook/templates/.github/workflows/build.yml (HANDBUCH.md Abschnitt 13).
 # Im Projekt nur den Block env anpassen. Lokal baut tools/build_setup.py dasselbe, Tags setzt tools/release.py.
@@ -86,7 +86,7 @@ jobs:
         shell: pwsh
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
-          python -I tools/build_setup.py --version $version
+          python -I tools/build_setup.py --version $version --portable
           if ($LASTEXITCODE -ne 0) { throw "tools/build_setup.py fehlgeschlagen" }
 
       # Setup samt eingebetteter PEs: x86, höchstens 5.1, nur Importe, die XP SP3 exportiert (HANDBUCH.md Abschnitt 1).
@@ -101,6 +101,12 @@ jobs:
         with:
           name: ${{ env.PROJECT }}-setup
           path: .local/bin/${{ env.PROJECT }}-setup.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PROJECT }}-portable
+          path: .local/bin/${{ env.PROJECT }}-*-portable.zip
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
@@ -128,7 +134,7 @@ jobs:
           path: .local/bin/${{ env.PROJECT }}-linux-x86_64.tar.gz
           if-no-files-found: error
 
-  # Only a tag, and only when both downloads are there.
+  # Only a tag, and only when all downloads are there.
   release:
     if: github.ref_type == 'tag'
     needs: [build, linux]
@@ -146,6 +152,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f tools/release-notes.md ]; then set -- --notes-file tools/release-notes.md; else set -- --generate-notes; fi
-          # LICENSE and NOTICE lie beside the downloads (and are inside both, card 3637).
-          gh release create "$GITHUB_REF_NAME" ".local/bin/$PROJECT-setup.exe" ".local/bin/$PROJECT-linux-x86_64.tar.gz" \
+          # LICENSE and NOTICE lie beside the downloads (and are inside all, card 3637).
+          gh release create "$GITHUB_REF_NAME" ".local/bin/$PROJECT-setup.exe" ".local/bin/$PROJECT-${GITHUB_REF_NAME#v}-portable.zip" \
+            ".local/bin/$PROJECT-linux-x86_64.tar.gz" \
             LICENSE NOTICE --title "$PROJECT ${GITHUB_REF_NAME#v}" "$@"

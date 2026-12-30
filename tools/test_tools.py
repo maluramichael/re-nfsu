@@ -1,4 +1,4 @@
-"""uv run --no-project python -I tools/test_tools.py      the logic of build, check, check_names, check_recomp, check_unused_parameters, gallery_saves, linux_package, machine, progress, sauber, shots and test"""
+"""uv run --no-project python -I tools/test_tools.py      the logic of build, build_setup, check, check_names, check_recomp, check_unused_parameters, gallery_saves, linux_package, machine, progress, sauber, shots and test"""
 import contextlib
 import importlib.util
 import io
@@ -10,11 +10,13 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
+import build_setup
 import check
 import check_names
 import check_recomp
@@ -207,6 +209,24 @@ class LinuxPackage(unittest.TestCase):
         self.assertEqual(len(self.started("SDL video: no display", "1", False, False)), 2)
         self.assertEqual(self.started("Renderer: opengl", "0", True, True), [])
         self.assertEqual(self.started("Renderer: opengl", "139", False, True), ["the game drew no race"])
+
+
+class PortableZip(unittest.TestCase):
+    def test_holds_the_files_of_the_setup_and_repeats_byte_for_byte(self):
+        with tempfile.TemporaryDirectory() as name:
+            repo = Path(name)
+            with self.assertRaisesRegex(SystemExit, "nfsu.exe"):
+                build_setup.portable("1.0.0", repo)
+            for source, _ in build_setup.PORTABLE:
+                (repo / source).parent.mkdir(parents=True, exist_ok=True)
+                (repo / source).write_text(source)
+            archive = build_setup.portable("1.0.0", repo)
+            first = archive.read_bytes()
+            with mock.patch("time.time", return_value=time.time() + 5000):
+                self.assertEqual(build_setup.portable("1.0.0", repo).read_bytes(), first)
+            with zipfile.ZipFile(archive) as zipped:
+                self.assertEqual(zipped.namelist(), ["re-nfsu/" + n for n in (
+                    "nfsu.exe", "re-nfsu-launcher.exe", "LICENSE.txt", "NOTICE.txt", "README.txt")])
 
 
 class Recomp(unittest.TestCase):

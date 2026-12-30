@@ -54,6 +54,10 @@ re-nfsu is a from-scratch engine for Need for Speed Underground (PC, 2003). You 
 
 Network games connect copies of the same version only.
 
+## Portable
+
+No installer wanted? Unpack `re-nfsu-<version>-portable.zip` into a folder you can write to, start `re-nfsu-launcher.exe` and choose the folder of your copy of the game. Settings and saves stay in that folder, to remove it delete the folder.
+
 ## Not there yet
 
 The loading screen with tips, the splash screen, cheat codes and a number of smaller menu and garage details. The full list is in [progress.md](https://github.com/maluramichael/re-nfsu/blob/master/docs/progress.md). Tried with automated runs, not yet by people: online play between two computers, split screen with two real controllers, and force feedback on a real wheel. The Linux programs were only tried with software rendering in containers, not on a real desktop or a Steam Deck. The Windows version is built for XP SP3, this state has not been run on XP hardware. The files are not signed.

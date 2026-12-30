@@ -117,6 +117,8 @@ The pictures are from the engine itself and show data of the original game.
 2. Pick the folder of your installed Need for Speed Underground. The setup only reads it.
 3. Start "re-nfsu" from the start menu and press Play.
 
+Without an installer: unpack `re-nfsu-<version>-portable.zip` from the same page into a folder you can write to, start `re-nfsu-launcher.exe`, choose the game folder and press Play. Settings and saves stay in that folder. It comes with the releases after 0.6.0.
+
 **Linux** (64-bit PC; not yet tried on a Steam Deck)
 
 1. Download `re-nfsu-linux-x86_64.tar.gz` from the [latest release](https://github.com/maluramichael/re-nfsu/releases/latest) and unpack it.
