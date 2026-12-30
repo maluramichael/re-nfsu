@@ -52,9 +52,9 @@ std::string shown_rows(const PackagePlayer& player) {
 }
 
 struct Expected {
-    const char* what;
+    const char* what = "";
     PausedRace race;
-    const char* rows;
+    const char* rows = "";
 };
 
 PausedRace race_of(const std::string& game_dir, const RaceSetup& setup) {
