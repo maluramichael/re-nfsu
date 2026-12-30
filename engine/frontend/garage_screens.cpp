@@ -82,6 +82,10 @@ const std::string& GarageScreens::rated_car() const {
     return shop_ && kind() == Kind::TradeStats && pages_.back().index == 0 ? shop_->car().name : car();
 }
 
+bool GarageScreens::offers_upgrade(int path, int level) const {
+    return !shop_ || career_->finished() || career_->upgrade_bought(path, level);
+}
+
 const char* GarageScreens::package() const {
     switch (kind()) {
         case Kind::Hub:
@@ -151,11 +155,10 @@ std::vector<GarageScreens::Entry> GarageScreens::entries() const {
     switch (kind()) {
         case Kind::Hub:
             page(kVisual, "BROWSER_VISUAL", Kind::Visual);
-            if (shop_->career_mode()) {
-                page(kPerformance, "BROWSER_PERFORMANCE", Kind::Hub);
-                out.back().performance = true;
-                if (ratings_) page(kTradeIn, "BROWSER_TRADE_IN", Kind::Trade);
-            }
+            // In every mode and never locked (0x504dcb).
+            page(kPerformance, "BROWSER_PERFORMANCE", Kind::Hub);
+            out.back().performance = true;
+            if (shop_->career_mode() && ratings_) page(kTradeIn, "BROWSER_TRADE_IN", Kind::Trade);
             break;
         case Kind::Visual:
             page(kBody, "VISUAL_PART_BODY", Kind::Body);
@@ -359,10 +362,13 @@ GarageScreens::Result GarageScreens::extra() {
             next.picked[size_t(c)] = part_choice(shop_->installed(), vinyl_colour_slot(next.vinyl_layer, c));
         enter(next);
         return Result::Changed;
-    } else if (p.kind == Kind::Hub && !shop_->career_mode() && !shop_->installed().empty()) {
-        career_->garage().rides[car()].clear();
-        changed();
-        log_line("Garage: %s zurück auf Serie", car().c_str());
+    } else if (p.kind == Kind::Hub && !shop_->career_mode()) {
+        if (!shop_->installed().empty()) {
+            career_->garage().rides[car()].clear();
+            changed();
+        }
+        log_line("Garage: %s back to stock", car().c_str());
+        return Result::Stock;  // the performance parts go as well (0x4acb90, 0x4ac7fa)
     }
     return Result::Stay;
 }

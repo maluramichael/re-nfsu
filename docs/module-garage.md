@@ -32,7 +32,7 @@ Quellen: Caliko06-Klon (Commit `78f6fc3`), `docs/re/garage.md`, `docs/re/tuning.
 
 | Seite | Paket | Einträge |
 |---|---|---|
-| Knoten | `MU_Garage.fng` | Visual, Performance (nur Karriere, führt auf die Übersicht der Leistungsteile, von dort zu den [Marken](#brands-of-a-performance-part)), Trade In (nur Karriere, "Trading the career car") |
+| Knoten | `MU_Garage.fng` | Visual, Performance (führt auf die Übersicht der Leistungsteile, in der Karriere von dort zu den [Marken](#brands-of-a-performance-part); [in CUSTOMIZE RIDE](#performance-in-customize-ride)), Trade In (nur Karriere, "Trading the career car") |
 | Visual | `MU_GaragePartsChooseVisual.fng` | Body, Rims, Accessories, Paint, Decals, Vinyl |
 | Karosserie | `MU_GaragePartsCategoryVisual.fng` | Frontstoßstange, Heckstoßstange, Schweller, Spoiler, Haube, Dachhutze |
 | Zubehör | `MU_GarageAccessoriesCategory.fng` | Neon, Scheinwerfer, Rückleuchten, Endrohr, Scheibentönung |
@@ -220,14 +220,29 @@ The rebuild keeps the hashes in `Garage::brands` and in the optional line `brand
 
 `GENERA` (19) stands for TYC in the table of the program. No package has it and TYC is open anyway, so the rebuild leaves it out.
 
+## Performance in CUSTOMIZE RIDE
+
+NFS-7649. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the running original.
+
+| Rule | Source |
+|---|---|
+| The hub adds Visual and Performance in every mode, behind them two entries for presets outside the career, "Trade In" in the career | 0x504dc6, 0x504dfd, 0x504e02, 0x504eb6 |
+| The entry is never locked. The third argument of the call that adds it is the mark for something new in the bar at the bottom, and outside the career it is always off for Performance | 0x504d84, 0x5050d0, 0x5048e0 |
+| The page of a part lists stock and each level that was bought in the career. After the finale it lists all three. Other levels are missing, they do not stand there locked | 0x50a77e, 0x50ab00 |
+| Nothing is paid | 0x50ab90 |
+| "Change to stock" takes the performance parts off as well | 0x4acb90, 0x4ac7fa |
+
+The rebuild opens the overview that key C has in the car list, held to these levels as long as the garage is open. Left and right fit a level at once, without the question of the original **(A)**. Different from the original: the levels belong to all cars of the quick race together and are not saved, there every car keeps its own (0x5047db). A level set with key C stays on the car even if the garage does not list it.
+
 ## Nicht nachgebaut
 
 - Die erste Freischaltung liegt bei 5000 Style-Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
 - **Engine bay:** its part (slot 12) does not follow the tuning.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
 - **Wide body and all parts of level 4:** built, they come from TJ and Samantha ([frontend/reward-screens.md](frontend/reward-screens.md)).
-- CUSTOMIZE RIDE hat im Original am Knoten auch Performance und Presets (0x504be0); hier nur Visual, die Leistung wählt weiter die Übersicht der Autowahl (Taste C).
-- "Presets", der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
+- **Presets** at the hub of CUSTOMIZE RIDE: the original has two entries of that kind behind Performance (0x504e3a, 0x504e76).
+- Key C in the car list of the quick race opens the overview of the performance parts. In the original it opens the hub of CUSTOMIZE RIDE (0x4bd0c0).
+- Der Hinweis auf neu Freigeschaltetes und das Stufensymbol in der Leiste.
 
 ## Ends of the lists, and the way back
 

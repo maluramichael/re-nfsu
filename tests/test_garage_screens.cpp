@@ -1,7 +1,9 @@
 // Garage: Weg durch die Originalpakete ohne Grafik (frontend/garage_screens.h), Kauf mit Rückfrage und der
 // Zusammenbau jedes angebotenen Teils.
 #include <algorithm>
+#include <memory>
 #include <set>
+#include <stdexcept>
 #include <string>
 
 #include "assets/car_parts.h"
@@ -36,6 +38,8 @@ void press(FrontEndFlow& flow, std::initializer_list<MenuKey> keys) {
         flow.update(16);
     }
 }
+
+constexpr int kEnginePath = 2;  // UpgradeSpec
 
 // Texturen der sichtbaren Vorschaubilder ("thumb").
 void collect_thumbs(const PackagePlayer& p, std::set<uint32_t>& out) {
@@ -150,6 +154,9 @@ NFSU_TEST_DATA(garage_customize_ride) {
     const std::string car = flow.shown_car();
     press(flow, {MenuKey::Accept});
     check(flow.screen() == Screen::Garage && !flow.garage().career_mode(), "Garage ohne Preise");
+    press(flow, {MenuKey::Right});
+    check(flow.garage().index() == 1, "Performance stands beside Visual");
+    press(flow, {MenuKey::Left});
     // Visual -> Paint -> Base, eine Farbe weiter, einbauen.
     press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Accept, MenuKey::Accept,
                  MenuKey::Right});
@@ -175,6 +182,61 @@ NFSU_TEST_DATA(garage_customize_ride) {
     press(flow, {MenuKey::Accept, MenuKey::Accept, MenuKey::Accept, MenuKey::Accept, MenuKey::Accept});
     const auto race = flow.take_race_request();
     check(race && race->car == car && part_choice(race->parts, 30) == paint, "das Rennen bekommt die Teile");
+}
+
+// CUSTOMIZE RIDE, hub: Performance is there in every mode and never locked. Its page has stock and the levels bought in
+// the career, after the finale all of them, and costs nothing (Speed.exe 1.4, 0x504dcb, 0x50a77e, 0x50ab00).
+NFSU_TEST_DATA(garage_customize_ride_performance) {
+    Career c = load_career(game_dir);
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&c);
+    flow.update(3000);
+    const int customize = find_named(flow.player(), "Customize");
+    for (int i = 0; i < 8 && flow.player().focus() != customize; ++i) press(flow, {MenuKey::Down});
+    press(flow, {MenuKey::Accept});
+    const std::string car = flow.shown_car();
+    press(flow, {MenuKey::Accept, MenuKey::Right});
+    check(flow.screen() == Screen::Garage && flow.garage().index() == 1, "Performance is the second entry");
+    std::set<uint32_t> shown;
+    collect_thumbs(flow.player(), shown);
+    check(shown.count(feng_hash("BROWSER_PERFORMANCE")) == 1, "with its picture");
+    press(flow, {MenuKey::Right});
+    check(flow.garage().index() == 1, "and the last one, there is nothing to trade in");
+
+    press(flow, {MenuKey::Accept});
+    check(flow.screen() == Screen::Tuning && flow.shown_car() == car, "the performance page of the same car");
+    if (flow.screen() != Screen::Tuning) return;
+    press(flow, {MenuKey::Right});
+    check(flow.levels()[kEnginePath] == 0, "nothing bought: only stock");
+    press(flow, {MenuKey::Back});
+    check(flow.screen() == Screen::Garage && flow.garage().index() == 1, "Back: the hub, still on Performance");
+
+    c.win_event(113, 1);
+    const float cash = c.cash();
+    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Right, MenuKey::Right});
+    check(flow.levels()[kEnginePath] == 3 && c.cash() == cash, "after the finale every level, free");
+    check(c.levels()[kEnginePath] == 0, "the career car stays as it is");
+    press(flow, {MenuKey::Accept});
+    check(flow.screen() == Screen::Garage && flow.levels()[kEnginePath] == 3, "Accept: the hub, the engine is fitted");
+    press(flow, {MenuKey::Customize});
+    check(flow.levels()[kEnginePath] == 0, "Change to stock takes the performance parts off too");
+}
+
+// A level bought in the career is open in CUSTOMIZE RIDE, the next one is not.
+NFSU_TEST_DATA(garage_customize_ride_bought_levels) {
+    Career c = load_career(game_dir);
+    c.new_game("MIATA");
+    for (uint32_t id = 1; id <= 111; ++id)  // every level unlocked and money for it, but no finale
+        if (c.event(id)) c.start_event(id), c.win_event(id, 1);
+    const ChunkFile globalb = ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN"));
+    GarageScreens garage;
+    check(garage.offers_upgrade(kEnginePath, 3), "no garage open (key C in the car list): every level");
+    garage.set_data(std::make_shared<CarPartDatabase>(CarPartDatabase::load(globalb)), load_car_types(globalb));
+    constexpr bool kCareerMode = false;  // CUSTOMIZE RIDE
+    if (!garage.open(c, "MIATA", kCareerMode)) throw std::runtime_error("no garage for the MIATA");
+    check(garage.offers_upgrade(kEnginePath, 0) && !garage.offers_upgrade(kEnginePath, 1), "unlocked is not enough");
+    check(c.buy_upgrade(kEnginePath, 1) == Purchase::Bought, "engine level 1 bought");
+    check(garage.offers_upgrade(kEnginePath, 1) && !garage.offers_upgrade(kEnginePath, 2), "level 1 and no more");
 }
 
 // Jede Seite zeigt Symbole, die es in FrontB.lzc gibt.

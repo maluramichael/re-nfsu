@@ -35,7 +35,8 @@ public:
         Stay,         // neu zeichnen
         Changed,      // anderes Paket (package())
         Leave,        // Garage verlassen
-        Performance,  // Leistungsteile (nur Karriere)
+        Performance,  // the performance parts
+        Stock,        // CUSTOMIZE RIDE: the car lost all its parts
         Refused,      // locked entry
     };
     // Meldungsfenster: Rückfrage (Rücktaste = nein), Meldung mit OK oder Wahl zwischen zwei Knöpfen.
@@ -55,6 +56,9 @@ public:
     void close();
     bool is_open() const { return shop_ != nullptr; }
     bool career_mode() const { return shop_ && shop_->career_mode(); }
+    // CUSTOMIZE RIDE: the pages of the performance parts have stock and the levels bought in the career, after the
+    // finale all (Speed.exe 1.4, 0x50a77e, 0x50ab00). Without an open garage every level.
+    bool offers_upgrade(int path, int level) const;
 
     const char* package() const;
     // Seiten mit eigener unterer Leiste (Farbwahl, Vinylebenen).

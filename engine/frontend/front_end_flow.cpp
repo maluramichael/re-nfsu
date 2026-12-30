@@ -199,7 +199,11 @@ void FrontEndFlow::open_garage(const std::string& car, bool career_mode) {
 void FrontEndFlow::garage_result(GarageScreens::Result result) {
     switch (result) {
         case GarageScreens::Result::Performance:
-            show(Screen::UgShop);
+            show(garage_career_ ? Screen::UgShop : Screen::Tuning);
+            break;
+        case GarageScreens::Result::Stock:
+            levels_ = {};
+            garage_result(GarageScreens::Result::Stay);
             break;
         case GarageScreens::Result::Leave:
             show(garage_career_ ? Screen::UgMenu : Screen::RideSelect);
@@ -842,32 +846,6 @@ void FrontEndFlow::setup_garage_back() {
     show_garage_name();
 }
 
-// MU_PerformanceStats.fng: je Zeile der Pfadname aus dem Paket plus die Stufe; die gewählte Zeile ist gelb.
-void FrontEndFlow::show_tuning() {
-    for (const char* n : {"INSTALLED", "OWNED", "NOT_OWNED"}) hide_prefixed(*player_, n);
-    for (int i = 0; i < 9; ++i) {
-        const int o = object(("Upgrade_" + std::to_string(i + 1)).c_str());
-        if (o < 0) continue;
-        if (!tuning_labels_ready_)
-            tuning_labels_[size_t(i)] =
-                object_text(player_->package().objects[size_t(o)], player_->state(size_t(o)), &language_);
-        const int level = levels_[size_t(kTuningPath[i])];
-        player_->set_text(o, (i == tuning_row_ ? u"> " : u"") + tuning_labels_[size_t(i)]);
-        // Stufenfelder Upgrade_<Stufe>_<Zeile> (0 = S, 4 = U für Junkman): nur das der eingebauten Stufe zeigen.
-        for (int l = 0; l <= 4; ++l)
-            player_->set_visible(object(("Upgrade_" + std::to_string(l) + "_" + std::to_string(i + 1)).c_str()),
-                                 l == level);
-    }
-    tuning_labels_ready_ = true;
-    show_car();
-}
-
-void FrontEndFlow::change_level(int step) {
-    int& l = levels_[size_t(kTuningPath[tuning_row_])];
-    l = std::clamp(l + step, 0, 3);
-    show_tuning();
-}
-
 void FrontEndFlow::setup_mode_select() {
     // Kopfzeile "SPLIT-SCREEN" gilt nur für zwei Spieler ([0x777b4c] == 4, Caliko06 names_frontend.tsv).
     if (!split_) hide_prefixed(*player_, "splitscreenheader");
@@ -1015,6 +993,10 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
             break;
         case Screen::CarSelect:
         case Screen::Tuning:
+            if (garage_.is_open()) {  // CUSTOMIZE RIDE: the levels are fitted already
+                show(Screen::Garage);
+                break;
+            }
             if (split_ && !first_car_) {  // now player 2 chooses, from a stock car
                 first_car_ = SecondCar{car(), ride_upgrades(), ride_parts(), ride_turbo_brand()};
                 first_levels_ = std::exchange(levels_, {});
@@ -1228,7 +1210,7 @@ void FrontEndFlow::press(MenuKey key) {
             } else if (screen_ == Screen::CarSelect)
                 show(online_car_ ? Screen::OnlineMenu : Screen::ModeSelect);
             else if (screen_ == Screen::Tuning)
-                show(Screen::CarSelect);
+                show(garage_.is_open() ? Screen::Garage : Screen::CarSelect);
             else if (screen_ == Screen::Garage)
                 garage_result(garage_.back());
             else if (screen_ == Screen::RideSelect)
@@ -1320,6 +1302,7 @@ void FrontEndFlow::point_parts(const MenuMouse& mouse) {
                 career_.move(screen_, 0, 0, *player_, background_.get(), language_);
                 cue_speech(kTuning);
             } else {
+                if (!garage_.offers_upgrade(kTuningPath[row], level)) return;
                 tuning_row_ = row;
                 tuned = level;
                 show_tuning();
