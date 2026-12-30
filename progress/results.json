@@ -291,6 +291,7 @@
   "drag_career_pilot",
   "drag_crash_thresholds",
   "drag_engine_blows",
+  "drag_event_pedal_limit",
   "drag_hud_model",
   "drag_jump_is_no_fall",
   "drag_lane_change",
