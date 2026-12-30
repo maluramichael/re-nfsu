@@ -7,48 +7,55 @@
 
 re-nfsu is a from-scratch engine for Need for Speed Underground (PC, 2003). You need your own copy of the game.
 
-## New since 0.5.0
+## New since 0.6.0
 
-**Play together**
-- PLAY ONLINE: host or join a race for up to four players, from the list of the lobby server, on the LAN or by IP address. Circuit, sprint, lap knockout, drag and drift, with online reputation and its magazines. It connects copies of re-nfsu of the same version only, and these races have no computer opponents and no traffic.
-- Split screen for two players in Quick Race: circuit, sprint, drag and drift.
+**A livelier city**
+- Cones, signs, barrels and other street props fall over, fly and come back, with their own sounds
+- People at the start line move, and the crowd cheers at the finish after a won race
+- The start scene with camera cuts and rolling cars plays before the countdown (Enter skips it), and the computer's cars rev their engines
+- After a race the won or lost scene plays at the finish line
+- The freight train crosses 14th and Vine Construction and can wreck your car, the plane takes off at Terminal
 
-**Linux**
-- First Linux download for 64-bit PCs: `re-nfsu-linux-x86_64.tar.gz`, see the [manual](https://github.com/maluramichael/re-nfsu/blob/master/docs/manual.md#linux).
-
-**Career and menus**
-- Unique parts with the reward screens of TJ and Samantha, wide bodies and the garage movie
-- Trade your career car in the garage
-- Opponents get the car rating, blocking and safety race skills of their event
-- Movie subtitles, the drag and drift explainers, and the movies before events 7, 15 and 92
-- The menus work with the mouse alone, and Escape goes back instead of closing the game
-- Quick Race: track map with length and reverse, race options, several tracks in a row, free run, best time of every track
-- Save and load screen with eight save games per profile, trailers, EA Trax screen
-- Speech in the menus
-- The game plays in the language of your copy, another one can be picked in the launcher
-- Choose the gauges of the race display; split times, leaderboard views and drift milestones
+**Opponents and traffic**
+- Opponents drive on the racing lines of the original, with its speeds, pedals and steering
+- They pass, block, draft and back out like in the original, and react to crossing traffic, hits and accidents
+- Opponents in Quick Race are tuned to your car
+- Traffic follows the street rules and the junctions of the original
 
 **Driving**
-- Steering, contacts with cars and walls and the start line are closer to the original
-- Stability control and shift assist can be switched off
-- Vibration and force feedback
-- Rear view mirror
-- Traffic gives way at junctions and brakes before crests, drag opponents steer around walls, traffic and each other
+- Walls, car crashes and resets behave closer to the original: cars slide along walls and no longer tip over in a crash
+- Backing up with the wheel turned no longer stands the car on its nose
+- A totaled car in a drag race loses windows and mirrors, and the pause menu shows the damage
 
-**Picture and sound**
-- Optional enhanced look: smooth edges, sharper roads and reflections, shadows from your headlights (launcher, Picture page)
-- OpenGL renderer next to Direct3D 9
-- Street lamps light the cars, smoke and steam in the city, sparks and light streaks, brake discs, door lines of body kits
-- Engine sound mixed as in the original, sounds of road, turbo, exhaust, traffic and city
+**Sound**
+- Tyres, road, wind, turbo, landing, bottoming out, tunnels, passing objects and scraping along walls
+- Hits on walls, cars and the ground sound different by side and speed
+- A blown engine and a totaled car are heard in drag races
 
-**Also**
-- For testers: a teleporter (F10) to every career event and track
-- Broken game files end in an error message instead of a crash
+**Career, garage and menus**
+- The performance shop offers part brands (the turbo's brand picks its sound), and a level needs the one below it
+- A bought part unlocks the decals of its brands, each with its own colour
+- Ready-made cars and your career car are at the end of the car selection
+- Car lists, reputation stars and menu fades as in the original
+- Result times are written in the style of your language
+- The drift display shows the right total at any frame rate, with the original colours
 
-Thanks to shooter0106 and Viktor Sukhov for the OpenGL renderer, the Linux build and many fixes.
+**Play together**
+- Split screen: player 2 can change keys and controller, each half has speed blur, light trails and glow, and both share one track map
+- Online: games of another version are listed in red, a running race stays registered, a slow track load no longer drops a player, and the reputation gets its track bonus
+- After a network race the host can send an anonymous match report. It is off by default.
+
+**Picture, display and extras**
+- Your own music: a folder of MP3s instead of the songs of the game, with title and artist
+- Road reflection and rear view mirror grow with the screen
+- Optional darker picture of the Xbox 360 (launcher, Picture page, Gamma)
+- Ctrl+F11 shows frames per second and, in a network race, the latency to each player
+- Fixes for the setup on deep folders and for the uninstaller, and for short key presses getting lost at low frame rates
+
+Network games connect copies of the same version only.
 
 ## Not there yet
 
-Moving spectators and street props you can knock over. Tried with automated runs, not yet by people: online play between two computers, split screen with two real controllers, and force feedback on a real wheel. The Linux programs were only tried with software rendering in containers, not on a real desktop or a Steam Deck. The Windows version is built for XP SP3, this state has not been run on XP hardware. The files are not signed.
+The loading screen with tips, the splash screen, cheat codes and a number of smaller menu and garage details. The full list is in [progress.md](https://github.com/maluramichael/re-nfsu/blob/master/docs/progress.md). Tried with automated runs, not yet by people: online play between two computers, split screen with two real controllers, and force feedback on a real wheel. The Linux programs were only tried with software rendering in containers, not on a real desktop or a Steam Deck. The Windows version is built for XP SP3, this state has not been run on XP hardware. The files are not signed.
 
 Need for Speed Underground is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
