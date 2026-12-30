@@ -31,9 +31,7 @@ bool is_wheel_kind(CarFx k) {
 }
 
 // Position lists of a car (car+0x62c, built by CarRenderInfo 0x56a130): 0 origin, 1 front axle, 2 rear axle, 3 left
-// side, 4 right side, 5..8 the wheels, 10 the exhaust markers. An effect spawns at every point of its list.
-constexpr int kExhaustList = 10;
-
+// side, 4 right side, 5..8 the wheels, kExhaustList. An effect spawns at every point of its list.
 Vec3 list_point(const CarFxInput& car, int list) {
     auto middle = [&](int a, int b) { return (car.wheels[size_t(a)].centre + car.wheels[size_t(b)].centre) * 0.5f; };
     switch (list) {

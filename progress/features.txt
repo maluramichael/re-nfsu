@@ -27,8 +27,7 @@ Graphics | Brake discs, hood and spoiler paint, door lines of body kits | car_br
 Graphics | Detail levels of the original graphics page | -
 Graphics | Car shadow grows and fades in a jump | car_render_shadow_height
 Graphics | Car lights and particles in the wet road and the paint reflection | effects_reflected_car_lights,effects_cube_map_lamps,world_reflection_view_rules
-# NFS-7660
-Graphics | Car lights: none on broken lamps, none below 4 pixels, own flames hidden from inside | -
+Graphics | Car lights: none on lamps tried on in the garage, none below 4 pixels, own flames hidden from inside | garage_tried_lamps,effects_small_cars_without_lights,effects_flames_from_inside
 # NFS-7665
 Graphics | Nitrous blow-off | -
 Display | Any resolution, integer scale with 10 % and 25 % rules | display_scale_table,viewport_ui_rect

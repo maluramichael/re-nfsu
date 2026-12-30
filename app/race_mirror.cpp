@@ -42,7 +42,7 @@ void RaceSession::draw_mirror(GfxDevice* d3d, const CarScene& scene) {
     cars.projection = view.projection;
     view.draw_cars = [&](GfxDevice* d) { draw_cars(d, cars, CarPass::Mirror, 0); };
     city_->draw(d3d, textures_, view);
-    views_[0].fx->draw_overlays(view.view, view.projection, view.viewport_width);
+    views_[0].fx->draw_overlays(view.view, view.projection, view.viewport_width, {0, true});
     mirror_.finish(d3d, textures_);
 }
 

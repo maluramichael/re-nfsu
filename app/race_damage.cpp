@@ -34,6 +34,15 @@ const char* glass_effect(BreakablePart part) {
 
 }  // namespace
 
+fx::BrokenLamps RaceSession::broken_lamps(const DamageStages& damage) {
+    fx::BrokenLamps lamps;
+    lamps.head_left = damage.lost(BreakablePart::HeadlightLeft);
+    lamps.head_right = damage.lost(BreakablePart::HeadlightRight);
+    lamps.tail_left = damage.lost(BreakablePart::BrakelightLeft);
+    lamps.tail_right = damage.lost(BreakablePart::BrakelightRight);
+    return lamps;
+}
+
 void RaceSession::update_damage() {
     for (size_t k = 0; k < damage_.size(); ++k) {
         CarDamage& damage = damage_[k];

@@ -150,6 +150,7 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
     CityView view = city_view_of(player, region);
     const Mat4 car = shown_vehicle(player).world_matrix();
     view.headlight_car = &car;
+    const std::optional<size_t> inside = drives_from_inside(player) ? std::optional(player) : std::nullopt;
 
     CarScene scene;
     scene.view = view.view;
@@ -174,8 +175,7 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
         draw_cars(d, mirror, CarPass::Reflection, player);
     };
     view.draw_reflected_flares = [&] {
-        fx.draw_reflected_flares(view.view, view.projection, region.w, sim_->collision(),
-                                 drives_from_inside(player) ? std::optional(player) : std::nullopt);
+        fx.draw_reflected_flares(view.view, view.projection, region.w, sim_->collision(), inside);
     };
     view.draw_cars = [&](GfxDevice* d) {
         fx.after_world(scene.projection.m[2][1]);
@@ -188,7 +188,7 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
         draw_view(player, region);  // ohne Sonderkamera, also ohne zweite Prüfung
         return;
     }
-    fx.draw_overlays(view.view, view.projection, region.w);
+    fx.draw_overlays(view.view, view.projection, region.w, {inside});
     fx.end_scene();
 
     if (walls_) walls_->draw(d3d, {view.view, view.projection, view.eye, 120.0f});

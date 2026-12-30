@@ -19,6 +19,9 @@
 
 namespace nfsu::fx {
 
+// Position list of a car with its exhaust markers (car+0x62c, CarRenderInfo 0x56a130).
+constexpr int kExhaustList = 10;
+
 struct ParticleEmitterDef {
     std::string name;           // +0x180 (64 Byte), z. B. "XETT_RoadSk_SmkA"
     std::string texture_name;   // +0x1c0

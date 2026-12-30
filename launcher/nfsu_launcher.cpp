@@ -176,6 +176,10 @@ void declare_driving(re::launcher::Model& model) {
     preset(game_key(model.add("game", Kind::Check, "drag_damage", "Damage (drag)")).with_words("on", "off"))
         .with_help("Off: the windows stay whole when a car is totaled. The race ends all the same.")
         .in_group("Driving");
+    preset(game_key(model.add("game", Kind::Check, "drag_dark_lamps", "Broken lamps go dark (drag)"))
+               .with_words("on", "off"))
+        .with_help("In the original the smashed lamps of a totaled car glow on.")
+        .in_group("Driving");
     preset(
         game_key(model.add("game", Kind::Check, "vibration", "Vibration and force feedback")).with_words("on", "off"))
         .with_help("A pad shakes, a wheel pushes back: rough road, puddles, crashes.")

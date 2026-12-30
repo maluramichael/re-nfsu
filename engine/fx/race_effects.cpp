@@ -37,6 +37,11 @@ FlareView flare_view(const Mat4& view, const Mat4& projection, float viewport_wi
     return fv;
 }
 
+// Number of a car in the particle system, where 0 means no car.
+int owner_number(size_t index) {
+    return static_cast<int>(index) + 1;
+}
+
 // 0x56dbba: with fewer wheels on the ground a car light is mirrored at the ground below it.
 constexpr int kWheelsForOwnPlane = 3;
 
@@ -119,7 +124,7 @@ void RaceEffects::add_car(size_t index, const std::string& car, const std::vecto
 CarFxInput RaceEffects::car_input(size_t index, const EffectsCar& c, Vec3 eye) const {
     const Vehicle& v = *c.vehicle;
     CarFxInput in;
-    in.id = int(index) + 1;
+    in.id = owner_number(index);
     in.world = v.world_matrix();
     in.velocity = v.velocity();
     in.speed = v.speed();
@@ -263,18 +268,26 @@ void RaceEffects::flare_layer(const std::function<void()>& draw_flares) {
         draw_flares();
 }
 
-void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width) {
+void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width,
+                                const Onlooker& onlooker) {
     const Mat4 view_proj = view * projection;
     const Vec3 right{view.m[0][0], view.m[1][0], view.m[2][0]};
     const Vec3 up{view.m[0][1], view.m[1][1], view.m[2][1]};
     if (options_.particles) {
-        system_.build_into(right, up, particle_batches_);
+        const FlameView flames{onlooker.inside ? owner_number(*onlooker.inside) : 0, onlooker.mirror};
+        system_.build_into(right, up, flames, particle_batches_);
         renderer_->draw_particles(device_, particle_batches_, view_proj);
     }
 
     flare_quads_ = 0;
-    if (options_.flares) draw_flares(flare_view(view, projection, viewport_width), view_proj);
+    if (options_.flares) draw_flares(flare_view(view, projection, viewport_width), view_proj, onlooker.inside);
     if (streaks_on()) post_.add_light_streaks();
+}
+
+// 0x570c20 and 0x56d96d
+bool RaceEffects::shows_lights(size_t index, const FlareView& view, std::optional<size_t> inside) const {
+    const Vehicle* car = cars_[index].vehicle;
+    return car && inside != index && car_lights_in_reach(view, car->position(), options_.split_screen);
 }
 
 void RaceEffects::draw_reflected_flares(const Mat4& view, const Mat4& projection, float viewport_width,
@@ -284,9 +297,10 @@ void RaceEffects::draw_reflected_flares(const Mat4& view, const Mat4& projection
     fv.mode = 2;
     flare_quads_scratch_.clear();
     for (size_t i = 0; i < cars_.size() && i < markers_.size(); ++i) {
+        if (!shows_lights(i, fv, hidden)) continue;
         const Vehicle* car = cars_[i].vehicle;
-        if (!car || hidden == i) continue;
         for (const CarLightMarker& m : markers_[i].lights) {
+            if (cars_[i].broken.has(m.hash)) continue;
             const float intensity = car_light_intensity(m.type, cars_[i].brake, cars_[i].traffic);
             build_flare(mirror_car_light(m, car->world_matrix(), intensity, mirror_ground(*car, m, ground)), fv,
                         flare_quads_scratch_);
@@ -295,12 +309,13 @@ void RaceEffects::draw_reflected_flares(const Mat4& view, const Mat4& projection
     renderer_->draw_flares(device_, flare_quads_scratch_, view * projection);
 }
 
-void RaceEffects::draw_flares(const FlareView& view, const Mat4& view_proj) {
+void RaceEffects::draw_flares(const FlareView& view, const Mat4& view_proj, std::optional<size_t> inside) {
     flare_quads_scratch_.clear();
     for (size_t i = 0; i < cars_.size() && i < markers_.size(); ++i) {
-        if (!cars_[i].vehicle) continue;
+        if (!shows_lights(i, view, inside)) continue;
         const Mat4 world = cars_[i].vehicle->world_matrix();
         for (const CarLightMarker& m : markers_[i].lights) {
+            if (cars_[i].broken.has(m.hash)) continue;
             const float intensity = car_light_intensity(m.type, cars_[i].brake, cars_[i].traffic);
             build_flare(place_car_light(m, world, intensity), view, flare_quads_scratch_);
         }

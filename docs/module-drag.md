@@ -58,6 +58,8 @@ Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_sh
   check against walls (+7).
 - **Track line** is an option, off as in the original: `drag_track_line`. Place, the plain thin line and the markers are
   our own: the player left of it, the others right of it, by their progress from start to finish.
+- **Broken lamps go dark** (`drag_dark_lamps`): own addition, off by default. The lamps of a totaled car glow on in the
+  original ([module-effects.md](module-effects.md)).
 - **Damage** (`drag_damage`): the pause menu keeps Shift Assist and Stability Control above the row, the original has only
   "Damage" there. That it is on by default is a guess, the start value was not found.
 - **Hitze** bleibt über ein Zurücksetzen erhalten (im Spiel offen). Beim Zurücksetzen kommt das Auto auf seine Spur.

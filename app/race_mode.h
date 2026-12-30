@@ -73,6 +73,7 @@ private:
     void start_net_race();
     float update_net_race(const VehicleControls& controls, float dt);
     float step_race(float dt);
+    static fx::BrokenLamps broken_lamps(const DamageStages& damage);
     void update_damage();            // of the cars in a drag race, race_damage.cpp
     void update_feedback(float dt);  // wheel and pad of each player, race_feedback.cpp
     void update_status(float dt);

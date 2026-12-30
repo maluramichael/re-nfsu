@@ -346,19 +346,25 @@ void ParticleSystem::update(float dt) {
     }
 }
 
-std::vector<ParticleBatch> ParticleSystem::build(Vec3 camera_right, Vec3 camera_up) const {
+bool FlameView::hides(const ParticleEmitterDef& def, int owner) const {
+    if (owner == 0 || def.position_kind != kExhaustList) return false;
+    return mirror || owner == inside_owner;
+}
+
+std::vector<ParticleBatch> ParticleSystem::build(Vec3 camera_right, Vec3 camera_up, const FlameView& flames) const {
     std::vector<ParticleBatch> out;
-    build_into(camera_right, camera_up, out);
+    build_into(camera_right, camera_up, flames, out);
     return out;
 }
 
-void ParticleSystem::build_into(Vec3 camera_right, Vec3 camera_up, std::vector<ParticleBatch>& out) const {
+void ParticleSystem::build_into(Vec3 camera_right, Vec3 camera_up, const FlameView& flames,
+                                std::vector<ParticleBatch>& out) const {
     for (ParticleBatch& b : out) b.vertices.clear();
     size_t used = 0;
     for (const Group& g : groups_) {
         if (!g.active || g.particles.empty()) continue;
         const ParticleEmitterDef* d = g.def;
-        if (d->key == kNeverDrawn) continue;
+        if (d->key == kNeverDrawn || flames.hides(*d, g.owner)) continue;
         const bool merge = used > 0 && out[used - 1].def && out[used - 1].def->texture_hash == d->texture_hash;
         if (!merge && used == out.size()) out.emplace_back();
         ParticleBatch& batch = out[merge ? used - 1 : used];

@@ -60,6 +60,14 @@ struct ParticleBatch {
     std::vector<ParticleVertex> vertices;  // 4 je Partikel, Dreiecke (0,1,2), (0,2,3)
 };
 
+// Which exhaust flames a view leaves out (0x404286..0x4042ac): in the rear view mirror all, else those of the car the
+// camera is in (camera+0x280, hood and bumper view).
+struct FlameView {
+    int inside_owner = 0;  // owner number of that car, 0 = the camera is outside
+    bool mirror = false;
+    bool hides(const ParticleEmitterDef& def, int owner) const;
+};
+
 class ParticleSystem {
 public:
     static constexpr size_t kMaxParticles = 1000;  // 0x402729 edi = 0x3e8
@@ -91,10 +99,10 @@ public:
 
     // Particles_DrawSystem 0x404110 ohne D3D: Ecken je Gruppe. right/up: Spalten 0 und 1 der Blickmatrix
     // (Kamera rechts und oben in Weltkoordinaten, 0x40416c..0x4041be).
-    std::vector<ParticleBatch> build(Vec3 camera_right, Vec3 camera_up) const;
+    std::vector<ParticleBatch> build(Vec3 camera_right, Vec3 camera_up, const FlameView& flames = {}) const;
     // Same as build, reusing the batch and vertex buffers in out across frames and merging adjacent
     // groups that share a texture into one batch.
-    void build_into(Vec3 camera_right, Vec3 camera_up, std::vector<ParticleBatch>& out) const;
+    void build_into(Vec3 camera_right, Vec3 camera_up, const FlameView& flames, std::vector<ParticleBatch>& out) const;
 
     size_t particle_count() const { return particle_count_; }
     size_t group_count() const;

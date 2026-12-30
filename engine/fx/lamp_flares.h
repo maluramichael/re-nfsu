@@ -96,6 +96,18 @@ struct CarLightMarker {
 float car_light_intensity(int type, float brake, bool traffic, bool lights_on = true);
 bool is_car_light(uint32_t marker_hash, int* type);
 
+// 0x545180 with the radius 3 m: about how many pixels a car takes in the picture. 0 = behind the camera.
+int car_size_in_pixels(const FlareView& view, Vec3 car);
+// 0x56d96d..0x56d991: a car below 4 pixels shows no lights. Split screen (0x736498 == 3) counts 0.7 of the size.
+bool car_lights_in_reach(const FlareView& view, Vec3 car, bool split_screen);
+
+// The head and tail lights of a car that are broken. The original knows no such rule, see "Broken lamps" in
+// docs/module-effects.md.
+struct BrokenLamps {
+    bool head_left = false, head_right = false, tail_left = false, tail_right = false;
+    bool has(uint32_t marker_hash) const;
+};
+
 // A light of a car in world coordinates. world: rows forward, left, up, position.
 FlareLight place_car_light(const CarLightMarker& marker, const Mat4& world, float intensity);
 // The same for the road reflection (mode 2). Without ground_z the light is mirrored at the plane of the car (0x56dbcb),

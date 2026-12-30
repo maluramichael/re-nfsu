@@ -43,6 +43,7 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 - Ausstoß 0x402d30 vollständig nachgebaut: Reichweite gegen drei Betrachter (+0x80), Startwert je Emitter aus dem globalen Xorshift, Menge = Zeit (Weltemitter) oder -Stärke (Autoeffekte, Restzeit danach 0), Schleife "solange Rest >= Abstand", Richtung als Kegel um die Hochachse (drei Zufallsdrehungen X, Y, Z um ±Streuung/2) oder Kurs 360° + Neigung, Ort im Quader +0x60/+0x70 durch die Emittermatrix, Startbild, Leben, Startwinkel, Tempo, Mitnahme der Emittergeschwindigkeit, Reihenfolge der Zufallszahlen wie im Disassemblat, Leben höchstens 60 s, Packen wie im Spiel (Leben * 1024, Tempo * 128, Richtung * 127), nächster Abstand 1/Rate (höchstens 240 s, bei Rate <= 0 0.1 s). Auf Grafikstufe 0/1 entsteht nur jeder zweite Partikel (0x4037c7, `low_detail`).
 - Gruppen wie im Spiel: Emitter und Träger bilden eine Gruppe; wechselt der Träger, entsteht eine neue (die Emitterlisten der Oberflächen sind für alle Autos gemeinsam, 0x734460). Pools 1000 Partikel, 400 Gruppen.
 - Bewegung 0x403a60: Leben in Ticks (dt * 1024, abgeschnitten), Atlasbild weiter alle 1024/Rate Ticks, je Achse quadratischer Widerstand gegen die Bewegung, Schwerkraft nur auf z, Ort mit der neuen Geschwindigkeit, Geschwindigkeit neu gepackt; Partikel mit `follow_owner` laufen mit dem Auto mit.
+- Exhaust flames by view (0x404286..0x4042ac, table 0x4049d4 by the position list of the definition): the car the camera is in (camera+0x280, hood and bumper view) shows none of list 10, the rear view mirror shows none of any car. The only definition with that list is XES_NOS_FlameA, for nitrous and backfire. The table has two more rules that never apply: lists 9, 11 and 26 have no definition, and lists 1, 5 and 6 need camera+0x284, which only the unused DriveCameraMover sets (0x48ac7b). `FlameView`.
 - Zeichnen 0x404110: Alter t = 1 - Leben / Leben der Definition, Farbe und Kantenlänge aus den fertigen Kurvenmatrizen +0x100/+0x140 mit (t³, t², t, 1), Kanäle auf 0..255, Alpha halbiert (world.efx verdoppelt), Alpha 0 wird übersprungen; Viereck aus Kamera rechts/oben mal halber Kante, uv aus dem Atlasbild; XETT_RoadSDr_SprayA wird nie gezeichnet (0x4041f0); Tiefe schreiben aus, Mischen an, Art aus dem Texturrecord (SMOKE_CS mischt mit Alpha, SFX_FIREB/XE_SPARKSA addieren).
 
 ### Autoeffekte (0x4286a0, 0x569a00, 0x465830)
@@ -57,6 +58,11 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 - Lagen 0x6f3ef8 (9 Stück), Typen 0x6f4150 (10), Texturen 0x6f3ee8 = HEADLIGHTFLAREINNER, HEADLIGHTFLAREOUTER, HEADLIGHTGLOW (GLOBALB, alle drei additiv).
 - Je Lage (am Disassemblat 0x5443f0 nachgerechnet): x = min(1, f^Exponent * Stärke), Größe a = a0 + (a1 - a0) x, halbe Kante a * clamp(z/F, kmin, kmax) * 1.5 (0x6b633c, ohne im Spiegelmodus), Mitte um den Zug zum Auge versetzt, Farbe c0 + (c1 - c0) x mit Alpha mal Ausblendung, Kanäle höchstens 255, Ecken oben links beginnend im Uhrzeigersinn mit uv (0,0) (1,0) (1,1) (0,1).
 - Autolichter: Marker LEFT/RIGHT_HEADLIGHT (+0x7a5bcf69) Typ 0 (Stern + Ring), LEFT/RIGHT_BRAKELIGHT (+0xa2a2fc7c) Typ 1 (rot) wie 0x56cc40; Stärken 1.0 / 0.7, beim Bremsen 1 (0x6b5d9c..0x6b5db0).
+- When a car shows no lights (0x56d8d0, 0x570d00, read in the disassembly, NFS-7660):
+  - The car is too small: 0x545180 takes a ball of 3 m around it, size = 3 * F / (distance - 3 m) pixels, from 1.5 m on 2 * F, and 0 when it is more than 3 m behind the camera. In split screen the size counts 0.7 (0x6b5e00). Below 4 there are no lights. At 1024 pixels of width the lights have faded out (200 m) before that, so the rule matters in small pictures.
+  - The camera is in the car (hood and bumper view, camera+0x280): its own lights are left out in every view (0x570c20).
+  - The garage tries on a lamp (0x56db4c): RideInfo+0x71c is the part on trial (set by 0x504450, cleared by 0x5044c4), +0x10 of it the slot. With a head light part (13) the head lights do not glow, with a tail light part (14) the tail lights. `FrontEndFlow::tried_part`.
+- **Broken lamps** glow on in the original. 0x56db4c was taken for a check of the damage, but it is the garage rule above. The list of lights of a car (+0x500) is only filled (0x56cc40), drawn (0x56dacf) and freed (0x56c20c), nothing switches a light off, and the damage state (car+0x868, +0xe0) is only read for windows, mirrors and plate (0x56ca8d, 0x56f4f3, 0x56f8b2). Own option `drag_dark_lamps`, off by default: lamps from damage stage 2 on are dark, like the mirrors that are gone then.
 - In the mirrored views (`RenderFrameMain` 0x409580, read in the disassembly, NFS-7659):
 
 | View | Street lamps | Car lights | Particles |
@@ -128,8 +134,6 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
 - Schäden (Arten 6..9, 14..28), the landing sound.
-- Das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).
-- Größenprüfung des Autos vor dem Schein (FUN_00545180 < 4 Pixel), Lichtzustand bei Schäden (0x56db4c).
 
 ## Prüfung (30.11.2026, Entwicklungsrechner)
 

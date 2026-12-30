@@ -168,7 +168,9 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     // Effekte: Lichter und Auspuffmarker je Auto. Die Straßenlampen zeichnet City (0x544f30 mit Sektionswahl
     // 0x544e90), deshalb hier kein set_track, sonst lägen sie doppelt im Bild.
     for (size_t p = 0; p < players_; ++p) {
-        views_[p].fx = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir);
+        fx::EffectsOptions effects;
+        effects.split_screen = split();
+        views_[p].fx = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir, effects);
         views_[p].fx->load_world_emitters(track_id_);
         for (size_t k = 0; k < sim_->racer_count(); ++k) views_[p].fx->add_car(k, sim_->racer(k).car, car_solids[k]);
     }
@@ -659,6 +661,7 @@ void RaceSession::collect_fx_cars() {
         c.vehicle = car_shown(k) ? &shown_vehicle(k) : nullptr;  // knocked out: no effects
         c.human = k < players_;
         c.brake = sim_->racer(k).last_controls.brake;
+        if (k < damage_.size() && ctx_.settings.options.drag_dark_lamps) c.broken = broken_lamps(damage_[k].shown());
         fx_cars_.push_back(c);
     }
     if (const Traffic* traffic = sim_->traffic())

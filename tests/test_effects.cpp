@@ -447,6 +447,56 @@ NFSU_TEST(effects_lamp_flares) {
           "Verkehr: Scheinwerfer mit LightsOnForDraw 1 (sonst 0), Rücklicht 0.85");
 }
 
+// 0x545180 and 0x56d96d: 3 * F / (distance - 3 m) pixels, none below 4.
+NFSU_TEST(effects_small_cars_without_lights) {
+    FlareView v;
+    v.forward = {1, 0, 0};
+    v.focal_pixels = 100;
+    check(car_size_in_pixels(v, {63, 0, 0}) == 5 && car_size_in_pixels(v, {4, 0, 0}) == 200, "size, limit when close");
+    check(car_size_in_pixels(v, {-3.5f, 0, 0}) == 0 && car_size_in_pixels(v, {-2.5f, 0, 0}) == 200,
+          "nothing from 3 m behind the camera on");
+    const bool split = true, whole = false;
+    check(car_lights_in_reach(v, {77, 0, 0}, whole) && !car_lights_in_reach(v, {79, 0, 0}, whole),
+          "4 pixels at 78 m with a focal length of 100");
+    check(car_lights_in_reach(v, {50, 0, 0}, split) && !car_lights_in_reach(v, {63, 0, 0}, split),
+          "split screen: 0.7 of the size");
+}
+
+// 0x404286..0x4042ac: the exhaust flames of the car the camera is in, and all of them in the mirror.
+NFSU_TEST_DATA(effects_flames_from_inside) {
+    const auto defs = load_particle_defs(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    ParticleSystem system;
+    system.set_viewers({Vec3{}});
+    CarEffects effects(defs, system);
+    for (int id : {1, 2}) {
+        CarFxInput car;
+        car.id = id;
+        car.nitro = true;
+        car.exhausts = {Mat4::identity()};
+        for (int i = 0; i < 30; ++i) effects.update(car, 1.0f / 60);
+    }
+    const auto flames = [&](const FlameView& view) {
+        size_t vertices = 0;
+        for (const ParticleBatch& b : system.build({1, 0, 0}, {0, 0, 1}, view)) vertices += b.vertices.size();
+        return vertices;
+    };
+    const size_t all = flames({}), first = flames({2, false}), second = flames({1, false});
+    check(all > 0 && first > 0 && second > 0 && first + second == all, "from inside only the own flames are gone");
+    check(flames({0, true}) == 0, "no flames in the rear view mirror");
+    ParticleEmitterDef smoke;
+    smoke.position_kind = 7;  // a rear wheel
+    check(!FlameView{1, true}.hides(smoke, 1), "tyre smoke stays");
+}
+
+// Own option: only the marker of the broken lamp is dark, the third brake light never breaks.
+NFSU_TEST(effects_broken_lamps) {
+    BrokenLamps lamps;
+    lamps.head_left = lamps.tail_right = true;
+    check(lamps.has(string_hash("LEFT_HEADLIGHT")) && !lamps.has(string_hash("RIGHT_HEADLIGHT")), "head lights");
+    check(lamps.has(string_hash("RIGHT_BRAKELIGHT")) && !lamps.has(string_hash("LEFT_BRAKELIGHT")), "tail lights");
+    check(!lamps.has(0xa2a2fc7cu), "third brake light");
+}
+
 NFSU_TEST(effects_reflected_car_lights) {
     // Brake light 2 m behind and 0.5 m above the middle of a car that stands 0.4 m above the road at z = 10.
     CarLightMarker marker;

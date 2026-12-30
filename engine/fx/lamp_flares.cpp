@@ -7,6 +7,11 @@ namespace {
 
 constexpr float kSizeScale = 1.5f;     // 0x6b633c, einziger Leser 0x5444a9
 constexpr float kChannelMax = 255.0f;  // 0x6f41a4
+constexpr float kCarRadius = 3.0f;     // 0x56d95f
+constexpr int kMinCarPixels = 4;       // 0x56d98e
+constexpr float kSplitSize = 0.7f;     // 0x6b5e00
+constexpr uint32_t kLeftHeadlight = 0x9db90133u, kRightHeadlight = 0xd09091c6u;
+constexpr uint32_t kLeftBrakelight = 0x31a66786u, kRightBrakelight = 0xbf700a79u;
 constexpr float kMirrorDepth = 10.0f;  // 0x6f3df4: Modus 2 streckt z der Kantenvektoren (0x5445a9)
 
 int ftol(float v) {
@@ -170,15 +175,43 @@ FlareLight mirror_car_light(const CarLightMarker& marker, const Mat4& world, flo
     return light;
 }
 
+int car_size_in_pixels(const FlareView& view, Vec3 car) {
+    const Vec3 to_car = car - view.eye;
+    if (dot(to_car, view.forward) < -kCarRadius) return 0;
+    const float distance = std::sqrt(dot(to_car, to_car)) - kCarRadius;
+    if (distance <= kCarRadius * 0.5f) return ftol(view.focal_pixels * 2.0f);
+    return ftol(view.focal_pixels / distance * kCarRadius);
+}
+
+bool car_lights_in_reach(const FlareView& view, Vec3 car, bool split_screen) {
+    const int size = car_size_in_pixels(view, car);
+    return (split_screen ? ftol(static_cast<float>(size) * kSplitSize) : size) >= kMinCarPixels;
+}
+
+bool BrokenLamps::has(uint32_t marker_hash) const {
+    switch (marker_hash) {
+        case kLeftHeadlight:
+            return head_left;
+        case kRightHeadlight:
+            return head_right;
+        case kLeftBrakelight:
+            return tail_left;
+        case kRightBrakelight:
+            return tail_right;
+        default:
+            return false;
+    }
+}
+
 bool is_car_light(uint32_t marker_hash, int* type) {
     switch (marker_hash) {
-        case 0x9db90133u:  // LEFT_HEADLIGHT
-        case 0xd09091c6u:  // RIGHT_HEADLIGHT
+        case kLeftHeadlight:
+        case kRightHeadlight:
         case 0x7a5bcf69u:  // dritter Scheinwerfer-Marker (Name nicht aufgelöst)
             *type = 0;
             return true;
-        case 0x31a66786u:  // LEFT_BRAKELIGHT
-        case 0xbf700a79u:  // RIGHT_BRAKELIGHT
+        case kLeftBrakelight:
+        case kRightBrakelight:
         case 0xa2a2fc7cu:  // dritter Bremslicht-Marker (Name nicht aufgelöst)
             *type = 1;
             return true;

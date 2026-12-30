@@ -38,6 +38,8 @@ struct GameOptions {
     // Car "Damage" in the pause menu of a drag race [0x78a336]: glass that breaks when a car is totaled. On by default
     // is a guess, the start value of the original was not found.
     bool drag_damage = true;
+    // Own addition: the smashed lamps of a totaled car stop glowing. In the original they glow on.
+    bool drag_dark_lamps = false;
     // Controller "Vibration": vibration of a pad and force feedback of a wheel.
     bool vibration = true;
     bool speed_in_mph = false;

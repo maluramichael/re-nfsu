@@ -41,6 +41,7 @@ struct EffectsOptions {
     bool particles = true;      // [0x700ea8], ab Stufe 1
     bool flares = true;         // [0x700ea0], immer 1
     bool light_streaks = true;  // [0x700e9c] LIGHTSTREAKS, nur Stufe 3 (0x409b70)
+    bool split_screen = false;  // [0x736498] == 3
     bool low_detail = false;    // [0x700eb0] < 2: jeder zweite Partikel fällt weg (Stufen 0 und 1)
     // Prüfschalter, nicht Original im Rennen: Marke "Sonderkamera aktiv" ([0x73654c]) dauerhaft setzen, damit
     // die Unschärfe auch im Stand mit t = 0.65 läuft (wie im Spiel bei Sprungkamera und Zonenvorschau).
@@ -54,6 +55,7 @@ struct EffectsCar {
     bool nitro = false;    // Nitro aktiv (fehlt in physics/vehicle, deshalb von außen)
     bool human = false;    // Spielerauto (Fehlzündung nur dort)
     bool traffic = false;  // Verkehrsauto (Typ 3): andere Lichtstärken (0x56d8d0)
+    BrokenLamps broken;    // these do not glow
 };
 
 // Light and exhaust markers of a car from <car_dir>/<car>/GEOMETRY.BIN, only of the solids in solid_hashes (the parts
@@ -64,6 +66,12 @@ struct CarMarkers {
 };
 CarMarkers load_car_markers(const std::string& car_dir, const std::string& car,
                             const std::vector<uint32_t>& solid_hashes);
+
+// Whose eyes a picture shows.
+struct Onlooker {
+    std::optional<size_t> inside;  // index of the car the camera is in (camera+0x280)
+    bool mirror = false;           // the rear view mirror
+};
 
 class RaceEffects {
 public:
@@ -100,7 +108,7 @@ public:
     void after_world(float horizon);
     // Draws flares (street lamps of the city, car lights): with light streaks into the trail target, else directly.
     void flare_layer(const std::function<void()>& draw_flares);
-    void draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width);
+    void draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width, const Onlooker& onlooker = {});
     // The car lights in the road reflection (0x570d00 with mode 2). The original draws no particles there and neither
     // of the two in the cube map of the car paint. hidden: index of the car the camera is in.
     void draw_reflected_flares(const Mat4& view, const Mat4& projection, float viewport_width,
@@ -115,7 +123,8 @@ public:
 private:
     CarFxInput car_input(size_t index, const EffectsCar& car, Vec3 eye) const;
     bool streaks_on() const { return scene_active_ && options_.light_streaks; }
-    void draw_flares(const FlareView& view, const Mat4& view_proj);
+    bool shows_lights(size_t index, const FlareView& view, std::optional<size_t> inside) const;
+    void draw_flares(const FlareView& view, const Mat4& view_proj, std::optional<size_t> inside);
     void log_status(float dt);  // jede Sekunde eine Zeile ins Log (Tempo, Unschärfe, Partikel, Schlupf, Schein)
 
     GfxDevice* device_;
