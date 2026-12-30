@@ -388,6 +388,8 @@
   "frontend_screenshots",
   "frontend_scripts",
   "frontend_song_chyron",
+  "frontend_splash_before_profiles",
+  "frontend_splash_waits",
   "frontend_textures",
   "frontend_track_table",
   "game_folder_real_installation",
