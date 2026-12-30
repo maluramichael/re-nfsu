@@ -90,7 +90,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen aus `INGAMEB.B
 | Car (0x4c1dc0) | Transmission (im Drag "Shift Assist"), Stability Control, in a drag race also Damage | all at once, `../module-dynamics.md`; see the notes on both below |
 | Controller (0x4c1e80) | Vibration | `vibration` ([module-input.md](../module-input.md)). Dazu "Controller Setup" (Ergänzung, siehe unten) |
 | Display (0x4c1ed0) | Gauges, Customize, Rearview Mirror, Track Map Modes | Tacho und Karte sofort. Customize: see below. Rearview Mirror: only with the bumper camera, at once (`../module-camera.md`) |
-| HUD (0x4c20e0) | Split Time, Position, Leader Board, Lap Info, Score | all at once |
+| HUD (0x4c2000) | up to five, by the kind of race: [below](#rows-of-hud-by-race-nfs-7646) | all at once |
 
 Die Schalter der Anzeige sind Bits in `Player+0x30`, gelesen an den Zeilen-Handlern: Gauges 0x40 (0x4bf4a0), Position 0x10 (0x4bfcb0), Lap Info 0x100 (0x4bfd90), Leader Board 0x200 (0x4bfe70), Split Time 0x4 mit Auswahl der Vergleichszeit (0x4bff40), Score 0x400 (0x4c00a0). Am Tacho-Bit hängen nach der Maske 0x42e620 auch Nitro, Driftanzeige und Motorhitze: "Gauges: Off" blendet im Drift und im Drag auch diese aus.
 
@@ -101,6 +101,27 @@ Neue Schlüssel in `nfsu.ini` (und damit Felder im Launcher): `hud_gauges`, `hud
 ### Bedienung
 
 Pfeile wählen, links und rechts ändern, Enter bestätigt, Rücktaste geht eine Ebene zurück. Escape und die belegte Pausetaste gehen auch eine Ebene zurück und setzen auf der Liste das Rennen fort. Auf der Liste selbst tut die Rücktaste nichts, weil sie im laufenden Rennen das Rennen verlässt. `-keys` wirkt jetzt auch im Rennen: `pause` hält an, die übrigen Menütasten gehen ins Pausemenü.
+
+### Rows of HUD by race (NFS-7646)
+
+Speed.exe 1.4, 0x4c2000 asks in this order and takes the first that fits. The rows always stand in the order of the table.
+
+| Race | Asked in 0x4c2000 | Rows from | Split Time | Position | Leader Board | Lap Info | Score |
+|---|---|---|---|---|---|---|---|
+| Drag | `[0x78a334]` or `[0x7361a0]` | 0x4c2190 | yes | yes | | | one player |
+| Drift | `[0x78a335]` or `[0x73619c]` | 0x4c20e0 | yes | yes | yes | yes | yes |
+| Free run on a circuit | race condition `[0x78a2fc]` 1, lap target `[0x78a30c]` 0, not online (`[0x78a358]` 0) | 0x4c2230 | yes | | | yes | |
+| Free run on a sprint track | the same; 0x4c2230 asks for bit 4 of TrackInfo +0x74 itself | 0x4c2230 | yes | | | | |
+| Sprint | bit 4 of TrackInfo +0x74 | 0x4c2390 | yes | yes | yes | | one player |
+| Race with a time limit on a circuit | `[0x78a300]` neither 0 nor 0x7fffffff | 0x4c2440 | yes | yes | | | yes |
+| Circuit, Lap Knock Out | everything else | 0x4c22c0 | yes | yes | yes | yes | one player |
+
+- **Time trial:** all seven of the career run on sprint tracks, so they show the rows of a sprint. The row with the time limit is for circuits.
+- **Online:** 0x4b6501 sets the time limit in every online race, so a circuit there has the rows of a race with a time limit.
+- "One player": `[0x78a310]` = 1, with two players on one screen the row is missing.
+- Bit 4 of TrackInfo +0x74 is set for the tracks 1102 to 1109, the same that are open roads (+0x69); the drag tracks are open too, but drag is asked first.
+- A row that is not shown keeps its value. HUD SETUP in the main menu always has all rows.
+- Code: `PausedRace` and `hud_rows` in `engine/frontend/options_screens.*`, `paused_race` in `pause_menu.*`. Tests: `pause_hud_rows`, `pause_race_kinds`.
 
 ### Question before Restart and Leave Race (NFS-7645)
 
@@ -127,7 +148,6 @@ Not built: with two players on one screen Restart asks only "Restart Race?" (0xb
 - **Rangliste:** Nach 0x42e620 braucht sie die Option 0x78a3f9 und das Bit 0x200 des Spielers. Die HUD-Zeile der Pause schaltet das Spielerbit (0x4bfe70); ob die Zeile unter OPTIONS, DISPLAY im Hauptmenü die andere Option stellt, ist nicht gelesen (Annahme). Hier stellen beide Zeilen denselben Wert `hud_leader_board`.
 - **Stability Control in the pause menu:** the row handler 0x4beec0 always writes 1 (Off) to the car, whatever the row shows. That looks like a bug of the original; here the car gets the value shown.
 - **Shift Assist:** the PC version 1.4 has the row and its code, but cannot reach them: in a drag race 0x4c1dc0 only shows the row "Damage" (0x78a336, `../module-drag.md` 5a). No key of the original works the clutch either. Here the row is shown, and the clutch has a key of its own, X (`bind_clutch`).
-- Das Original wählt die HUD-Zeilen je Rennart (0x4c2000 ff.); hier stehen immer dieselben fünf.
 - Hinter der Tastenbelegung wird die Rennanzeige nicht gezeichnet (eigene Wahl: die Pakete dunkeln nichts ab).
 
 ### Prüfung

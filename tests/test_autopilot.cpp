@@ -188,7 +188,7 @@ NFSU_TEST_DATA(autopilot_restarts_through_pause) {
     for (int i = 0; i < 60 * 30 && sim.race().state() != RaceState::Running; ++i) sim.update(1.0f / 60);
     const LanguageTable language = LanguageTable::load(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
     Settings settings;
-    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, false);
+    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, {});
     autopilot::Autopilot pilot{autopilot::Settings{}};
     autopilot::Scene scene;
     scene.race = &sim;

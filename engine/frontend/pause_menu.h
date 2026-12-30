@@ -11,6 +11,10 @@
 #include "frontend/options_screens.h"
 #include "game/career_run.h"
 
+namespace nfsu {
+class RaceSimulation;
+}
+
 namespace nfsu::frontend {
 
 enum class PauseAction { None, Resume, Restart, Leave, Quit };
@@ -23,6 +27,8 @@ enum class LeaveCost {
     Series       // several tracks of the quick race
 };
 LeaveCost leave_cost(const CareerRun& career);
+
+PausedRace paused_race(const RaceSimulation& sim);
 
 // Was sich an den Einstellungen geändert hat und im laufenden Rennen neu gesetzt werden muss. Die Tachoeinheit liest
 // die Anzeige jedes Bild selbst.
@@ -48,8 +54,9 @@ public:
     // Meldungsfenster aus Global/GLOBALB.BUN. Ihre Texturen und Schriften hat die Rennanzeige schon geladen.
     static std::vector<FengPackage> load_packages(const std::string& data_dir);
 
-    // language und settings gehören dem Aufrufer. drag: Dragrennen.
-    PauseMenu(std::vector<FengPackage> packages, const LanguageTable& language, Settings& settings, bool drag);
+    // language und settings gehören dem Aufrufer.
+    PauseMenu(std::vector<FengPackage> packages, const LanguageTable& language, Settings& settings,
+              const PausedRace& race);
 
     // Rennen angehalten: Liste mit Fokus auf "Resume Race".
     void open();

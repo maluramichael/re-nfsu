@@ -92,6 +92,21 @@ void run(PackagePlayer& p, int object, const char* script_name) {
     if (object >= 0) p.run_script(object, feng_hash(script_name));
 }
 
+// Rows of HUD in the pause menu, "Split Time" stands above them in every race. The order of the questions is that of
+// 0x4c2000: a time trial on an open road has the rows of a sprint.
+struct HudRows {
+    bool position, leader_board, lap_info, score;
+};
+HudRows hud_rows(const PausedRace& race) {
+    const bool sprint = race.mode == StyleMode::Sprint;
+    if (race.mode == StyleMode::Drag) return {true, false, false, race.one_player};  // 0x4c2190
+    if (race.mode == StyleMode::Drift) return {true, true, true, true};              // 0x4c20e0
+    if (race.free_run) return {false, false, !sprint, false};                        // 0x4c2230
+    if (sprint) return {true, true, false, race.one_player};                         // 0x4c2390
+    if (race.time_limit) return {true, false, false, true};                          // 0x4c2440
+    return {true, true, true, race.one_player};                                      // 0x4c22c0
+}
+
 }  // namespace
 
 void OptionsScreens::reset() {
@@ -322,7 +337,7 @@ std::optional<Screen> OptionsScreens::press_selector(MenuKey key, PackagePlayer&
 
 // Hauptmenü: Screen_MU_Options_PC. Pausemenü: Screen_MU_PauseOptions_PC 0x4bd900, Zeilen je Rubrik in 0x4c1b50
 // (Audio: Volume, Music, Speech auf den Reglern 4, 5, 3), 0x4c1ca0 (Camera), 0x4c1dc0 (Car), 0x4c1e80 (Controller:
-// Vibration), 0x4c1ed0 (Display), 0x4c20e0 (HUD).
+// Vibration), 0x4c1ed0 (Display), 0x4c2000 (HUD).
 std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& language) const {
     const Settings& s = settings();
     const GameOptions& o = s.options;
@@ -373,7 +388,7 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
         case OptionsCategory::Camera: {
             const uint32_t cameras[3] = {0xa618, 0x029248f5, 0xf7a348fa};  // Far, Close, Bumper Cam
             constexpr uint32_t kDragCameras = 0x9200eaed;                  // fourth choice in a drag race (0x4be510)
-            const uint32_t chosen = race_ && drag_ && o.drag_cameras ? kDragCameras : cameras[o.drive_camera % 3];
+            const uint32_t chosen = in_drag() && o.drag_cameras ? kDragCameras : cameras[o.drive_camera % 3];
             r.push_back(choice(0xcadb45d2, text(language, chosen), Setting::DriveCamera));
             Row jump = row(0xee3ea0d4, {}, Kind::Knob, Setting::JumpCamera);
             jump.level = o.jump_camera;
@@ -384,13 +399,13 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
         }
         case OptionsCategory::Car:
             // In a drag race the first row is "Shift Assist" (0x4be9a0).
-            if (race_ && drag_)
+            if (in_drag())
                 r.push_back(toggle(0x890fa231, o.shift_assist, Setting::ShiftAssist));
             else
                 r.push_back(choice(0x30003d27, text(language, o.manual_transmission ? 0x1b3a2485 : 0x61cb0720),
                                    Setting::Transmission));
-            r.push_back(toggle(0x15aa8262, o.stability_control, Setting::StabilityControl));      // 0x4d0180
-            if (race_ && drag_) r.push_back(toggle(0x574dd47c, o.drag_damage, Setting::Damage));  // 0x4bedb0
+            r.push_back(toggle(0x15aa8262, o.stability_control, Setting::StabilityControl));  // 0x4d0180
+            if (in_drag()) r.push_back(toggle(0x574dd47c, o.drag_damage, Setting::Damage));   // 0x4bedb0
             break;
         case OptionsCategory::Controller:
             // Das Original zeigt im Pausemenü nur "Vibration"; die Tastenbelegung dort ist eine Ergänzung.
@@ -415,13 +430,15 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
             r.push_back(row(0x3b35ff73, {}, Kind::Action, Setting::ConfigureGraphics));  // Configure Graphics Card
             r.push_back(toggle(0xa9877c52, o.hud_leader_board, Setting::LeaderBoard));
             break;
-        case OptionsCategory::Hud:
+        case OptionsCategory::Hud: {
+            const HudRows shown = hud_rows(race_.value_or(PausedRace{}));
             r.push_back(choice(0xe6adc177, text(language, split_time_label(o.split_time)), Setting::SplitTime));
-            r.push_back(toggle(0xb97124d2, o.hud_position, Setting::Position));
-            r.push_back(toggle(0xa9877c52, o.hud_leader_board, Setting::LeaderBoard));
-            r.push_back(toggle(0xcd432be5, o.hud_lap_info, Setting::LapInfo));
-            r.push_back(toggle(0x51493c59, o.hud_score, Setting::Score));  // 0x4c00a0
+            if (shown.position) r.push_back(toggle(0xb97124d2, o.hud_position, Setting::Position));
+            if (shown.leader_board) r.push_back(toggle(0xa9877c52, o.hud_leader_board, Setting::LeaderBoard));
+            if (shown.lap_info) r.push_back(toggle(0xcd432be5, o.hud_lap_info, Setting::LapInfo));
+            if (shown.score) r.push_back(toggle(0x51493c59, o.hud_score, Setting::Score));  // 0x4c00a0
             break;
+        }
         case OptionsCategory::SaveLoad:  // 0x4d3b60
             r.push_back(row(0xa8f5ef7a, {}, Kind::Action, Setting::SaveGame));
             r.push_back(row(0xc73ca184, {}, Kind::Action, Setting::LoadGame));
@@ -467,7 +484,7 @@ void OptionsScreens::change(const Row& row, int step) {
             break;
         }
         case Setting::DriveCamera: {
-            const bool drag = race_ && drag_;
+            const bool drag = in_drag();
             const int now = drag && o.drag_cameras ? kDriveCameras : o.drive_camera;
             const int next = step_in(now, step, drag ? kDriveCameras + 1 : kDriveCameras);
             if (drag) o.drag_cameras = next == kDriveCameras;

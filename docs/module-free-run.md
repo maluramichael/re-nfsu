@@ -45,7 +45,6 @@ When a car needs a new place, and the spawn points in front of the player, are t
 - The walk along the road uses the branch rules of our traffic (`LanePath`). The original walks with 0x4563d0, whose choice at branches is not read completely.
 - 0x598c80 picks among the spawn points inside the whole route; here every usable one counts.
 - The word "Laps" stays where it is; the original moves it next to the number (0x4a18e5), as on open routes.
-- The pause menu shows the same HUD rows in all race types; the original shows only split time and lap info in a free run (0x4c2230).
 - `[0x78a337]` (option +0x20 of the mode, used at 0x42edb6) is not examined.
 
 ## Tests

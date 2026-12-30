@@ -63,8 +63,7 @@ Interface | Menu details: disclaimer screen, kerning, race map icons, locked car
 Interface | Menu pages fade in part by part | feng_broadcast_reaches_all_objects,feng_broadcast_keeps_the_highlight,feng_pages_fade_in
 Interface | Movie subtitles, drag and drift explainer movies | movie_subtitle_format,movie_subtitle_line,movie_explainers,menu_mouse_explainer
 Interface | Pause menu asks before Restart and Leave Race | pause_menu_asks_first,autopilot_restarts_through_pause
-# NFS-7646
-Interface | Pause menu: display options by race type | -
+Interface | Pause menu: display options by race type | pause_hud_rows,pause_race_kinds
 # NFS-6490
 Interface | Pause menu, Customize: the original page with the graphics details | -
 # NFS-7647

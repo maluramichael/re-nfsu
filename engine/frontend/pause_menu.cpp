@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
+#include "game/race_simulation.h"
 
 namespace nfsu::frontend {
 namespace {
@@ -68,6 +69,15 @@ RaceOptionEffects changed_options(const GameOptions& a, const GameOptions& b) {
     return e;
 }
 
+PausedRace paused_race(const RaceSimulation& sim) {
+    PausedRace race;
+    race.mode = sim.style_mode();
+    race.free_run = sim.race().config().free_run;
+    race.time_limit = sim.time_limit() > 0 || sim.between_games();
+    race.one_player = sim.humans() == 1;
+    return race;
+}
+
 LeaveCost leave_cost(const CareerRun& career) {
     return career.is_tournament() && !career.player_won() ? LeaveCost::Tournament : LeaveCost::Loss;
 }
@@ -86,10 +96,11 @@ std::vector<FengPackage> PauseMenu::load_packages(const std::string& data_dir) {
     return out;
 }
 
-PauseMenu::PauseMenu(std::vector<FengPackage> packages, const LanguageTable& language, Settings& settings, bool drag)
+PauseMenu::PauseMenu(std::vector<FengPackage> packages, const LanguageTable& language, Settings& settings,
+                     const PausedRace& race)
     : packages_(std::move(packages)), language_(language), settings_(settings) {
     options_.set_settings(&settings_);
-    options_.set_race(true, drag);
+    options_.set_race(race);
     open();
 }
 

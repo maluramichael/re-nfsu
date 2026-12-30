@@ -390,9 +390,9 @@ void RaceSession::observe(autopilot::Scene& scene) const {
 void RaceSession::pause() {
     paused_ = true;
     if (!pause_)
-        pause_ =
-            std::make_unique<frontend::PauseMenu>(frontend::PauseMenu::load_packages(ctx_.options.data_dir),
-                                                  views_[0].hud->language(), ctx_.settings, sim_->drag() != nullptr);
+        pause_ = std::make_unique<frontend::PauseMenu>(frontend::PauseMenu::load_packages(ctx_.options.data_dir),
+                                                       views_[0].hud->language(), ctx_.settings,
+                                                       frontend::paused_race(*sim_));
     pause_->open();
     const CareerRun* career = request_.career && ctx_.career ? ctx_.career->run.get() : nullptr;
     pause_->set_leave_cost(career                           ? frontend::leave_cost(*career)

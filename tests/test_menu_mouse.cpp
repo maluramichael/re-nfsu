@@ -503,7 +503,7 @@ NFSU_TEST_DATA(menu_mouse_reward) {
 NFSU_TEST_DATA(menu_mouse_pause) {
     Settings settings;
     const LanguageTable language = LanguageTable::load(ChunkFile::load(path_join(game_dir, "Languages/English.bin")));
-    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, false);
+    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, {});
     menu.open();
     menu.update(1000);
     Hand<PauseMenu> hand(menu, game_dir, language);

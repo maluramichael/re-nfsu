@@ -346,7 +346,7 @@ static void split_time_row(PauseMenu& menu, const Settings& settings) {
 NFSU_TEST_DATA(pause_menu_flow) {
     const LanguageTable language = english(game_dir);
     Settings settings;
-    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, false);
+    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, {});
     menu.update(3000);
 
     // Die Liste: Resume, Restart, Options, Leave Race.
@@ -503,7 +503,7 @@ NFSU_TEST_DATA(pause_menu_flow) {
 NFSU_TEST_DATA(pause_menu_asks_first) {
     const LanguageTable language = english(game_dir);
     Settings settings;
-    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, false);
+    PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, {});
     const auto asks = [&](LeaveCost cost, uint32_t text) {
         menu.set_leave_cost(cost);
         press(menu, MenuKey::Accept);
@@ -532,7 +532,7 @@ NFSU_TEST_DATA(pause_menu_drag) {
     const LanguageTable language = english(game_dir);
     // Im Drag ist die Schaltung fest.
     Settings drag_settings;
-    PauseMenu drag(PauseMenu::load_packages(game_dir), language, drag_settings, true);
+    PauseMenu drag(PauseMenu::load_packages(game_dir), language, drag_settings, {StyleMode::Drag});
     press(drag, MenuKey::Down, 2);
     press(drag, MenuKey::Accept);
     press(drag, MenuKey::Down, 2);
@@ -550,7 +550,8 @@ NFSU_TEST_DATA(pause_menu_drag_damage) {
     const LanguageTable language = english(game_dir);
     for (const bool drag : {true, false}) {
         Settings settings;
-        PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, drag);
+        PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings,
+                       {drag ? StyleMode::Drag : StyleMode::Circuit});
         press(menu, MenuKey::Down, 2);
         press(menu, MenuKey::Accept);
         press(menu, MenuKey::Down, 2);
@@ -573,7 +574,8 @@ NFSU_TEST_DATA(pause_menu_drag_cameras) {
     const LanguageTable language = english(game_dir);
     for (const bool drag : {true, false}) {
         Settings settings;
-        PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings, drag);
+        PauseMenu menu(PauseMenu::load_packages(game_dir), language, settings,
+                       {drag ? StyleMode::Drag : StyleMode::Circuit});
         press(menu, MenuKey::Down, 2);
         press(menu, MenuKey::Accept);
         press(menu, MenuKey::Down);

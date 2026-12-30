@@ -21,6 +21,7 @@
 #include "frontend/menu_mouse.h"
 #include "frontend/screen.h"
 #include "frontend/trax_screen.h"
+#include "game/style_points.h"  // StyleMode
 
 namespace nfsu::frontend {
 
@@ -32,6 +33,14 @@ constexpr uint32_t kServerDownText = 0xd97a0791;       // "The master server is 
 // der Engine (Fenstermodus, Auflösung, Ganzzahl, Ränder). Hud gibt es nur im Pausemenü. SaveLoad leads to the save
 // games (load_save_screen.h), Trailers plays a movie.
 enum class OptionsCategory { Audio, Camera, Car, Controller, Display, Graphics, Hud, SaveLoad, Trailers };
+
+// The race behind the pause menu, it decides which rows the options have.
+struct PausedRace {
+    StyleMode mode = StyleMode::Circuit;
+    bool free_run = false;
+    bool time_limit = false;  // [0x78a300] holds one in a time trial and in every online race (0x4b6501)
+    bool one_player = true;   // false: split screen
+};
 
 // Was die App nach einer Änderung tun muss.
 struct OptionsChanges {
@@ -49,9 +58,8 @@ public:
     void set_settings(Settings* settings) { external_ = settings; }
     Settings& settings() { return external_ ? *external_ : own_; }
     const Settings& settings() const { return external_ ? *external_ : own_; }
-    // Pausemenü statt Hauptmenü. Zurück aus der Rubrikenwahl liefert auch dort Screen::MainMenu (= Optionen
-    // verlassen). drag: im Dragrennen ist die Schaltung fest.
-    void set_race(bool in_race, bool drag = false) { race_ = in_race, drag_ = drag; }
+    // Pause menu instead of main menu. Back from the selection gives Screen::MainMenu there too (= leave the options).
+    void set_race(const PausedRace& race) { race_ = race; }
     // The race camera is inside the car: only then Display has "Rearview Mirror" (0x4c1f27..0x4c1f43).
     void set_mirror_row(bool shown) { mirror_row_ = shown; }
 
@@ -143,6 +151,7 @@ private:
     };
 
     std::vector<Row> rows(const LanguageTable& language) const;
+    bool in_drag() const { return race_ && race_->mode == StyleMode::Drag; }
     void change(const Row& row, int step);
     void setup_selector(PackagePlayer& player) const;
     bool available(int category) const;
@@ -175,7 +184,8 @@ private:
     bool joypad_ = false;
     bool second_player_ = false;  // the controls open are those of player 2 (split screen)
     bool capturing_ = false;
-    bool race_ = false, drag_ = false, mirror_row_ = false;
+    std::optional<PausedRace> race_;  // empty: the main menu
+    bool mirror_row_ = false;
     bool saves_ = false;
     std::vector<size_t> trailers_;  // indices into kTrailers
     std::optional<std::string> trailer_;
