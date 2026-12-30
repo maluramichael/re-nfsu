@@ -468,7 +468,7 @@ NFSU_TEST_DATA(effects_flames_from_inside) {
     ParticleSystem system;
     system.set_viewers({Vec3{}});
     CarEffects effects(defs, system);
-    for (int id : {1, 2}) {
+    for (const int id : {1, 2}) {
         CarFxInput car;
         car.id = id;
         car.nitro = true;
