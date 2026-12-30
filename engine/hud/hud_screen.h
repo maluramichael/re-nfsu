@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "frontend/feng_player.h"
+#include "frontend/font.h"
+#include "frontend/language.h"
 
 namespace nfsu::hud {
 
@@ -47,6 +49,13 @@ public:
     void set_shift(int object, float dx, float dy);  // from the place in the package
     void set_size(int object, float sx, float sy);   // Datenblock Size (Bilder in Pixeln, Text als Faktor)
     void set_position_x(int object, float x);        // Datenblock Position (Mitte), 0x4f7000
+    // Fonts and texts to measure strings with; they have to outlive the screen. Without them place_after does nothing.
+    void measure_with(const std::vector<frontend::Font>* fonts, const frontend::LanguageTable* language) {
+        fonts_ = fonts;
+        language_ = language;
+    }
+    // Moves a text so that it begins `gap` pixels behind the end of another one in the same group (0x496010).
+    void place_after(int object, int previous, float gap);
     // Drehung um den Drehpunkt (Datenblock Pivot) statt um die Objektmitte, je Objekt eingeschaltet (Drag-Nadel).
     void use_pivot(int object) {
         if (object >= 0) overrides_[object].pivot = true;
@@ -72,6 +81,8 @@ private:
     };
     frontend::PackagePlayer player_;
     std::vector<Override> overrides_;
+    const std::vector<frontend::Font>* fonts_ = nullptr;
+    const frontend::LanguageTable* language_ = nullptr;
 };
 
 }  // namespace nfsu::hud

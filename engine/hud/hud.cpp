@@ -98,6 +98,7 @@ Hud::Hud(GfxDevice* device, const std::string& data_dir, int track_id, const Hud
                                         : drag  ? *drag
                                                 : single_race_package(packages_),
                                         settings);
+    model_->measure_with(&fonts_, &language_);
     // TrackMap 0x58e540: Textur bStringHash("TRACK%d_MAP"), Rahmen aus der Streckenliste, Platzhalter aus dem Paket.
     map_texture_ = string_hash("TRACK" + std::to_string(track_id) + "_MAP");
     has_map_ =

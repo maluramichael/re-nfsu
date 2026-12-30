@@ -66,8 +66,7 @@ Interface | Pause menu asks before Restart and Leave Race | pause_menu_asks_firs
 Interface | Pause menu: display options by race type | pause_hud_rows,pause_race_kinds
 # NFS-6490
 Interface | Pause menu, Customize: the original page with the graphics details | -
-# NFS-7647
-Interface | Lap text beside the lap number on open routes | -
+Interface | Lap text beside the lap number on open routes | hud_lap_text_place
 Interface | Garage car turned with the mouse, help texts at the pointer, mouse wheel | menu_mouse_turns_the_car,menu_mouse_wheel_leaves_the_part,menu_mouse_no_help_texts
 Interface | Road behind the menu slows down in rim and paint choice | garage_choosing_rims
 # NFS-7661

@@ -141,7 +141,8 @@ HudModel::HudModel(const frontend::FengPackage& package, const HudSettings& sett
     lap_total_ = reg(laps_, "NumberLaps");
     best_lap_ = reg(laps_, "BestLapTime");
     current_lap_ = reg(laps_, "CurrentLapTime");
-    for (const char* n : {"BestLapTimeText", "CurrentLapTimeText", "LapText"}) reg(laps_, n);
+    for (const char* n : {"BestLapTimeText", "CurrentLapTimeText"}) reg(laps_, n);
+    lap_text_ = reg(laps_, "LapText");
     for (int i = 1; i <= 8; ++i)
         if (reg(laps_, fmt("LapCounterBacking_%d", i).c_str()) < 0) break;
 
@@ -422,19 +423,23 @@ void HudModel::update_nos(const HudState& s) {
     for (size_t i = 0; i < colors.size(); ++i) screen_.set_color(nos_bars6_[i], colors[i]);
 }
 
+constexpr float kLapTextGap = 10.0f;  // 0x6cca94
+
 void HudModel::update_laps(const HudState& s) {
     // HudLapCounter::Update 0x4a1820
     int lap = s.laps_done;
     const bool limited = s.time_limit_ticks != kNoTime && s.time_limit_ticks != 0x7fffffff;
-    if ((s.open_route && !limited) || s.free_run) {  // 0x4a1874: race condition 1 only, a time trial (2) shows "1/ 1"
+    const bool no_total = (s.open_route && !limited) || s.free_run;
+    if (no_total) {  // 0x4a1874: race condition 1 only, a time trial (2) shows "1/ 1"
         screen_.set_visible(lap_total_, false);
         if (lap > 98) lap = 98;  // 0x62
-        // LapText rückt rechts neben LapNumber (+10, 0x6cca94); nicht nachgebaut.
     } else {
         screen_.set_text(lap_total_, fmt("/%2d", s.laps_total));
         screen_.set_visible(lap_total_, true);
     }
     screen_.set_text(lap_number_, fmt("%2d", lap + 1));
+    // 0x4a1893..0x4a18e5: the word takes the place of the total. The original measures the number of the frame before.
+    if (no_total) screen_.place_after(lap_text_, lap_number_, kLapTextGap);
     if (s.lap_start_ticks == kNoTime || s.lap_start_ticks == 0x7fffffff) {
         screen_.set_label(current_lap_, 0x61c9b7a2);
     } else if (limited) {

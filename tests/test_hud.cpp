@@ -10,6 +10,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "frontend/feng_hash.h"
+#include "frontend/feng_renderer.h"
 #include "gfx/device.h"
 #include "hud/hud.h"
 #include "hud/hud_formulas.h"
@@ -302,6 +303,50 @@ NFSU_TEST_DATA(hud_time_trial_limit) {
     st.time_limit_ticks = kNoTime;
     shows(50 * kTicksPerSecond, " 0:50.00");
     check(!s.visible(total), "a sprint without a limit hides the lap total");
+}
+
+// Without a lap total (0x4a1893..0x4a18e5) the word "Laps" begins 10 pixels behind the number, else it stays where the
+// package has it.
+NFSU_TEST_DATA(hud_lap_text_place) {
+    const std::vector<frontend::FengPackage> pkgs = load_ingame_packages(game_dir);
+    const ChunkFile english = ChunkFile::load(path_join(game_dir, "Languages\\English.bin"));
+    std::vector<frontend::Font> fonts = frontend::load_fonts(english);
+    for (frontend::Font& f : frontend::load_fonts(ChunkFile::load(path_join(game_dir, "Global\\GLOBALA.BUN"))))
+        fonts.push_back(std::move(f));
+    const frontend::LanguageTable language = frontend::LanguageTable::load(english);
+    struct Place {
+        float text_x, gap;
+    };
+    const auto place = [&](const HudState& st) {
+        HudModel m(single_race_package(pkgs));
+        m.measure_with(&fonts, &language);
+        m.update(st, 1.0f / 60);
+        const HudScreen& s = m.screen();
+        const int text = s.find("LapText"), number = s.find("LapNumber");
+        check(text >= 0 && number >= 0 && s.visible(text) && s.visible(number), "word and number are shown");
+        const auto text_box = frontend::text_box(s.player(), text, &fonts, &language);
+        const auto number_box = frontend::text_box(s.player(), number, &fonts, &language);
+        check(text_box && number_box, "both can be measured");
+        const float x = s.data(text).f(frontend::data_offset::Position);
+        const float end = s.data(number).f(frontend::data_offset::Position) + number_box->x1;
+        return Place{x, x + text_box->x0 - end};
+    };
+    HudState circuit;
+    circuit.laps_total = 3;
+    HudState sprint = circuit, free_run = circuit, trial = circuit;
+    sprint.open_route = true;
+    free_run.free_run = true;
+    free_run.laps_done = 11;
+    trial.open_route = true;
+    trial.time_limit_ticks = 115 * kTicksPerSecond;
+
+    const HudModel untouched(single_race_package(pkgs));
+    const float package_x =
+        untouched.screen().data(untouched.screen().find("LapText")).f(frontend::data_offset::Position);
+    check(place(circuit).text_x == package_x, "circuit: the word stays");
+    check(place(trial).text_x == package_x, "time trial on an open route: the word stays");
+    check(place(sprint).text_x != package_x && approx(place(sprint).gap, 10.0f), "sprint: 10 pixels behind the number");
+    check(approx(place(free_run).gap, 10.0f), "free run: 10 pixels behind the number, lap 12");
 }
 
 // Best lap (0x4a1a91..0x4a1ae0): zeros until a lap is done, in the style of the language.

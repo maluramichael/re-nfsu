@@ -14,7 +14,7 @@ Menu: QUICK RACE, FREE RUN, car, track, options ([quick-race.md](frontend/quick-
 | End | lap target 0 (`[0x78a31c]`). 0x434270 keeps the 0, 0x435a17 then skips the check of the finish | `RaceConfig::free_run`, `Race::lap_target()` is 0 |
 | Is it a free run? | 0x432a10: kind 1, lap target 0, `[0x78a368]` 0 | `RaceConfig::free_run` |
 | Traffic | level from the options of the mode (+0x18), by the street rules below | the same, level 1 with a direct start |
-| Lap display | 0x4a1874: without "/N", counts up to 99 | `HudState::free_run` |
+| Lap display | 0x4a1874: without "/N", counts up to 99, the word "Laps" begins 10 pixels behind the number (0x4a18e5) | `HudState::free_run` |
 | Lap times | current and best lap run as in a race | the same |
 | Style points | not shown (0x42ea17) | not shown |
 | Position | not shown, there is one driver (0x42e9e3) | not shown |
@@ -44,7 +44,6 @@ When a car needs a new place, and the spawn points in front of the player, are t
 
 - The walk along the road uses the branch rules of our traffic (`LanePath`). The original walks with 0x4563d0, whose choice at branches is not read completely.
 - 0x598c80 picks among the spawn points inside the whole route; here every usable one counts.
-- The word "Laps" stays where it is; the original moves it next to the number (0x4a18e5), as on open routes.
 - `[0x78a337]` (option +0x20 of the mode, used at 0x42edb6) is not examined.
 
 ## Tests

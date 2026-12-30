@@ -59,6 +59,10 @@ public:
 
     const HudScreen& screen() const { return screen_; }
     HudScreen& screen() { return screen_; }
+    // See HudScreen::measure_with.
+    void measure_with(const std::vector<frontend::Font>* fonts, const frontend::LanguageTable* language) {
+        screen_.measure_with(fonts, language);
+    }
     HudMask mask() const { return mask_; }
     const HudSettings& settings() const { return settings_; }
     bool track_line_shown() const { return settings_.drag && settings_.drag_track_line; }
@@ -149,7 +153,7 @@ private:
     int32_t board_since_ = 0;  // +0x13c
     // HudLapCounter 0x4a1580 (0x508)
     Widget laps_;
-    int lap_number_ = -1, lap_total_ = -1, best_lap_ = -1, current_lap_ = -1;
+    int lap_number_ = -1, lap_total_ = -1, best_lap_ = -1, current_lap_ = -1, lap_text_ = -1;
     int32_t lap_hold_ = 0, shown_lap_ticks_ = 0;  // +0x44 / +0x48
     // HudWrongWay 0x4a3ba0 (0x4000)
     Widget wrong_way_;

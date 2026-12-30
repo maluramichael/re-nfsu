@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "frontend/feng_hash.h"
+#include "frontend/feng_renderer.h"
 #include "hud/hud_formulas.h"
 
 namespace nfsu::hud {
@@ -77,6 +78,14 @@ void HudScreen::set_size(int object, float sx, float sy) {
 
 void HudScreen::set_position_x(int object, float x) {
     if (object >= 0) overrides_[object].x = x;
+}
+
+void HudScreen::place_after(int object, int previous, float gap) {
+    if (object < 0 || previous < 0) return;
+    const auto own = frontend::text_box(player_, object, fonts_, language_);
+    const auto before = frontend::text_box(player_, previous, fonts_, language_);
+    if (!own || !before) return;
+    set_position_x(object, data(previous).f(Position) + before->x1 + gap - own->x0);
 }
 
 bool HudScreen::run_script(int object, const char* name) {
