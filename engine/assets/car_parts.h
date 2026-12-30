@@ -187,6 +187,7 @@ struct CarTypeInfo {
 
     bool is_traffic() const { return usage == 2; }
     uint32_t hash() const { return string_hash(name); }
+    std::string label() const { return maker.empty() ? name : maker + " " + name; }  // "VOLKSWAGEN GOLF"
     // Abstand Ursprung zu Boden (positiv): Radius minus Nabenhöhe, gemittelt über die Räder.
     float ground_offset() const;
 };

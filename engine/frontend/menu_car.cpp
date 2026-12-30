@@ -44,7 +44,7 @@ std::vector<MenuCar> menu_cars(const std::string& data_dir, const std::vector<Ca
             continue;
         MenuCar car;
         car.name = t.name;
-        car.label = t.maker.empty() ? t.name : t.maker + " " + t.name;
+        car.label = t.label();
         car.unlock_group = t.unlock_group;
         car.price = t.price;
         car.maker = t.maker;
