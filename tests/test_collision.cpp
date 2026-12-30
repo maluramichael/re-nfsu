@@ -414,15 +414,19 @@ float road_height(float x, float slope) {
 
 // 192 x 192 m in panels of 32 m.
 TrackCollision built_road(float slope) {
+    constexpr int kPanels = 6;
     constexpr float kPanel = 32.0f, kEdge = 96.0f;
     std::vector<nfsu::test::BuiltFace> faces;
-    for (float x = -kEdge; x < kEdge; x += kPanel) {
+    for (int column = 0; column < kPanels; ++column) {
+        const float x = float(column) * kPanel - kEdge;
         const float near_z = road_height(x, slope), far_z = road_height(x + kPanel, slope);
-        for (float y = -kEdge; y < kEdge; y += kPanel)
+        for (int row = 0; row < kPanels; ++row) {
+            const float y = float(row) * kPanel - kEdge;
             faces.push_back({{Vec3{x, y, near_z},
                               {x + kPanel, y, far_z},
                               {x + kPanel, y + kPanel, far_z},
                               {x, y + kPanel, near_z}}});
+        }
     }
     return nfsu::test::BuiltTrack(faces, {-kEdge, -kEdge, 0}, {kEdge, kEdge, kRoadZ}).collision();
 }
