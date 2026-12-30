@@ -26,7 +26,9 @@ constexpr rigid::ContactMaterial kRoadMaterial{0.1f, 0.6f};     // 0x466900, 0x4
 constexpr rigid::ContactMaterial kCeilingMaterial{0.1f, 0.3f};  // 0x46a910: 0x6cc7b4, flag 8
 
 struct NearPolygon {
-    const CollisionPolygon* polygon;
+    uint32_t index = 0;
+    const CollisionPolygon* polygon = nullptr;
+    PolygonSide side = PolygonSide::Unknown;
     int contacts = 0;
 };
 
@@ -60,15 +62,15 @@ bool cuts_plane(const ConvexHull& hull, const BodyPose& pose, const CollisionPol
     return lowest <= kInside && highest >= -kInside;
 }
 
-// 0x46b070: the polygon holds on the side where the middle of the hull was at the start of the path (0x468ec0).
-Vec3 side_of(const ConvexHull& hull, const BodyPose& start, const CollisionPolygon& polygon) {
+// 0x46b070: the side where the middle of the hull was at the start of the path (0x468ec0).
+PolygonSide side_of(const ConvexHull& hull, const BodyPose& start, const CollisionPolygon& polygon) {
     Vec3 lo = hull.points[0], hi = hull.points[0];
     for (const Vec3& p : hull.points) {
         lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
         hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
     }
     const Vec3 middle = start.position + turned(start, (lo + hi) * 0.5f);
-    return polygon.normal * (height_over(polygon, middle) < 0 ? -1.0f : 1.0f);
+    return height_over(polygon, middle) < 0 ? PolygonSide::Back : PolygonSide::Front;
 }
 
 // 0x46b260: along the normal in growing steps until the two are apart.
@@ -86,13 +88,16 @@ Vec3 way_out(const ConvexHull& hull, const BodyPose& pose, const CollisionPolygo
     return push;
 }
 
-std::vector<NearPolygon> near_polygons(const TrackCollision& collision, Vec3 centre, float reach) {
+std::vector<NearPolygon> near_polygons(const TrackCollision& collision, Vec3 centre, float reach,
+                                       const std::vector<HeldSide>& held) {
     std::vector<uint32_t> found;
     collision.data().collect(centre.x - reach, centre.y - reach, centre.x + reach, centre.y + reach, found);
     std::vector<NearPolygon> out;
     for (const uint32_t i : found) {
         const CollisionPolygon& p = collision.data().polygons()[i];
-        if (polygon_kind_of(p) != polygon_kind::Wall && std::fabs(height_over(p, centre)) <= reach) out.push_back({&p});
+        if (polygon_kind_of(p) == polygon_kind::Wall || std::fabs(height_over(p, centre)) > reach) continue;
+        const auto known = std::find_if(held.begin(), held.end(), [i](const HeldSide& h) { return h.polygon == i; });
+        out.push_back({i, &p, known == held.end() ? PolygonSide::Unknown : known->side});
     }
     return out;
 }
@@ -107,8 +112,8 @@ BodyPose BodyPath::before_end(float back) const {
     return pose;
 }
 
-std::optional<RoadTouch> find_road_touch(const ConvexHull& hull, const BodyPath& path,
-                                         const CollisionPolygon& polygon) {
+std::optional<RoadTouch> find_road_touch(const ConvexHull& hull, const BodyPath& path, const CollisionPolygon& polygon,
+                                         PolygonSide& side) {
     if (!cuts_plane(hull, path.end, polygon) || gap_to(hull, path.end, polygon).distance > kInside) return {};
     RoadTouch touch;
     float inside = 0, apart = path.duration;
@@ -120,7 +125,8 @@ std::optional<RoadTouch> find_road_touch(const ConvexHull& hull, const BodyPath&
         if (distance > kInside && distance <= kTouching) break;
         (distance <= kInside ? inside : apart) = touch.back;
     }
-    touch.normal = side_of(hull, path.start, polygon);
+    if (side == PolygonSide::Unknown) side = side_of(hull, path.start, polygon);
+    touch.normal = polygon.normal * (side == PolygonSide::Back ? -1.0f : 1.0f);
     touch.push = way_out(hull, pose, polygon, touch.normal);
     pose.position = pose.position + touch.push;
     const HullGap gap = gap_to(hull, pose, polygon);
@@ -163,20 +169,23 @@ void Vehicle::meet_road(const TrackCollision& collision) {
     if (!info_.hull) return;  // the box in its place reaches into the road
     BodyPath path{step_start_, pose(), step_dt_};
     const float moved = rigid::length(path.end.position - path.start.position);
-    std::vector<NearPolygon> near = near_polygons(collision, body_.pos, hull_->radius + moved);
+    std::vector<NearPolygon> near = near_polygons(collision, body_.pos, hull_->radius + moved, held_sides_);
     int taken = 0;
     for (; taken < kContactsPerStep; ++taken) {
         NearPolygon* first = nullptr;
         RoadTouch earliest;
         for (NearPolygon& n : near) {
             if (n.contacts >= kContactsPerPolygon) continue;
-            const std::optional<RoadTouch> touch = find_road_touch(*hull_, path, *n.polygon);
+            const std::optional<RoadTouch> touch = find_road_touch(*hull_, path, *n.polygon, n.side);
             if (touch && (!first || touch->back > earliest.back)) first = &n, earliest = *touch;
         }
         if (!first) break;
         ++first->contacts;
         take_road_contact(path, earliest, first->polygon->is_ground() ? kRoadMaterial : kCeilingMaterial);
     }
+    held_sides_.clear();
+    for (const NearPolygon& n : near)
+        if (n.side != PolygonSide::Unknown) held_sides_.push_back({n.index, n.side});
     if (taken > 0) refresh_state();
 }
 

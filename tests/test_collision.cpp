@@ -510,6 +510,7 @@ NFSU_TEST(collision_road_touch) {
     const TrackCollision road = built_road(0);
     const CollisionPolygon& panel = road.data().polygons()[0];
     const Vec3 over = {panel.v[0].x + 16, panel.v[0].y + 16, kRoadZ};
+    PolygonSide side = PolygonSide::Unknown;
     const auto fall = [&](float from, float to) {
         const Vec3 speed = {0, 0, (to - from) * 60};
         BodyPath path;
@@ -517,14 +518,18 @@ NFSU_TEST(collision_road_touch) {
         path.start.position.z += from;
         path.end.position.z += to;
         path.duration = 1.0f / 60;
-        return find_road_touch(box, path, panel);
+        return find_road_touch(box, path, panel, side);
     };
     check(!fall(0.9f, 0.51f), "1 cm above the road: no touch");
     const auto hit = fall(0.7f, 0.3f);
     check(hit && std::fabs(hit->back * 60 - 0.5f) < 0.02f && hit->normal.z > 0.99f && std::fabs(hit->push.z) < 1e-6f,
           "falls 0.4 m, touches half way: " + fmt("%.3f of the step before its end", hit ? hit->back * 60 : -1));
+    const auto held = fall(-0.7f, -0.3f);
+    check(held && held->normal.z > 0.99f, "touched from above before: the road still holds from above");
+    side = PolygonSide::Unknown;
     const auto below = fall(-0.7f, -0.3f);
     check(below && below->normal.z < -0.99f, "from below the road holds from below");
+    side = PolygonSide::Unknown;
     const auto stuck = fall(0.4f, 0.4f);
     check(stuck && stuck->push.z > 0.1f && stuck->push.z <= 0.15f, "0.1 m inside all the time: pushed out");
 }

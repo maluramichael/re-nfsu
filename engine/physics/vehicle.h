@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 #include "core/math.h"
 #include "physics/body_contact.h"
@@ -441,6 +442,7 @@ private:
     BodyPose step_start_;  // of the last step
     float step_dt_ = 0;
     float road_impulse_ = 0;
+    std::vector<HeldSide> held_sides_;
     bool human_driver_ = false;
     bool stability_control_ = true;
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang

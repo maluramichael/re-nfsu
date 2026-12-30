@@ -413,6 +413,7 @@ void Vehicle::rate_shift(float rpm) {
 // Setzt das Auto auf den Boden. Entspricht ChildBody::SetPlacement 0x584b80 und PhysicsMover::InitWheelParams
 // 0x4782c0 (Federn bei 0, Leerlauf bei geschlossener Kupplung).
 void Vehicle::reset(Vec3 position, float heading, float speed) {
+    held_sides_.clear();
     const float c = sim::cos(heading), s = sim::sin(heading);
     body_.axis[0] = {c, s, 0};
     body_.axis[1] = {-s, c, 0};
