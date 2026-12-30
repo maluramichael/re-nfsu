@@ -3,10 +3,19 @@
 #include <algorithm>
 #include <cmath>
 
+#include "scene/world_view.h"
+
 namespace nfsu {
 namespace {
 
 constexpr float kTwoPi = 6.28318530718f;
+
+// Half the box around a lamp that has to touch the view, in m. 0 = the point itself (0x40dc60).
+float flare_box(int mode) {
+    if (mode == 1) return 2.0f;   // 0x6f41a8
+    if (mode == 2) return 10.0f;  // 0x6f3df4
+    return 0;
+}
 
 // 0x564b10: Winkel in 16-Bit-Einheiten mal 9.587380e-05 (0x6cc980 = 2 pi / 65536).
 float angle_radians(int units) {
@@ -178,26 +187,20 @@ bool lamp_mirror_height(float lamp_z, float ground_z, float& mirror_z) {
 }
 
 int lamp_flare_quads(const LampFlareInput& lamp, const FlareView& view, int mode, float intensity, FlareQuad out[2]) {
-    Vec3 pos = lamp.position;
+    Vec3 pos = lamp.position, axis = lamp.direction;
     if (mode == 2) {
         if (!lamp.has_mirror) return 0;  // 0x544944..0x544957
         pos.z = lamp.mirror_z;
+        axis.z = -axis.z;  // 0x5449d0
     }
-    // Sichtkörper: Modus 0 Punkt (0x40dc60), Modus 2 im Spiel ein Quader um den Punkt (0x40db20, vermutet gleich).
-    const float cx = pos.x * view.view_projection.m[0][0] + pos.y * view.view_projection.m[1][0] +
-                     pos.z * view.view_projection.m[2][0] + view.view_projection.m[3][0];
-    const float cy = pos.x * view.view_projection.m[0][1] + pos.y * view.view_projection.m[1][1] +
-                     pos.z * view.view_projection.m[2][1] + view.view_projection.m[3][1];
-    const float cz = pos.x * view.view_projection.m[0][2] + pos.y * view.view_projection.m[1][2] +
-                     pos.z * view.view_projection.m[2][2] + view.view_projection.m[3][2];
-    const float cw = pos.x * view.view_projection.m[0][3] + pos.y * view.view_projection.m[1][3] +
-                     pos.z * view.view_projection.m[2][3] + view.view_projection.m[3][3];
-    if (cw <= 0 || cx < -cw || cx > cw || cy < -cw || cy > cw || cz < 0 || cz > cw) return 0;
+    const float half = flare_box(mode);
+    const Vec3 reach{half, half, half};
+    if (!Frustum(view.view_projection).intersects(pos - reach, pos + reach)) return 0;
 
     // Ab hier wie die Autolichter: fx::build_flare (Abstand, Ausrichtung, Lagen 0x5443f0, Tabelle 0x6f4150).
     fx::FlareLight light;
     light.position = pos;
-    light.direction = normalize(lamp.direction);
+    light.direction = normalize(axis);
     light.type = lamp.type;
     light.two_sided = (lamp.flags & 1) != 0;
     light.intensity = intensity;

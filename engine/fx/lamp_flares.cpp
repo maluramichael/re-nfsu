@@ -13,6 +13,15 @@ int ftol(float v) {
     return static_cast<int>(v);
 }
 
+Vec3 to_world_direction(const Mat4& m, Vec3 d) {
+    return Vec3{m.m[0][0], m.m[0][1], m.m[0][2]} * d.x + Vec3{m.m[1][0], m.m[1][1], m.m[1][2]} * d.y +
+           Vec3{m.m[2][0], m.m[2][1], m.m[2][2]} * d.z;
+}
+
+Vec3 to_world_point(const Mat4& m, Vec3 p) {
+    return to_world_direction(m, p) + Vec3{m.m[3][0], m.m[3][1], m.m[3][2]};
+}
+
 }  // namespace
 
 // Werte aus dem Speicherabbild, je 15 Wörter ab 0x6f3ef8.
@@ -67,6 +76,7 @@ void build_flare(const FlareLight& light, const FlareView& view, std::vector<Fla
     const Vec3 to_eye = normalize(to_eye_raw);
     float facing = dot(light.direction, to_eye);
     facing = light.two_sided ? std::fabs(facing) : (facing < 0 ? 0.0f : facing);
+    if (view.mode == 1) facing = 0;
     const float depth = dot(light.position - view.eye, view.forward);
     const float k_raw = depth / view.focal_pixels;
 
@@ -138,6 +148,26 @@ std::vector<FlareLight> load_lamp_flares(const ChunkFile& track_file) {
         }
     });
     return out;
+}
+
+FlareLight place_car_light(const CarLightMarker& marker, const Mat4& world, float intensity) {
+    FlareLight light;
+    light.position = to_world_point(world, marker.position);
+    light.direction = normalize(to_world_direction(world, marker.direction));
+    light.type = marker.type;
+    light.intensity = intensity;
+    return light;
+}
+
+FlareLight mirror_car_light(const CarLightMarker& marker, const Mat4& world, float intensity,
+                            std::optional<float> ground_z) {
+    const Vec3 p = marker.position, d = marker.direction;
+    FlareLight light = place_car_light(marker, world, intensity);
+    // Only the height is mirrored, x and y stay those of the light itself (0x5448cd, 0x54495f).
+    light.position.z =
+        ground_z ? *ground_z - (light.position.z - *ground_z) : to_world_point(world, {p.x, p.y, -p.z}).z;
+    light.direction = normalize(to_world_direction(world, {d.x, d.y, -d.z}));  // 0x5449d0
+    return light;
 }
 
 bool is_car_light(uint32_t marker_hash, int* type) {

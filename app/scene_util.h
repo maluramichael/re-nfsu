@@ -47,6 +47,22 @@ inline CityView city_view(const Device& device, Vec3 eye, Vec3 target, bool reve
     return v;
 }
 
+// One side of the cube map of the car paint, seen from the eye of the player view: only the world and the lamps.
+inline CityView cube_side_view(const CityView& player, const Mat4& view, const Mat4& projection, int edge) {
+    CityView side = player;
+    side.view = view;
+    side.projection = projection;
+    side.forward = view_forward(view);
+    side.viewport_width = float(edge);
+    side.cube_side = true;
+    side.screen_width = player.viewport_width;
+    side.headlight_car = nullptr;
+    side.figures = nullptr;
+    side.options.road_reflection = 0;
+    side.options.headlights = 0;
+    return side;
+}
+
 // Darstellungspose eines Autos aus der Fahrphysik: Karosserie mit Wanken, Nicken und Einfedern
 // (Vehicle::world_matrix), je Rad Lenkwinkel, Drehwinkel und Einfederung. Die Reihenfolge der Räder legt
 // car_render fest (vorn links, vorn rechts, hinten rechts, hinten links); zugeordnet wird über die Lage des

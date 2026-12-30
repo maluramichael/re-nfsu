@@ -57,6 +57,20 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 - Lagen 0x6f3ef8 (9 Stück), Typen 0x6f4150 (10), Texturen 0x6f3ee8 = HEADLIGHTFLAREINNER, HEADLIGHTFLAREOUTER, HEADLIGHTGLOW (GLOBALB, alle drei additiv).
 - Je Lage (am Disassemblat 0x5443f0 nachgerechnet): x = min(1, f^Exponent * Stärke), Größe a = a0 + (a1 - a0) x, halbe Kante a * clamp(z/F, kmin, kmax) * 1.5 (0x6b633c, ohne im Spiegelmodus), Mitte um den Zug zum Auge versetzt, Farbe c0 + (c1 - c0) x mit Alpha mal Ausblendung, Kanäle höchstens 255, Ecken oben links beginnend im Uhrzeigersinn mit uv (0,0) (1,0) (1,1) (0,1).
 - Autolichter: Marker LEFT/RIGHT_HEADLIGHT (+0x7a5bcf69) Typ 0 (Stern + Ring), LEFT/RIGHT_BRAKELIGHT (+0xa2a2fc7c) Typ 1 (rot) wie 0x56cc40; Stärken 1.0 / 0.7, beim Bremsen 1 (0x6b5d9c..0x6b5db0).
+- In the mirrored views (`RenderFrameMain` 0x409580, read in the disassembly, NFS-7659):
+
+| View | Street lamps | Car lights | Particles |
+|---|---|---|---|
+| player view, rear view mirror | mode 0 | mode 0 | yes |
+| road reflection (0x4095ae..0x40966a) | mode 2 | mode 2 | no |
+| cube map of the car paint (0x40967c..0x40975d) | mode 1 | no | no |
+
+  - The particle drawing 0x404110 has only four callers, two in the rear view mirror and two in the player view. 0x4ae650, called in every view, is the road of the menu background.
+  - Mode 2: the light and the z of its axis are mirrored (0x5449d0), no factor 1.5, the z of the edge vectors times 10 (0x6f3df4). This makes the long streaks on the wet road. A lamp counts as visible when a box of 10 m around it touches the view.
+  - A car light is mirrored at the plane of its car when three or more wheels are on the ground (car+0x3cc), else at the ground below it (0x56dbba).
+  - Mode 1: fades from 62.4 to 63.2 m, ignores the axis (x = 0), box of 2 m (0x6f41a8).
+  - The focal length F goes by the width of the screen in every view (0x40dcb0 reads 0x701034). The rear view mirror here still takes the width of its own picture.
+  - A car is left out when the camera sits in it, when it is hidden, or when its mask car+0x534 lacks the bit of the view (0x570c20). Here: the cars that are shown.
 - Straßenlampen: gefunden in `Tracks/TRACKB<id>.lzc` (JDLZ, Chunk 0x80135100 mit Kopf 0x135101 und Einträgen 0x135102 zu 0x50 Byte), Strecke 1001: 425 Laternen, alle Typ 9 (Lage 0x6f40d8, HEADLIGHTGLOW, Zug 4 m, k 0.001..0.1), Achse (0, 0, -1). Stärke 1.0 wie 0x544e90.
 - Verdeckung: Tiefentest an, Tiefe schreiben aus (durchsichtige Textur, 0x40f3d0). Eine Wand vor dem Licht verdeckt den Schein, eine eigene Sichtprüfung hat das PC-Spiel nicht.
 
@@ -114,7 +128,7 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
 - Schäden (Arten 6..9, 14..28), the landing sound.
-- Partikel und Schein in Spiegelungs- und Würfelansichten (Modus 2), Sichtbarkeitsmaske je Ansicht (owner+0x534) und das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).
+- Das Ausblenden der eigenen Flammen in der Innenansicht (0x404296).
 - Größenprüfung des Autos vor dem Schein (FUN_00545180 < 4 Pixel), Lichtzustand bei Schäden (0x56db4c).
 
 ## Prüfung (30.11.2026, Entwicklungsrechner)

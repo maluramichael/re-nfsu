@@ -7,6 +7,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "fx/effects_renderer.h"
+#include "physics/track_collision.h"
 #include "physics/vehicle.h"
 
 namespace nfsu::fx {
@@ -24,11 +25,26 @@ Vec3 row(const Mat4& m, int r) {
     return {m.m[r][0], m.m[r][1], m.m[r][2]};
 }
 
-Vec3 to_world_point(const Mat4& m, Vec3 p) {
-    return row(m, 0) * p.x + row(m, 1) * p.y + row(m, 2) * p.z + row(m, 3);
+FlareView flare_view(const Mat4& view, const Mat4& projection, float viewport_width) {
+    FlareView fv;
+    fv.right = {view.m[0][0], view.m[1][0], view.m[2][0]};
+    fv.up = {view.m[0][1], view.m[1][1], view.m[2][1]};
+    fv.forward = {view.m[0][2], view.m[1][2], view.m[2][2]};
+    // Auge aus der Blickmatrix zurückrechnen: eye = -(t * R^T).
+    const Vec3 t = row(view, 3);
+    fv.eye = (fv.right * t.x + fv.up * t.y + fv.forward * t.z) * -1.0f;
+    fv.focal_pixels = projection.m[0][0] * viewport_width * 0.5f;  // [Ansicht+0xc] (0x40dd00)
+    return fv;
 }
-Vec3 to_world_dir(const Mat4& m, Vec3 d) {
-    return row(m, 0) * d.x + row(m, 1) * d.y + row(m, 2) * d.z;
+
+// 0x56dbba: with fewer wheels on the ground a car light is mirrored at the ground below it.
+constexpr int kWheelsForOwnPlane = 3;
+
+std::optional<float> mirror_ground(const Vehicle& car, const CarLightMarker& marker, const TrackCollision& ground) {
+    if (car.wheels_on_ground() >= kWheelsForOwnPlane) return std::nullopt;
+    SurfaceHit hit;
+    if (!ground.surface_below(place_car_light(marker, car.world_matrix(), 0).position, hit)) return std::nullopt;
+    return hit.height;
 }
 
 }  // namespace
@@ -257,34 +273,36 @@ void RaceEffects::draw_overlays(const Mat4& view, const Mat4& projection, float 
     }
 
     flare_quads_ = 0;
-    const float focal_pixels = projection.m[0][0] * viewport_width * 0.5f;  // [Ansicht+0xc] (0x40dd00)
-    if (options_.flares) draw_flares(view, view_proj, focal_pixels);
+    if (options_.flares) draw_flares(flare_view(view, projection, viewport_width), view_proj);
     if (streaks_on()) post_.add_light_streaks();
 }
 
-void RaceEffects::draw_flares(const Mat4& view, const Mat4& view_proj, float focal_pixels) {
-    const Vec3 right{view.m[0][0], view.m[1][0], view.m[2][0]};
-    const Vec3 up{view.m[0][1], view.m[1][1], view.m[2][1]};
-    const Vec3 forward{view.m[0][2], view.m[1][2], view.m[2][2]};
-    FlareView fv;
-    // Auge aus der Blickmatrix zurückrechnen: eye = -(t * R^T).
-    const Vec3 t{view.m[3][0], view.m[3][1], view.m[3][2]};
-    fv.eye = (right * t.x + up * t.y + forward * t.z) * -1.0f;
-    fv.right = right;
-    fv.up = up;
-    fv.forward = forward;
-    fv.focal_pixels = focal_pixels;
+void RaceEffects::draw_reflected_flares(const Mat4& view, const Mat4& projection, float viewport_width,
+                                        const TrackCollision& ground, std::optional<size_t> hidden) {
+    if (!options_.flares) return;
+    FlareView fv = flare_view(view, projection, viewport_width);
+    fv.mode = 2;
+    flare_quads_scratch_.clear();
+    for (size_t i = 0; i < cars_.size() && i < markers_.size(); ++i) {
+        const Vehicle* car = cars_[i].vehicle;
+        if (!car || hidden == i) continue;
+        for (const CarLightMarker& m : markers_[i].lights) {
+            const float intensity = car_light_intensity(m.type, cars_[i].brake, cars_[i].traffic);
+            build_flare(mirror_car_light(m, car->world_matrix(), intensity, mirror_ground(*car, m, ground)), fv,
+                        flare_quads_scratch_);
+        }
+    }
+    renderer_->draw_flares(device_, flare_quads_scratch_, view * projection);
+}
+
+void RaceEffects::draw_flares(const FlareView& fv, const Mat4& view_proj) {
     flare_quads_scratch_.clear();
     for (size_t i = 0; i < cars_.size() && i < markers_.size(); ++i) {
         if (!cars_[i].vehicle) continue;
         const Mat4 world = cars_[i].vehicle->world_matrix();
         for (const CarLightMarker& m : markers_[i].lights) {
-            FlareLight l;
-            l.position = to_world_point(world, m.position);
-            l.direction = normalize(to_world_dir(world, m.direction));
-            l.type = m.type;
-            l.intensity = car_light_intensity(m.type, cars_[i].brake, cars_[i].traffic);
-            build_flare(l, fv, flare_quads_scratch_);
+            const float intensity = car_light_intensity(m.type, cars_[i].brake, cars_[i].traffic);
+            build_flare(place_car_light(m, world, intensity), fv, flare_quads_scratch_);
         }
     }
     // LampFlares_Draw 0x544f30 für die Spieleransicht (Modus 0). Das Spiel geht nur die Lampen der Sektionen des

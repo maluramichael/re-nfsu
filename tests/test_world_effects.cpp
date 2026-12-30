@@ -104,6 +104,30 @@ NFSU_TEST(world_reflection_view_rules) {
     float w;
     const Vec3 top = transform(rm, {0, 0, 5}, w);
     check(approx(top.z, 65.0f), "0x445ec0: +0x28 negiert, Punkt 5 m über dem Ursprung liegt 5 m darunter");
+
+    // A street lamp in the reflection: axis mirrored (0x5449d0), so it shines at an eye that sees it from above, and
+    // still drawn when only the box of 10 m around it touches the view (0x5677d0, 0x6f3df4).
+    LampFlareInput lamp;
+    lamp.position = {0, 50, 10};
+    lamp.direction = {0, 0, -1};
+    lamp.type = 9;
+    lamp.has_mirror = true;
+    lamp.mirror_z = -10;
+    FlareView v;
+    v.right = {1, 0, 0};
+    v.forward = {0, 1, 0};
+    v.up = {0, 0, 1};
+    v.focal = 640;
+    v.view_projection = game_look_at({}, {0, 50, 0}, {0, 0, 1}) * game_projection_ydown(12000, 0.75f, 1, 0.5f, 3000);
+    FlareQuad q[2];
+    check(lamp_flare_quads(lamp, v, 2, 1, q) == 1, "lamp in the road reflection");
+    const float facing = 10 / std::sqrt(50.0f * 50 + 10 * 10);
+    check(approx((q[0].corner[1].x - q[0].corner[0].x) * 0.5f, (30 + 70 * facing) * 50 / 640, 1e-3f),
+          "lamp in the reflection: size with the mirrored axis");
+    const float edge = 50 / v.view_projection.m[0][0];  // x where the view ends at 50 m
+    lamp.position.x = std::fabs(edge) + 5;
+    check(lamp_flare_quads(lamp, v, 2, 1, q) == 1 && lamp_flare_quads(lamp, v, 1, 1, q) == 0,
+          "5 m beside the view: in the reflection, not in the cube map (box of 2 m, 0x6f41a8)");
 }
 
 NFSU_TEST(world_headlight_projector) {

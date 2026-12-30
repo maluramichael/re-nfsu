@@ -1,5 +1,6 @@
 // -mode race, the picture: each player's view, the cars in it and what lies over the views.
 #include <cmath>
+#include <optional>
 
 #include "core/log.h"
 #include "display.h"
@@ -12,7 +13,7 @@ namespace nfsu::app {
 
 void RaceSession::draw_cars(GfxDevice* d3d, const CarScene& scene, CarPass pass, size_t player) const {
     const bool reflected = pass == CarPass::Reflection;
-    const bool without_own = pass == CarPass::Mirror || (!scene_ && views_[player].chase->inside_car());
+    const bool without_own = pass == CarPass::Mirror || drives_from_inside(player);
     for (size_t k = 0; k < models_.size(); ++k) {
         if ((without_own && k == player) || !car_shown(k) || hides_camera(k)) continue;
         CarPose pose = shown_pose(k);
@@ -117,16 +118,7 @@ void RaceSession::draw_environment(View& own, const CityView& view, CarScene& sc
         own.environment->render(
             d3d, view.eye, view.view,
             [&](const Mat4& v, const Mat4& p, int) {
-                CityView face = view;
-                face.view = v;
-                face.projection = p;
-                face.forward = view_forward(v);
-                face.viewport_width = float(own.environment->edge());
-                face.headlight_car = nullptr;
-                face.figures = nullptr;
-                face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
-                face.options.headlights = 0;
-                city_->draw(d3d, textures_, face);
+                city_->draw(d3d, textures_, cube_side_view(view, v, p, own.environment->edge()));
             },
             clear_color());
         scene.environment = own.environment.get();
@@ -180,6 +172,10 @@ void RaceSession::draw_view(size_t player, const ScreenRect& region) {
         mirror.shadow = false;
         mirror.lamps = scene.lamps;
         draw_cars(d, mirror, CarPass::Reflection, player);
+    };
+    view.draw_reflected_flares = [&] {
+        fx.draw_reflected_flares(view.view, view.projection, region.w, sim_->collision(),
+                                 drives_from_inside(player) ? std::optional(player) : std::nullopt);
     };
     view.draw_cars = [&](GfxDevice* d) {
         fx.after_world(scene.projection.m[2][1]);

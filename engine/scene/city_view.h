@@ -29,6 +29,10 @@ struct CityView {
     Mat4 projection;
     float viewport_width = 0;  // Bildpunkte, für die projizierte Größe (Detailstufen) und Flares
     float focal() const { return projection.m[0][0] * viewport_width * 0.5f; }  // 0x40dcb0
+    // Side of the cube map of the car paint: lamp flares of mode 1. Their size goes by the width of the screen, not by
+    // that of the side (0x40dcb0 reads 0x701034 for every view).
+    bool cube_side = false;
+    float screen_width = 0;  // px, only read for a cube side
     uint32_t flags = 0x1a;   // Ansichtsflags, Spieleransicht vorwärts (scene/world_view.h)
     float max_distance = 0;  // > 0: zusätzlich nichts zeichnen, dessen Quader weiter weg liegt
     bool sky = true;         // the rear view mirror draws none (0x409580 queues it for the player view only)
@@ -44,6 +48,9 @@ struct CityView {
     // DrawShowcaseCarList für Ansicht 0x7405e0). Wird aufgerufen, während das Spiegelziel gebunden ist;
     // die Weltmatrix spiegelt man mit reflected_placement_matrix.
     std::function<void(GfxDevice*)> draw_reflected_cars;
+    // Set: draws the car lights into the reflection, after its lamp flares (0x409650,
+    // RaceEffects::draw_reflected_flares).
+    std::function<void()> draw_reflected_flares;
     // Autos der Spieleransicht. RenderFrameMain 0x409580 zeichnet sie nach der Welt und vor den Lampen-Flares;
     // gesetzt ruft draw sie an dieser Stelle. Ohne Rückruf
     // zeichnet der Aufrufer die Autos nach draw, dann liegen sie über den Flares.

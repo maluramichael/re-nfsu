@@ -155,9 +155,10 @@ struct LampFlareInput {
     bool has_mirror = false;
 };
 
-// LampFlare_ProjectAndFade 0x5447c0 + 0x5443f0 für einen Record. mode 0 = normale Ansicht, 2 = Straßenspiegelung
-// (Mitte auf mirror_z, ohne Faktor 1.5, z-Anteile von R und U mal 10 aus 0x6f3df4). Hängt bis zu zwei Vierecke
-// (zwei Lagen des Typs) an out an und liefert ihre Zahl.
+// LampFlare_ProjectAndFade 0x5447c0 + 0x5443f0 for one record. mode as in fx::FlareView: 0 = player view, 1 = cube map
+// (only near lamps, without their axis), 2 = road reflection (centre at mirror_z, axis mirrored, without the
+// factor 1.5, z of R and U times 10 from 0x6f3df4). Writes up to two quads (two layers of the type) to out, returns
+// their number.
 //   Abstand: d2 = |Auge - Lampe|^2; über 40000 nichts, über 32000 linear ausgeblendet (0x6b6350/54, Modus 2
 //   0x6b6358/5c). Ausrichtung a = dot(normalize(Auge - Lampe), Richtung), < 0 -> 0 (oder |a| bei Bit 0).
 //   x = min(1, a^exp * Stärke), Größe = lerp(size0, size1, x), <= 0 nichts. k = clamp(z / F, kmin, kmax).

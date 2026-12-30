@@ -92,15 +92,7 @@ void TrackViewer::draw() {
         environment_->render(
             d3d, view.eye, view.view,
             [&](const Mat4& v, const Mat4& p, int) {
-                CityView face = view;
-                face.view = v;
-                face.projection = p;
-                face.forward = normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
-                face.viewport_width = float(environment_->edge());
-                face.headlight_car = nullptr;
-                face.options.road_reflection = 0;
-                face.options.headlights = 0;
-                city_->draw(d3d, textures_, face);
+                city_->draw(d3d, textures_, cube_side_view(view, v, p, environment_->edge()));
             },
             clear_color());
         scene.environment = environment_.get();

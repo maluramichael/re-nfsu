@@ -125,6 +125,7 @@ private:
     const Vehicle& shown_vehicle(size_t racer) const;
     CarPose shown_pose(size_t racer) const;
     bool hides_camera(size_t racer) const;  // the camera of the scene is inside this car
+    bool drives_from_inside(size_t player) const { return !scene_ && views_[player].chase->inside_car(); }
     bool split_picture() const { return split() && !scene_; }
     void collect_fx_cars();
     void play_sounds(const std::vector<BodyContact>& contacts, float dt);

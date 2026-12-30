@@ -4,6 +4,7 @@
 //
 //   fx.update(dt, cars, eye, view);          // Weltschritte: Partikel bewegen (0x403a60), Autoeffekte (0x4286a0)
 //   fx.begin_scene(clear, area);             // Szene ins Render-Target (0x40a890 / SceneRTSelect 0x40abd0)
+//   ... road reflection (City), in it fx.draw_reflected_flares(...) ...
 //   ... Welt (City) ...
 //   fx.after_world(horizon);                 // Geschwindigkeitsunschärfe 0x40cd40
 //   ... Autos ...
@@ -26,8 +27,9 @@
 #include "gfx/gfx_device.h"
 
 namespace nfsu {
+class TrackCollision;
 class Vehicle;
-}
+}  // namespace nfsu
 
 namespace nfsu::fx {
 
@@ -99,6 +101,10 @@ public:
     // Draws flares (street lamps of the city, car lights): with light streaks into the trail target, else directly.
     void flare_layer(const std::function<void()>& draw_flares);
     void draw_overlays(const Mat4& view, const Mat4& projection, float viewport_width);
+    // The car lights in the road reflection (0x570d00 with mode 2). The original draws no particles there and neither
+    // of the two in the cube map of the car paint. hidden: index of the car the camera is in.
+    void draw_reflected_flares(const Mat4& view, const Mat4& projection, float viewport_width,
+                               const TrackCollision& ground, std::optional<size_t> hidden);
     void end_scene();
 
     const SpeedBlurFrame& blur_frame() const { return frame_; }
@@ -109,7 +115,7 @@ public:
 private:
     CarFxInput car_input(size_t index, const EffectsCar& car, Vec3 eye) const;
     bool streaks_on() const { return scene_active_ && options_.light_streaks; }
-    void draw_flares(const Mat4& view, const Mat4& view_proj, float focal_pixels);
+    void draw_flares(const FlareView& view, const Mat4& view_proj);
     void log_status(float dt);  // jede Sekunde eine Zeile ins Log (Tempo, Unschärfe, Partikel, Schlupf, Schein)
 
     GfxDevice* device_;

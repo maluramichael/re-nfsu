@@ -26,8 +26,7 @@ Graphics | Brake discs, hood and spoiler paint, door lines of body kits | car_br
 # NFS-7668
 Graphics | Detail levels of the original graphics page | -
 Graphics | Car shadow grows and fades in a jump | car_render_shadow_height
-# NFS-7659
-Graphics | Car lights and particles in the wet road and the paint reflection | -
+Graphics | Car lights and particles in the wet road and the paint reflection | effects_reflected_car_lights,effects_cube_map_lamps,world_reflection_view_rules
 # NFS-7660
 Graphics | Car lights: none on broken lamps, none below 4 pixels, own flames hidden from inside | -
 # NFS-7665

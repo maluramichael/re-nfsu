@@ -186,6 +186,7 @@ void City::draw_renderer(GfxDevice* device, const CityView& view, FrameState& f,
             }
         }
         stats_.reflected_flares = draw_lamp_flares(device, rf, b, 2);
+        if (view.draw_reflected_flares) view.draw_reflected_flares();
         device->set_render_target(saved.target);
         device->set_viewport(saved.viewport);
         f.reflection = shaders_->reflection_texture();
@@ -204,7 +205,7 @@ void City::draw_renderer(GfxDevice* device, const CityView& view, FrameState& f,
         device->set_render_target(saved.target);
         device->set_viewport(saved.viewport);
     }
-    const std::function<void()> lamps = [&] { stats_.flares = draw_lamp_flares(device, f, b, 0); };
+    const std::function<void()> lamps = [&] { stats_.flares = draw_lamp_flares(device, f, b, view.cube_side ? 1 : 0); };
     if (view.flare_layer)
         view.flare_layer(lamps);
     else

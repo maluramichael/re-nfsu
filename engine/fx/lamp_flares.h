@@ -6,9 +6,10 @@
 //   Einheit).
 // Je Licht:
 //   Abstand: d² = |Licht - Auge|², Ausblenden 1 bis 32000, linear auf 0 bis 40000, darüber nichts
-//            (0x6b6350/54; Modus 1 Straßenlampen der Nebenansicht 3900/4000 0x6b6360/64, Modus 2 Spiegelung
+//            (0x6b6350/54; mode 1 cube map of the car paint 3900/4000 0x6b6360/64, mode 2 road reflection
 //            0x6b6358/5c).
 //   Ausrichtung f = dot(Lichtachse, Richtung zum Auge); einseitig max(f, 0), mit Flag-Bit 0 |f| (0x544b80..).
+//   Mode 1 never reads the axis (0x544a01 leaves it at zero), so f = 0.
 //   k = Ansichtstiefe / Brennweite in Pixeln ([Ansicht+0xc] = (Breite/2) / tan(fov/2), 0x40dd00).
 // Je Lage (0x5443f0):
 //   x = min(1, f^Exponent * Stärke); a = a0 + (a1 - a0) x; a <= 0 -> nichts.
@@ -20,6 +21,7 @@
 // Sichtbarkeitsprüfung (Occlusion Query, Lesen der Tiefe) gibt es im PC-Spiel nicht.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "assets/chunk.h"
@@ -64,7 +66,7 @@ struct FlareView {
     Vec3 right, up;          // Spalten 0 und 1 der Blickmatrix (0x544b40..)
     Vec3 forward;            // Blickrichtung (für die Tiefe)
     float focal_pixels = 1;  // (Breite / 2) / tan(waagrechtes fov / 2) = proj._11 * Breite / 2
-    int mode = 0;            // 0 Hauptansicht, 1 Nebenansicht (Lampen), 2 Spiegelung
+    int mode = 0;            // 0 player view and rear view mirror, 1 cube map of the car paint, 2 road reflection
 };
 
 // Ein Viereck einer Lage; Ecken wie ParticleVertex (xyz, Farbe ARGB, uv).
@@ -93,6 +95,13 @@ struct CarLightMarker {
 // also ebenfalls 1.0 nach dem Begrenzen.
 float car_light_intensity(int type, float brake, bool traffic, bool lights_on = true);
 bool is_car_light(uint32_t marker_hash, int* type);
+
+// A light of a car in world coordinates. world: rows forward, left, up, position.
+FlareLight place_car_light(const CarLightMarker& marker, const Mat4& world, float intensity);
+// The same for the road reflection (mode 2). Without ground_z the light is mirrored at the plane of the car (0x56dbcb),
+// with it at the ground below the light (0x544894).
+FlareLight mirror_car_light(const CarLightMarker& marker, const Mat4& world, float intensity,
+                            std::optional<float> ground_z);
 
 // Straßenlampen einer Strecke: Chunk 0x135102 (LampFlareRecords, 0x50 Byte je Eintrag, Daten ab der 16-Byte-Grenze)
 // im Container 0x80135100 von Tracks/TRACKB<id>.lzc (nicht in STREAML1RA.BUN). Felder wie die Autolichter aus

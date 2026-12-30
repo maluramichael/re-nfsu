@@ -447,6 +447,72 @@ NFSU_TEST(effects_lamp_flares) {
           "Verkehr: Scheinwerfer mit LightsOnForDraw 1 (sonst 0), Rücklicht 0.85");
 }
 
+NFSU_TEST(effects_reflected_car_lights) {
+    // Brake light 2 m behind and 0.5 m above the middle of a car that stands 0.4 m above the road at z = 10.
+    CarLightMarker marker;
+    marker.type = 1;
+    marker.position = {-2, 0.6f, 0.5f};
+    marker.direction = normalize(Vec3{-1, 0, 0.5f});
+    Mat4 car = Mat4::identity();
+    car.m[3][0] = 30;
+    car.m[3][2] = 10.4f;
+    const FlareLight plain = place_car_light(marker, car, 1);
+    const FlareLight own = mirror_car_light(marker, car, 1, std::nullopt);
+    check(near_eq(plain.position.z, 10.9f, 1e-4f) && near_eq(own.position.z, 9.9f, 1e-4f),
+          "on its wheels: mirrored at the plane of the car (0x56dbcb)");
+    check(own.position.x == plain.position.x && own.position.y == plain.position.y, "only the height is mirrored");
+    check(near_eq(own.direction.z, -plain.direction.z) && near_eq(own.direction.x, plain.direction.x),
+          "the axis is mirrored too (0x5449d0)");
+    car.m[3][2] = 13;  // in a jump
+    check(near_eq(mirror_car_light(marker, car, 1, 10.0f).position.z, 6.5f, 1e-4f),
+          "in the air: mirrored at the ground below, 10 - (13.5 - 10) (0x5448b4)");
+
+    // 8 m behind the light, screen 1024 px wide: k = 8 / 512 = 0.0156 between 0.01 and 0.02 of the layer 0x6f3f70.
+    FlareView v;
+    v.eye = {20, 0.6f, 9.9f};
+    v.forward = {1, 0, 0};
+    v.right = {0, -1, 0};
+    v.up = {0, 0, 1};
+    v.focal_pixels = 512;
+    v.mode = 2;
+    FlareLight light = own;
+    light.direction = {-1, 0, 0};
+    std::vector<FlareQuad> q;
+    build_flare(light, v, q);
+    check(q.size() == 1, "one layer of the brake light");
+    if (q.size() == 1) {
+        const float half = 30 * (8.0f / 512);
+        const float width = q[0].corners[0].y - q[0].corners[1].y, height = q[0].corners[1].z - q[0].corners[2].z;
+        check(near_eq(width, 2 * half, 1e-3f), "road reflection: without the factor 1.5 (0x54449c)");
+        check(near_eq(height, 20 * half, 1e-3f), "road reflection: ten times as high (0x5445a9)");
+    }
+}
+
+NFSU_TEST(effects_cube_map_lamps) {
+    // Mode 1: fades from 3900 to 4000 m2 (0x6b6360/64) and takes no notice of the axis: layer 0x6f40d8 at x = 0.
+    check(flare_distance_fade(3900, 1) == 1 && near_eq(flare_distance_fade(3950, 1), 0.5f) &&
+              flare_distance_fade(4001, 1) < 0,
+          "cube map: no lamps beyond 63 m");
+    FlareLight lamp;
+    lamp.position = {0, 0, 10};
+    lamp.direction = {0, 0, -1};
+    lamp.type = 9;
+    FlareView v;
+    v.forward = {0, 0, 1};
+    v.right = {1, 0, 0};
+    v.up = {0, 1, 0};
+    v.focal_pixels = 512;
+    v.mode = 1;
+    std::vector<FlareQuad> q;
+    build_flare(lamp, v, q);
+    check(q.size() == 1, "cube map: one layer of the street lamp");
+    if (q.size() == 1) {
+        const float width = q[0].corners[1].x - q[0].corners[0].x;
+        check(near_eq(width, 2 * 30 * (10.0f / 512) * 1.5f, 1e-3f), "cube map: size of x = 0, with the factor 1.5");
+        check((q[0].corners[0].color >> 24) == 110, "cube map: alpha of x = 0");
+    }
+}
+
 NFSU_TEST_DATA(effects_street_lamps) {
     // TRACKB1001.lzc: Chunk 0x135102 mit 425 Laternen, alle Typ 9 (Lage 0x6f40d8), Achse nach unten.
     const ChunkFile f = ChunkFile::load(path_join(path_join(game_dir, "Tracks"), "TRACKB1001.lzc"));

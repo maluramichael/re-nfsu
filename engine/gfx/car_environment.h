@@ -5,8 +5,8 @@
 //  - Effect_SetEnvMapTexture 0x40eb30 bindet sie an EnvMapTex.
 //  - Die Seiten hängen an der Kamera, nicht an der Welt (View_BuildMatrices 0x40ad60 baut die sechs Seitenkameras
 //    aus der Hauptkamera): car.efx schlägt mit dem Spiegelvektor im Ansichtsraum nach (t0 = refl * WorldView).
-//  - In die Seiten kommt die Welt (bei Grafikstufe >= 2, [0x700e78]), Partikel und Lichtschein, nie ein Auto
-//    (RenderFrameMain 0x409580, Schleife 0x40967c..0x40975d). Wer die Welt zeichnet, liefert der Aufrufer.
+//  - Into the sides go the world (graphics level >= 2, [0x700e78]) and the flares of the street lamps, never a car, its
+//    lights or particles (RenderFrameMain 0x409580, loop 0x40967c..0x40975d). The caller draws the world.
 #include <functional>
 
 #include <array>
