@@ -72,6 +72,8 @@ Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (
 
 ## Stand
 
+**30.12.2026 (NFS-7663):** Run from the start with a fresh profile and the car body on the road (`module-dynamics/contacts.md`, "The body on the road"), `tools/autopilot.py` on a Mac, MEDIUM, over-car, 13 minutes real time beside a full test run: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 1 lost (drag event 106), 1 repeated, 140 stages, 1 reset, one help (the over-car).
+
 **29.12.2026 (NFS-6950):** Run from the start with a fresh profile (`tools/autopilot.py` on a Mac, MEDIUM, over-car, 20 minutes real time beside a full test run): **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 1 lost (drag event 62), 1 repeated, 140 stages, 2 resets, one help (the over-car). All 18 drift events on the first attempt. Not run on Windows.
 
 **29.12.2026 (NFS-6483):** Run from the start on Windows with the car chosen per race (MIATA for drag, GOLF else), MEDIUM, over-car, 54 minutes real time beside other load: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 40 trades, every drag event on the first attempt, 7 lost, 7 repeated, 146 stages, 8 resets. Drift event 90 took two attempts and 109 seven of the eight allowed.
