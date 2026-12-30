@@ -48,8 +48,7 @@ public:
     static FrontEndFlow load(const std::string& data_dir, const std::string& language = "English");
 
     void press(MenuKey key);
-    // Mouse, once per frame. A moving pointer selects, a click does what the key for it would do (press).
-    // fonts: to measure the texts that are buttons.
+    // Mouse, once per frame: moving selects, a click does what its key would do. fonts: to measure button texts.
     void point(const MenuPointer& pointer, const std::vector<Font>* fonts);
     unsigned presses() const { return presses_; }  // keys so far (scene/fe_scene.h FeIdleOrbit)
     void update(float dt_ms);
@@ -151,8 +150,7 @@ public:
     // Car in the background with its parts and brake disc (0 stock): chosen or career car, empty in the main menu.
     std::string shown_car() const;
     CarPartChoices shown_parts() const;
-    // The part the garage or a reward page tries on the car right now (RideInfo+0x71c, 0x504450).
-    std::optional<CarSlot> tried_part() const;
+    std::optional<CarSlot> tried_part() const;  // of the garage or a reward page (RideInfo+0x71c, 0x504450)
     int shown_brake_level() const;
     GarageScreens& garage() { return garage_; }
     const GarageScreens& garage() const { return garage_; }
