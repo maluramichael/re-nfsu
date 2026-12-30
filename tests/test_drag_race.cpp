@@ -334,3 +334,22 @@ NFSU_TEST_DATA(drag_ai_race) {
                              std::to_string(out) + " ausgeschieden");
     }
 }
+
+// Slow motion (#4007): at factor 0.4 the car still moves in every picture, not only in every second or third.
+NFSU_TEST_DATA(simulation_slow_motion) {
+    const Fpu24 fpu;
+    RaceSetup setup;
+    setup.track_id = 1201;
+    setup.mode = DriveMode::Drag;
+    setup.autodrive = true;
+    RaceSimulation sim(game_dir, setup);
+    for (int step = 0; step < 60 * 8; ++step) sim.update(1.0f / 60.0f);
+    int standing = 0;
+    for (int frame = 0; frame < 60; ++frame) {
+        const Vec3 before = sim.racer(0).vehicle->position();
+        sim.update(1.0f / 60.0f * 0.4f, 0.4f);
+        const Vec3 after = sim.racer(0).vehicle->position();
+        standing += before.x == after.x && before.y == after.y && before.z == after.z;
+    }
+    check(standing == 0, "pictures without movement in slow motion: " + std::to_string(standing) + " of 60");
+}
