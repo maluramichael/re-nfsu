@@ -83,6 +83,8 @@ What the engine does for the over-car: Damit der zusätzliche Griff das Auto nic
 
 ## Stand
 
+**31.12.2026 (NFS-6534):** The first run from a fresh profile without the over-car, on Windows, `tools/autopilot.py`, MEDIUM, 2:21 hours real time beside other load: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0), `Hilfen: 0 (keine)`.** 36 lost, 32 repeated, 171 stages, 6 resets. Events 35, 39, 53, 59, 60 and 87 were won with fewer parts (see "Wie er fährt"), 53 on the fifth attempt and two classes lower. The tournament 6 took six attempts, 48 five. Two runs before it stopped at events 6 and 35.
+
 **31.12.2026 (NFS-6482):** Run from the start on Windows with the drift search (see "Wie er fährt"), `tools/autopilot.py`, MEDIUM, over-car, 64 minutes real time beside a full test run, builds and other load: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 0 lost, 0 repeated, every event on the first attempt, 139 stages, 0 resets, one help (the over-car).
 
 **31.12.2026 (NFS-6481):** Run from the start on Windows with the new drag driver (see "Wie er fährt"), `tools/autopilot.py`, MEDIUM, over-car, 58 minutes real time beside a full test run and builds: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 0 lost, 0 repeated, every event on the first attempt, 139 stages, 1 reset, one help (the over-car).
