@@ -124,9 +124,12 @@ NFSU_TEST_DATA(pilot_event) {
                             won ? "vorn" : "nicht vorn", run.row(run.stage_index(), 0)->place, me.finish_time,
                             me.finished ? "" : " (nicht im Ziel)");
                 if (e.mode == 4) std::printf(", Limit %.0f s", double(e.time_limit[run.difficulty()]));
-                if (sim.drift() && !sim.drift()->leaderboard().empty())
-                    std::printf(", %.0f Punkte (Sieger %.0f)", sim.drift()->total(),
-                                double(sim.drift()->leaderboard().front().points));
+                if (const DriftScoring* drift = sim.drift()) {
+                    float rival = 0;  // points of the best opponent
+                    for (const DriftScore& s : drift->leaderboard())
+                        if (!s.human) rival = (std::max)(rival, s.points);
+                    std::printf(", %.0f Punkte (best rival %.0f)", drift->total(), rival);
+                }
                 if (const DragRace* drag = sim.drag()) {
                     double rival = 0;  // s, the fastest opponent at the finish so far, 0: none yet
                     for (size_t k = 1; k < sim.racer_count(); ++k)

@@ -236,11 +236,7 @@ NFSU_TEST_DATA(drag_career_pilot) {
 NFSU_TEST_DATA(drag_pilot_stock_car) {
     const Fpu24 fpu;
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
-    const std::vector<CarTypeInfo> types = load_car_types(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
-    const auto car = std::find_if(types.begin(), types.end(), [](const CarTypeInfo& t) { return t.name == "MIATA"; });
-    check(car != types.end(), "MIATA is a car of the game");
-    if (car == types.end()) return;
-    const Career career = nfsu::test::career_before(frontb, *car, 11);
+    const Career career = nfsu::test::career_before(game_dir, "MIATA", 11);
     const CareerEvent& event = *career.event(11);
     const CareerRun run(event, 1, career_entrants(event, career.car(), load_car_presets(frontb)));
     RaceSetup setup = career_race_setup(run, career.levels());
