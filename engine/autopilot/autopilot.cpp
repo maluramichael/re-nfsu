@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "autopilot/car_setup.h"
 #include "core/log.h"
 #include "frontend/feng_text.h"
 #include "game/career_race.h"
@@ -20,6 +21,7 @@ constexpr float kRaceStall = 120.0f;   // s ohne Fortschritt im Rennen: neu star
 constexpr float kRaceLimit = 900.0f;   // s Rennzeit
 constexpr float kPauseHang = 30.0f;
 constexpr int kMaxAttempts = 8;  // je Rennen, dann gilt es als nicht lösbar
+constexpr int kTriesPerCar = 2;  // lost races before he drives with fewer parts
 
 const char* mode_name(const CareerEvent& e) {
     static const char* const kModes[] = {"Rundkurs", "Drag", "Sprint", "Drift", "Zeitfahrt", "Knockout"};
@@ -172,7 +174,7 @@ Input Autopilot::update(const Scene& scene, float dt) {
         total_events_ = total;
         if (tally_.events == 0) next_number_ = won + 1;
     }
-    if (event_ && !scene.run) finish_event(*scene.career);
+    if (event_ && !scene.run && !to_garage_) finish_event(*scene.career);
     if (wait_ > 0) return {};
     wait_ = kKeyPause;
     const MenuStep step = menu_.step(*scene.menu, *scene.career);
@@ -223,8 +225,11 @@ Input Autopilot::pause(const Scene& scene) {
 }
 
 // A lost race is driven again, also one of a tournament: the button is there after every stage.
-PostRaceAction Autopilot::after_race(const CareerRun& run) const {
+PostRaceAction Autopilot::after_race(const Scene& scene) const {
+    const CareerRun& run = *scene.run;
     const bool may_retry = attempt_ + 1 < kMaxAttempts;
+    if (wants_weaker_car(scene))
+        return run.is_tournament() && run.has_next_stage() ? PostRaceAction::QuitTournament : PostRaceAction::Continue;
     if (!run.is_tournament())
         return !run.player_won() && may_retry ? PostRaceAction::Restart : PostRaceAction::Continue;
     const bool last = run.stage_index() + 1 >= run.stage_count();
@@ -234,13 +239,22 @@ PostRaceAction Autopilot::after_race(const CareerRun& run) const {
     return run.has_next_stage() ? PostRaceAction::NextRace : PostRaceAction::Continue;
 }
 
+bool Autopilot::wants_weaker_car(const Scene& scene) const {
+    const CareerRun& run = *scene.run;
+    const bool last = run.stage_index() + 1 >= run.stage_count();
+    const bool lost = last ? !run.player_won() : !career_stage_won(run, run.rows(run.stage_index()));
+    const bool road = !scene.race->drag() && !scene.race->drift() && scene.race->racer_count() > 1;
+    return lost && road && attempt_ + 1 >= kTriesPerCar &&
+           one_class_lower(scene.race->stock_car(0), scene.race->racer(0).upgrades);
+}
+
 Input Autopilot::results(const Scene& scene) {
     if (wait_ > 0) return {};
     wait_ = 0.5f;
     const frontend::ResultsFlow& flow = *scene.results;
     if (flow.page() != frontend::ResultsFlow::Page::Menu || !scene.run) return {MenuKey::Accept};
     const CareerRun& run = *scene.run;
-    const PostRaceAction wanted = after_race(run);
+    const PostRaceAction wanted = after_race(scene);
     int index = -1;
     for (size_t i = 0; i < flow.buttons().size(); ++i)
         if (flow.buttons()[i].action == wanted) index = int(i);
@@ -254,6 +268,16 @@ Input Autopilot::results(const Scene& scene) {
         log_line("Autopilot: Event %u verloren, Versuch %d", event_, attempt_ + 1);
     }
     if (wanted == PostRaceAction::NextRace) attempt_ = 0;
+    if (wants_weaker_car(scene)) {
+        const auto weaker = one_class_lower(scene.race->stock_car(0), scene.race->racer(0).upgrades);
+        menu_.fit_for(event_, weaker->level);
+        to_garage_ = true;
+        attempt_ = 0;
+        ++retries_;
+        ++tally_.repeated;
+        log_line("Autopilot: Event %u verloren, next try one performance class lower", event_);
+        return {MenuKey::Accept};
+    }
     if (wanted == PostRaceAction::Continue && !run.player_won())
         fail(scene, "Event nach " + std::to_string(kMaxAttempts) + " Versuchen nicht gewonnen");
     return {MenuKey::Accept};
@@ -280,6 +304,7 @@ Input Autopilot::race(const Scene& scene, float dt) {
     }
     if (scene.pause) return pause(scene);
     const uint32_t id = scene.run ? scene.run->event().id : 0;
+    to_garage_ = false;
     if (id && id != event_) {
         event_ = id;
         event_start_ = id;

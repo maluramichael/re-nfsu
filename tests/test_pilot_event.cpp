@@ -8,9 +8,11 @@
 //   NFSU_PILOT_SEED=5       added to the seed of the race (default 0 = as in the game): is a win robust or luck?
 //   NFSU_PILOT_FIRST=2      first way of driving (default 0), to measure a single one
 //   NFSU_PILOT_DIFFICULTY=2 0 easy, 1 medium (default), 2 hard: time trial limit and opponents follow it
+//   NFSU_PILOT_CLASSES_LOWER=1  parts taken off until the car is one performance class lower
 //   NFSU_PILOT_TRACE=0.5    alle 0,5 s Ort, Tempo und Fortschritt (Drag: auch Spur, freie Strecke, Hitze)
 // Je Stelle über 45 Grad Rollwinkel eine Zeile "Rolle" mit Rennzeit, Dauer, Winkel, Tempo und Ort.
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +21,7 @@
 
 #include "assets/car_parts.h"
 #include "assets/chunk.h"
+#include "autopilot/car_setup.h"
 #include "career_before.h"
 #include "check.h"
 #include "core/file.h"
@@ -45,6 +48,16 @@ void print_roll(const RollSpot& s) {
 int env_int(const char* name, int fallback) {
     const char* v = std::getenv(name);
     return v ? std::atoi(v) : fallback;
+}
+
+// The parts of the career car, so many performance classes lower than with all of them.
+std::array<int, 11> classes_lower(const std::string& game_dir, const Career& career, int classes) {
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    UpgradeSpec spec;
+    spec.level = career.levels();
+    for (int i = 0; i < classes; ++i)
+        if (const auto lower = autopilot::one_class_lower(find_car_info(infos, career.car()), spec)) spec = *lower;
+    return spec.level;
 }
 
 }  // namespace
@@ -87,11 +100,12 @@ NFSU_TEST_DATA(pilot_event) {
         }
         const CareerEvent& e = *career.event(target);
         CareerRun run(e, difficulty, career_entrants(e, career.car(), presets));
+        const std::array<int, 11> levels = classes_lower(game_dir, career, env_int("NFSU_PILOT_CLASSES_LOWER", 0));
         for (;;) {
             bool won = false;
             for (int attempt = first; attempt < first + attempts && !won; ++attempt) {
                 const auto start = std::chrono::steady_clock::now();
-                RaceSetup setup = career_race_setup(run, career.levels());
+                RaceSetup setup = career_race_setup(run, levels);
                 setup.over_car = over;
                 setup.seed = uint32_t(setup.track_id + seed);  // wie app/race_mode mit festem Zeitschritt
                 RaceSimulation sim(game_dir, setup);

@@ -4,6 +4,7 @@
 // Rufsterne verlangt (CUSTOMIZE, VISUAL: Karosserie, Zubehör, Felgen), trade to the car for the next kind of race
 // (CUSTOMIZE, TRADE IN; first car on purpose), Event auf der Karte wählen,
 // Schwierigkeit im Briefing; nach jedem Event abmelden und das Profil neu laden; nach dem Finale OPTIONS, CREDITS.
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -29,6 +30,7 @@ struct Upgrade {
     int level = 0;
 };
 std::optional<Upgrade> missing_upgrade(const Career& career);
+using PartLevels = std::array<int, 11>;  // Career::levels
 // Rufsterne, die das billigste gesperrte offene Turnier verlangt und dem Karriereauto fehlen, 0 = keine Sperre.
 int wanted_stars(const Career& career);
 // Das nächste Optikteil dafür: Kategorie und Stufe mit den meisten Punkten je Dollar, nur freigeschaltet, bezahlbar
@@ -45,6 +47,8 @@ public:
     // Nach einem Event: einmal abmelden und das Profil neu laden.
     void request_reload() { reload_ = Reload::LogOut; }
     bool reloading() const { return reload_ != Reload::No; }
+    // Drive this event with these parts only, all the others with everything he owns.
+    void fit_for(uint32_t event, const PartLevels& levels) { fitted_event_ = event, fitted_ = levels; }
     // Alles gefahren: zum Abspann.
     void show_credits() { to_credits_ = true; }
 
@@ -64,6 +68,8 @@ private:
     MenuStep profile(const frontend::FrontEndFlow& menu);
     MenuStep shop(const frontend::FrontEndFlow& menu, const Career& career);
     MenuStep garage(const frontend::FrontEndFlow& menu, const Career& career);
+    // The part to buy, else the owned one to put in or the level to go back to for the next event.
+    std::optional<Upgrade> next_part(const Career& career) const;
     // The car for the next event if it is not the career car, else empty.
     std::string trade_target(const Career& career) const;
     MenuStep trade(const frontend::FrontEndFlow& menu, const Career& career, const std::string& car);
@@ -83,8 +89,10 @@ private:
     int tries_ = 0;
     int last_focus_ = -2;
     std::set<uint32_t> tried_;  // events he has already traded (or failed to trade) for
-    int scrolled_ = 0;          // Tasten in Teile- oder Autoliste ohne Fund
-    size_t rim_brand_ = 0;      // Felgenmarke, die er gerade durchsucht
+    std::optional<uint32_t> fitted_event_;
+    PartLevels fitted_{};
+    int scrolled_ = 0;      // Tasten in Teile- oder Autoliste ohne Fund
+    size_t rim_brand_ = 0;  // Felgenmarke, die er gerade durchsucht
     std::string problem_;
 };
 

@@ -151,6 +151,8 @@ public:
     // Seconds along the racing line of the player's performance class, for the gaps of the race display.
     const LapTimeTable& lap_time_table() const { return lap_times_; }
     const RoadNetwork& roads() const { return roads_; }
+    // The car of a racer without its parts.
+    const CarInfo& stock_car(size_t i) const { return find_car_info(car_infos_, racers_[i].car); }
     // Limit of a time trial in s (0x78a310), 0 in every other race.
     double time_limit() const { return double(time_limit_); }
     // Strecke des Spielers im laufenden Rennen in m (Statistik "Total Mileage").

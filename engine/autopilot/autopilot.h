@@ -90,7 +90,9 @@ private:
     Input race(const Scene& scene, float dt);
     Input pause(const Scene& scene);
     // The button he wants in the menu after a race.
-    PostRaceAction after_race(const CareerRun& run) const;
+    PostRaceAction after_race(const Scene& scene) const;
+    // Lost often enough with this car, and there is a class below it to drive in.
+    bool wants_weaker_car(const Scene& scene) const;
     Input results(const Scene& scene);
 
     Settings settings_;
@@ -107,6 +109,7 @@ private:
     int attempt_ = 0;     // lost attempts at this race, the next one drives another way
     int retries_ = 0;     // the same for the whole event
     uint32_t event_start_ = 0;
+    bool to_garage_ = false;  // left a lost event to change the parts, it goes on after that
     bool stage_counted_ = false;
     bool restarting_ = false;  // über die Pause neu starten
     int total_events_ = 112;

@@ -102,6 +102,30 @@ void car_per_race(Menu& m) {
     }
 }
 
+bool all_fitted(const Career& career) {
+    for (int path = 0; path < kUpgradePaths; ++path)
+        for (int level = career.levels()[size_t(path)] + 1; level <= kUpgradeLevels; ++level)
+            if (career.upgrade_bought(path, level)) return false;
+    return true;
+}
+
+// A lost event is driven again with fewer parts, the next one with all of them (NFS-6534).
+void parts_for_one_event(Menu& m) {
+    m.win_up_to(9);
+    const uint32_t event = autopilot::pick_event(m.career);
+    m.pilot.fit_for(event, {});
+    m.start.reset();
+    m.flow.open_underground_menu();
+    check(m.run([&] { return m.start.has_value(); }, 1500) && m.start->event_id == event &&
+              m.career.levels() == std::array<int, 11>{},
+          "event " + std::to_string(event) + " without parts " + m.pilot.problem());
+    m.win_up_to(event);
+    m.start.reset();
+    m.flow.open_underground_menu();
+    check(m.run([&] { return m.start.has_value(); }, 1500) && m.start->event_id != event && all_fitted(m.career),
+          "all parts are back for the next one " + m.pilot.problem());
+}
+
 }  // namespace
 
 NFSU_TEST_DATA(autopilot_menus) {
@@ -139,6 +163,8 @@ NFSU_TEST_DATA(autopilot_menus) {
           "über CUSTOMIZE einkaufen, dann Event 9 " + m.pilot.problem());
     check(m.career.cash() < cash && !autopilot::missing_upgrade(m.career) && m.career.all_unlocked_upgrades_bought(),
           "Teile im Shop bezahlt");
+
+    parts_for_one_event(m);
 
     // Turnier 14 verlangt einen Rufstern: er kauft Optikteile über CUSTOMIZE, VISUAL.
     m.win_up_to(13);

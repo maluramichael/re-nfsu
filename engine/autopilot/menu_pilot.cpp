@@ -1,5 +1,6 @@
 #include "autopilot/menu_pilot.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -122,6 +123,18 @@ std::optional<Upgrade> missing_upgrade(const Career& career) {
     return std::nullopt;
 }
 
+std::optional<Upgrade> MenuPilot::next_part(const Career& career) const {
+    if (const std::optional<Upgrade> buy = missing_upgrade(career)) return buy;
+    const bool fitted = fitted_event_ && pick_event(career) == *fitted_event_;
+    for (const int path : frontend::kTuningPath) {
+        int level = kUpgradeLevels;
+        while (!career.upgrade_bought(path, level)) --level;  // level 0 is always owned
+        if (fitted) level = (std::min)(level, fitted_[size_t(path)]);
+        if (career.levels()[size_t(path)] != level) return Upgrade{path, level};
+    }
+    return std::nullopt;
+}
+
 std::optional<bool> MenuPilot::take_reload_result() {
     std::optional<bool> r = reload_result_;
     reload_result_.reset();
@@ -175,7 +188,7 @@ MenuStep MenuPilot::profile(const frontend::FrontEndFlow& menu) {
 }
 
 MenuStep MenuPilot::shop(const frontend::FrontEndFlow& menu, const Career& career) {
-    const std::optional<Upgrade> wanted = missing_upgrade(career);
+    const std::optional<Upgrade> wanted = next_part(career);
     if (!wanted) return {MenuKey::Back};
     const frontend::CareerShop& shop = menu.career_screens().shop();
     if (shop.path() != wanted->path) return {MenuKey::Down};
@@ -227,7 +240,7 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
     auto is = [&](const char* name) { return std::strcmp(page, name) == 0; };
     // Auf der Seite zum Eintrag want und annehmen.
     auto choose = [&](size_t want) -> MenuStep { return {towards(garage.index(), want)}; };
-    const bool performance = missing_upgrade(career).has_value();
+    const bool performance = next_part(career).has_value();
     const std::optional<Styling> style =
         performance ? std::nullopt : wanted_styling(career, garage.part_database().get());
     if (!performance && !style) {
@@ -279,7 +292,9 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
         if (menu.asking()) {
             if (menu.screen() == Screen::UgReward) return {MenuKey::Accept};  // the first part, the focus is on OK
             const bool ok = dialog->focus() == frontend::find_named(*dialog, "button1");
-            if (menu.screen() == Screen::UgBrand) return {ok ? MenuKey::Accept : MenuKey::Left};
+            // "Install this part?", on the page of the shop when it goes back to stock.
+            if (menu.screen() == Screen::UgBrand || menu.screen() == Screen::UgShop)
+                return {ok ? MenuKey::Accept : MenuKey::Left};
             if (reload_ != Reload::LogOut) return {MenuKey::Back};
             // "Warning! This will log you out": OK ist button1, der Fokus steht auf Cancel.
             if (!ok) return {MenuKey::Left};
@@ -321,7 +336,7 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
             // Nach dem Finale meldet der Knotenpunkt das erst in einem Fenster; darauf warten.
             if (career.finished() && !finale_seen_) return {};
             if (reload_ == Reload::LogOut || to_credits_) return {MenuKey::Back};
-            if (missing_upgrade(career) || wanted_styling(career, parts) || !trade_target(career).empty())
+            if (next_part(career) || wanted_styling(career, parts) || !trade_target(career).empty())
                 return {toward(menu, "CUSTOMIZE")};
             return {toward(menu, "MapScreen")};
         case Screen::Garage:
@@ -337,8 +352,8 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
                     problem_ = "kein fahrbares Event auf der Karte";
                 return {MenuKey::Back};
             }
-            // The map has just opened the next events: first to the garage if the next one wants the other car.
-            if (!trade_target(career).empty()) return {MenuKey::Back};
+            // The map has just opened the next events: first to the garage if the next one wants another car or parts.
+            if (next_part(career) || !trade_target(career).empty()) return {MenuKey::Back};
             if (menu.map_event() != target) return {MenuKey::Right};
             chosen_ = target;
             return {MenuKey::Accept};
