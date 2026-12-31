@@ -9,20 +9,20 @@
 namespace nfsu {
 namespace {
 
-constexpr float kStation = 5.0f;        // m zwischen den Stationen
-constexpr float kLateral = 1.5f;        // m zwischen den Kandidaten
-constexpr int kMaxShift = 3;            // größte Querbewegung je Station in Kandidaten (rund 40 Grad)
-constexpr float kBendCost = 1.5f;       // Strafe je (Änderung der Querbewegung)²: hält die Linie gerade
-constexpr float kAirDistance = 120.0f;  // m nach einer Kuppe ohne volle Bremse
-constexpr float kSide = 1.3f;           // m halbe Breite für die Strecken zum Nachbarn
-constexpr float kStepUp = 2.0f;         // m: so viel darf der Boden je Station steigen
-constexpr float kStepDown = 3.5f;       // m: so viel darf er fallen (Kuppen, Sprünge)
-constexpr float kProbeUp = 0.8f;        // m über dem Boden: Kugel für den Wandabstand
-constexpr float kSweepUp = 0.7f;        // m über dem Boden: Strecke zum Nachbarn
+constexpr float kStation = 5.0f;        // m between the stations
+constexpr float kLateral = 1.5f;        // m between the candidates
+constexpr int kMaxShift = 3;            // largest move across per station, in candidates (about 40 degrees)
+constexpr float kBendCost = 1.5f;       // penalty per (change of the move across)²: keeps the line straight
+constexpr float kAirDistance = 120.0f;  // m after a crest without the full brake
+constexpr float kSide = 1.3f;           // m, half the width of the pieces to the neighbour
+constexpr float kStepUp = 2.0f;         // m: the ground may rise this much per station
+constexpr float kStepDown = 3.5f;       // m: and fall this much (crests, jumps)
+constexpr float kProbeUp = 0.8f;        // m above the ground: sphere for the distance to the wall
+constexpr float kSweepUp = 0.7f;        // m above the ground: piece to the neighbour
 
 struct Field {
     const TrackCollision& col;
-    std::vector<const TrackZone*> zones;  // Rücksetzzonen dieser Richtung
+    std::vector<const TrackZone*> zones;  // reset zones of this direction
     float zone_margin = 0;
     mutable std::vector<SphereContact> contacts;
 
@@ -34,7 +34,7 @@ struct Field {
     }
     bool clear(const Vec3& p, float radius) const {
         const float m = zone_margin;
-        for (const TrackZone* z : zones) {  // 0x427ed0: z_limit 0 gilt immer, sonst nur darunter
+        for (const TrackZone* z : zones) {  // 0x427ed0: z_limit 0 always holds, else only below it
             if (z->z_limit != 0.0f && p.z >= z->z_limit) continue;
             if (z->contains(p.x, p.y)) return false;
             if (m > 0 && (z->contains(p.x + m, p.y) || z->contains(p.x - m, p.y) || z->contains(p.x, p.y + m) ||
@@ -43,7 +43,7 @@ struct Field {
         }
         return col.sphere_contacts({p.x, p.y, p.z + kProbeUp}, radius, polygon_kind::Wall, contacts) == 0;
     }
-    // Drei Strecken in Autobreite: dünne Pfosten stehen sonst zwischen zwei Stationen unbemerkt neben der Mitte.
+    // Three pieces the width of a car: else thin posts between two stations stand unnoticed beside the middle.
     bool open(const Vec3& a, const Vec3& b) const {
         const Vec3 d = normalize(Vec3{b.x - a.x, b.y - a.y, 0.0f});
         for (const float side : {0.0f, kSide, -kSide}) {
@@ -59,10 +59,10 @@ float length_xy(Vec3 v) {
     return std::sqrt(v.x * v.x + v.y * v.y);
 }
 
-// Zustand der Suche: Kandidat j einer Station und die Querbewegung, mit der er erreicht wurde.
+// State of the search: candidate j of a station and the move across it was reached with.
 struct State {
     float cost = FLT_MAX;
-    int from = -1;  // Querbewegung des Vorgängers (Index 0..2 * kMaxShift)
+    int from = -1;  // move across of the predecessor (index 0..2 * kMaxShift)
 };
 
 }  // namespace
@@ -85,7 +85,8 @@ LineSettings measure_line_settings(const CarInfo& info, float share) {
             if (i >= 60)
                 sum += std::fabs(sim::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)) / kStep * car.speed();
         }
-        if (car.speed() > 0.7f * kSpeed) lateral = std::max(lateral, sum / 90.0f);  // ausgebrochen zählt nicht
+        if (car.speed() > 0.7f * kSpeed)
+            lateral = std::max(lateral, sum / 90.0f);  // a car that broke away does not count
     }
     Vehicle car(info, flat);
     car.glide({0, 0, 0}, 0, kSpeed);
@@ -105,7 +106,7 @@ void set_line_speeds(RacingLine& line, const LineSettings& settings) {
     std::vector<LinePoint>& pts = line.points;
     const int n = int(pts.size());
     for (LinePoint& p : pts) p.speed = settings.max_speed;
-    // Tempo aus dem Kurvenradius (Richtungsänderung über rund 24 m), dann rückwärts der Bremsweg.
+    // Speed from the radius of the bend (change of direction over about 24 m), then the braking distance backwards.
     constexpr int kArm = 3;
     for (int i = 0; i < n; ++i) {
         const Vec3 a = pts[size_t(std::max(0, i - kArm))].pos, p = pts[size_t(i)].pos,
@@ -118,8 +119,8 @@ void set_line_speeds(RacingLine& line, const LineSettings& settings) {
         if (curvature > 1e-4f)
             pts[size_t(i)].speed = std::min(settings.max_speed, std::sqrt(settings.lateral_accel / curvature));
     }
-    // Über Kuppen hebt das Auto ab und kann nicht bremsen: nach einem Knick der Steigung nach unten gilt 120 m weit
-    // nur ein Bruchteil der Verzögerung.
+    // Over crests the car lifts off and cannot brake: after a bend of the slope downwards only a part of the
+    // deceleration holds for 120 m.
     std::vector<float> decel(size_t(n), settings.brake_decel);
     auto slope = [&](int i) {
         const Vec3 d = pts[size_t(i + 1)].pos - pts[size_t(i)].pos;
@@ -135,134 +136,164 @@ void set_line_speeds(RacingLine& line, const LineSettings& settings) {
     }
 }
 
-RacingLine build_racing_line(const Route& route, const TrackCollision& collision, const std::vector<TrackZone>& zones,
-                             Vec3 start, float from, float to, const LineSettings& settings) {
-    Field field{collision, {}, settings.zone_margin, {}};
-    const int selector = route.reverse() ? 1 : 0;  // wie Race::find_zone
-    for (const TrackZone& z : zones)
-        if ((z.type == ZoneReset || z.type == ZoneResetToTarget) && (z.selector == -1 || z.selector == selector))
-            field.zones.push_back(&z);
-    RacingLine line;
-    const int stations = std::max(2, int((to - from) / kStation) + 1);
-    const int half = int(settings.half_width / kLateral);
-    const int width = 2 * half + 1;
-    constexpr int kShifts = 2 * kMaxShift + 1;
-    std::vector<State> states(size_t(stations) * width * kShifts);
-    // Bodenhöhe je Zustand. Vorher gab es eine Höhe je Kandidat (die des günstigsten Anschlusses), der zurückverfolgte
-    // Weg konnte aber über einen anderen Vorgänger kommen: An Brücken sprang die Linie so in einem Schritt von einer
-    // Ebene auf die andere (TRACKB1003 bei (962, 351): z 52 auf 40, Karte 3514).
-    std::vector<float> height(size_t(stations) * width * kShifts, 0.0f);
-    auto index = [&](int i, int j, int s) { return (size_t(i) * width + j) * kShifts + s; };
-    auto state = [&](int i, int j, int s) -> State& { return states[index(i, j, s)]; };
-    auto flat_at = [&](int i, int j) {
-        return route.smooth_at(from + float(i) * kStation, float(j - half) * kLateral).point;
-    };
+namespace {
 
-    // Station 0: nur der Startpunkt (der Boden unter dem Auto).
+constexpr int kShifts = 2 * kMaxShift + 1;
+
+// The search for the line: stations every kStation m along the route, candidates every kLateral m across it, and per
+// candidate the shift it was reached with (State).
+struct LineSearch {
+    LineSearch(const Route& r, const Field& f, const LineSettings& s, float from_m, float to_m)
+        : route(r),
+          field(f),
+          settings(s),
+          from(from_m),
+          stations(std::max(2, int((to_m - from_m) / kStation) + 1)),
+          half(int(s.half_width / kLateral)),
+          width(2 * half + 1),
+          states(size_t(stations) * width * kShifts),
+          height(size_t(stations) * width * kShifts, 0.0f),
+          prev_flat(width),
+          cur_flat(width),
+          best(width, FLT_MAX),
+          next_best(width, FLT_MAX) {}
+
+    size_t index(int i, int j, int s) const { return (size_t(i) * width + j) * kShifts + s; }
+    State& state(int i, int j, int s) { return states[index(i, j, s)]; }
+    Vec3 flat_at(int i, int j) const {
+        return route.smooth_at(from + float(i) * kStation, float(j - half) * kLateral).point;
+    }
+    void begin(Vec3 start);
+    bool connect(int i);
+    bool connect_candidate(int i, int j);
+    void carry_over(int i);
+    void trace_back(Vec3 start, RacingLine& line);
+
+    const Route& route;
+    const Field& field;
+    const LineSettings& settings;
+    float from = 0;
+    int stations = 0;
+    int half = 0;
+    int width = 0;
+    int start_slot = 0;
+    std::vector<State> states;
+    // Ground height per state. Before there was one height per candidate (that of the cheapest connection), but the
+    // traced way could come over another predecessor: at bridges the line jumped from one level to the other in one
+    // step (TRACKB1003 at (962, 351): z 52 to 40, card 3514).
+    std::vector<float> height;
+    std::vector<Vec3> prev_flat, cur_flat;  // point of each candidate of the previous station and of this one
+    std::vector<float> best, next_best;     // cheapest state per candidate
+};
+
+// Station 0: only the start point (the ground under the car). Station 0 of prev_flat is the start point itself.
+void LineSearch::begin(Vec3 start) {
     const RouteSample here = route.project(start);
-    const int start_slot = std::clamp(half + int(std::lround(here.lateral / kLateral)), 0, width - 1);
+    start_slot = std::clamp(half + int(std::lround(here.lateral / kLateral)), 0, width - 1);
     state(0, start_slot, kMaxShift).cost = 0.0f;
     height[index(0, start_slot, kMaxShift)] = start.z;
-    // Punkt eines Zustands der vorigen Station; Station 0 ist der Startpunkt selbst.
-    std::vector<Vec3> prev_flat(width), cur_flat(width);
     for (int j = 0; j < width; ++j) prev_flat[size_t(j)] = flat_at(0, j);
     if (!settings.free_start) prev_flat[size_t(start_slot)] = start;
-
-    std::vector<float> best(width, FLT_MAX), next_best(width, FLT_MAX);  // günstigster Zustand je Kandidat
     best[size_t(start_slot)] = 0.0f;
-    if (settings.free_start) {
-        // Jeder freie Kandidat quer zum Startpunkt in dessen Höhe, je Meter Abstand 2 Kostenpunkte. Ein Startplatz
-        // dicht an einer Wand sperrte sonst den Anschluss (TRACKB1008 rückwärts, hinterster Startplatz).
-        for (int j = 0; j < width; ++j) {
-            float z = 0;
-            const Vec3 flat = prev_flat[size_t(j)];
-            if (j != start_slot &&
-                (!field.ground(flat.x, flat.y, start.z, z) || !field.clear({flat.x, flat.y, z}, settings.clearance)))
-                continue;
-            if (j == start_slot && !field.ground(flat.x, flat.y, start.z, z)) z = start.z;
-            const float cost = 2.0f * kLateral * float(std::abs(j - start_slot));
-            state(0, j, kMaxShift).cost = cost;
-            height[index(0, j, kMaxShift)] = z;
-            best[size_t(j)] = cost;
-        }
+    if (!settings.free_start) return;
+    // Every free candidate across the start point at its height, 2 points of cost per metre of distance. Else a start
+    // place close to a wall blocked the connection (TRACKB1008 backwards, rearmost start place).
+    for (int j = 0; j < width; ++j) {
+        float z = 0;
+        const Vec3 flat = prev_flat[size_t(j)];
+        if (j != start_slot &&
+            (!field.ground(flat.x, flat.y, start.z, z) || !field.clear({flat.x, flat.y, z}, settings.clearance)))
+            continue;
+        if (j == start_slot && !field.ground(flat.x, flat.y, start.z, z)) z = start.z;
+        const float cost = 2.0f * kLateral * float(std::abs(j - start_slot));
+        state(0, j, kMaxShift).cost = cost;
+        height[index(0, j, kMaxShift)] = z;
+        best[size_t(j)] = cost;
     }
-    for (int i = 1; i < stations; ++i) {
-        const float d = from + float(i) * kStation;
-        std::fill(next_best.begin(), next_best.end(), FLT_MAX);
-        bool any = false;
-        for (int j = 0; j < width; ++j) {
-            const float lateral = float(j - half) * kLateral;
-            const Vec3 flat = flat_at(i, j);
-            cur_flat[size_t(j)] = flat;
-            int clear = -1;  // Wandabstand am Kandidaten, erst bei Bedarf geprüft
-            float clear_z = 0;
-            for (int m = 0; m < kShifts; ++m) {
-                const int k = j - (m - kMaxShift);
-                if (k < 0 || k >= width || best[size_t(k)] == FLT_MAX) continue;
-                State& target = state(i, j, m);
-                // Je Vorgängerzustand in seiner Höhe; meist liegen alle auf derselben Ebene, dann gilt das letzte
-                // Ergebnis.
-                bool have = false, ok = false;
-                float last_az = 0, z = 0;
-                for (int prev = 0; prev < kShifts; ++prev) {
-                    const State& p = state(i - 1, k, prev);
-                    if (p.cost == FLT_MAX) continue;
-                    const Vec3 a{prev_flat[size_t(k)].x, prev_flat[size_t(k)].y, height[index(i - 1, k, prev)]};
-                    if (!have || std::fabs(a.z - last_az) > 0.3f) {
-                        have = true;
-                        last_az = a.z;
-                        ok = field.ground(flat.x, flat.y, a.z, z);
-                        if (ok) {
-                            const Vec3 pos{flat.x, flat.y, z};
-                            if (clear < 0 || std::fabs(z - clear_z) > 0.5f)
-                                clear = field.clear(pos, settings.clearance), clear_z = z;
-                            ok = clear && field.open(a, pos);
-                        }
-                    }
-                    if (!ok) continue;
-                    const float step = length_xy(Vec3{flat.x, flat.y, z} - a) + 0.004f * std::fabs(lateral);
-                    const float bend = float(m - prev);
-                    const float cost = p.cost + step + kBendCost * bend * bend;
-                    if (cost < target.cost) {
-                        target = {cost, prev};
-                        height[index(i, j, m)] = z;
-                    }
-                }
-                if (target.cost < next_best[size_t(j)]) {
-                    next_best[size_t(j)] = target.cost;
-                    any = true;
-                }
-            }
-        }
-        if (!any) {
-            // Kein Anschluss: Stand mitnehmen (quer unverändert) und die Stelle melden.
-            line.blocked.push_back(d);
-            for (int j = 0; j < width; ++j) {
-                if (best[size_t(j)] == FLT_MAX) continue;
-                const Vec3 pos = cur_flat[size_t(j)];
-                State& target = state(i, j, kMaxShift);
-                for (int prev = 0; prev < kShifts; ++prev) {
-                    const State& p = state(i - 1, j, prev);
-                    if (p.cost == FLT_MAX || p.cost + 1000.0f >= target.cost) continue;
-                    target = {p.cost + 1000.0f, prev};
-                    float z = height[index(i - 1, j, prev)];
-                    field.ground(pos.x, pos.y, z, z);
-                    height[index(i, j, kMaxShift)] = z;
-                }
-                next_best[size_t(j)] = target.cost;
-            }
-        }
-        best.swap(next_best);
-        prev_flat.swap(cur_flat);
-    }
+}
 
-    // Bestes Ende zurückverfolgen.
+// Station i from station i - 1; false when no candidate can be reached.
+bool LineSearch::connect(int i) {
+    std::fill(next_best.begin(), next_best.end(), FLT_MAX);
+    bool any = false;
+    for (int j = 0; j < width; ++j)
+        if (connect_candidate(i, j)) any = true;
+    return any;
+}
+
+bool LineSearch::connect_candidate(int i, int j) {
+    bool any = false;
+    const float lateral = float(j - half) * kLateral;
+    const Vec3 flat = flat_at(i, j);
+    cur_flat[size_t(j)] = flat;
+    int clear = -1;  // distance to the wall at the candidate, checked only when needed
+    float clear_z = 0;
+    for (int m = 0; m < kShifts; ++m) {
+        const int k = j - (m - kMaxShift);
+        if (k < 0 || k >= width || best[size_t(k)] == FLT_MAX) continue;
+        State& target = state(i, j, m);
+        // Per state of the predecessor at its height; mostly all of them are on the same level, then the last result
+        // holds.
+        bool have = false, ok = false;
+        float last_az = 0, z = 0;
+        for (int prev = 0; prev < kShifts; ++prev) {
+            const State& p = state(i - 1, k, prev);
+            if (p.cost == FLT_MAX) continue;
+            const Vec3 a{prev_flat[size_t(k)].x, prev_flat[size_t(k)].y, height[index(i - 1, k, prev)]};
+            if (!have || std::fabs(a.z - last_az) > 0.3f) {
+                have = true;
+                last_az = a.z;
+                ok = field.ground(flat.x, flat.y, a.z, z);
+                if (ok) {
+                    const Vec3 pos{flat.x, flat.y, z};
+                    if (clear < 0 || std::fabs(z - clear_z) > 0.5f)
+                        clear = field.clear(pos, settings.clearance), clear_z = z;
+                    ok = clear && field.open(a, pos);
+                }
+            }
+            if (!ok) continue;
+            const float step = length_xy(Vec3{flat.x, flat.y, z} - a) + 0.004f * std::fabs(lateral);
+            const float bend = float(m - prev);
+            const float cost = p.cost + step + kBendCost * bend * bend;
+            if (cost < target.cost) {
+                target = {cost, prev};
+                height[index(i, j, m)] = z;
+            }
+        }
+        if (target.cost < next_best[size_t(j)]) {
+            next_best[size_t(j)] = target.cost;
+            any = true;
+        }
+    }
+    return any;
+}
+
+// No connection: every reached candidate goes on straight, at a high cost.
+void LineSearch::carry_over(int i) {
+    for (int j = 0; j < width; ++j) {
+        if (best[size_t(j)] == FLT_MAX) continue;
+        const Vec3 pos = cur_flat[size_t(j)];
+        State& target = state(i, j, kMaxShift);
+        for (int prev = 0; prev < kShifts; ++prev) {
+            const State& p = state(i - 1, j, prev);
+            if (p.cost == FLT_MAX || p.cost + 1000.0f >= target.cost) continue;
+            target = {p.cost + 1000.0f, prev};
+            float z = height[index(i - 1, j, prev)];
+            field.ground(pos.x, pos.y, z, z);
+            height[index(i, j, kMaxShift)] = z;
+        }
+        next_best[size_t(j)] = target.cost;
+    }
+}
+
+// From the best end back to the start.
+void LineSearch::trace_back(Vec3 start, RacingLine& line) {
     int slot = 0, shift = 0;
     for (int j = 0; j < width; ++j)
         for (int s = 0; s < kShifts; ++s) {
             const float cost = state(stations - 1, j, s).cost, best_cost = state(stations - 1, slot, shift).cost;
             if (cost == FLT_MAX) continue;
-            // Rundkurs: das erreichbare Ende, das quer dem Start am nächsten liegt, sonst das günstigste.
+            // Circuit: the reachable end closest across to the start, else the cheapest.
             const bool better = settings.end_at_start
                                     ? (best_cost == FLT_MAX || std::abs(j - start_slot) < std::abs(slot - start_slot) ||
                                        (j == slot && cost < best_cost))
@@ -279,13 +310,15 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
         slot = std::clamp(slot - (shift - kMaxShift), 0, width - 1);
         shift = previous < 0 ? kMaxShift : previous;
     }
+}
 
-    // Glätten auf kleine Krümmung (nicht auf kurzen Weg): jeden Punkt dorthin ziehen, wo die zweiten Differenzen am
-    // kleinsten sind, grob (weite Nachbarn) nach fein, solange Boden, Wandabstand und die Stücke zum Nachbarn passen.
-    std::vector<LinePoint>& pts = line.points;
+// Smoothing towards small curvature (not towards a short way): every point is pulled to where the second differences
+// are smallest, coarse (far neighbours) to fine, as long as ground, distance to the wall and the pieces to the
+// neighbours fit.
+void smooth_line(std::vector<LinePoint>& pts, const Field& field, float clearance) {
     const int n = int(pts.size());
-    // Ein Punkt, dessen Nachbarn sich seit seiner letzten Prüfung nicht bewegt haben, käme zum selben Ergebnis: Er wird
-    // übersprungen (gleiches Ergebnis, aber an Wänden anliegende Punkte werden nicht 200-mal neu geprüft).
+    // A point whose neighbours have not moved since it was checked last would come to the same result: it is skipped
+    // (the same result, but points along a wall are not checked 200 times).
     std::vector<unsigned> moved(size_t(n), 1), checked(size_t(n), 0);
     unsigned tick = 1;
     for (const int reach : {12, 8, 6, 4, 3, 2, 1}) {
@@ -306,18 +339,42 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
                 if (length_xy(move) < 0.05f) continue;
                 Vec3 p{old.x + move.x * 0.5f, old.y + move.y * 0.5f, old.z};
                 if (!field.ground(p.x, p.y, old.z, p.z)) continue;
-                if (!field.clear(p, settings.clearance) || !field.open(pts[size_t(i - 1)].pos, p) ||
+                if (!field.clear(p, clearance) || !field.open(pts[size_t(i - 1)].pos, p) ||
                     !field.open(p, pts[size_t(i + 1)].pos))
                     continue;
                 pts[size_t(i)].pos = p;
                 moved[size_t(i)] = ++tick;
                 any = true;
             }
-            if (!any) break;  // nichts mehr bewegt: weitere Durchgänge kämen zum selben Ergebnis
+            if (!any) break;  // nothing moved: more passes would come to the same result
         }
-        std::fill(checked.begin(), checked.end(), 0u);  // neue Reichweite: andere Nachbarn
+        std::fill(checked.begin(), checked.end(), 0u);  // a new reach: other neighbours
     }
+}
 
+}  // namespace
+
+RacingLine build_racing_line(const Route& route, const TrackCollision& collision, const std::vector<TrackZone>& zones,
+                             Vec3 start, float from, float to, const LineSettings& settings) {
+    Field field{collision, {}, settings.zone_margin, {}};
+    const int selector = route.reverse() ? 1 : 0;  // as Race::find_zone
+    for (const TrackZone& z : zones)
+        if ((z.type == ZoneReset || z.type == ZoneResetToTarget) && (z.selector == -1 || z.selector == selector))
+            field.zones.push_back(&z);
+    RacingLine line;
+    LineSearch search(route, field, settings, from, to);
+    search.begin(start);
+    for (int i = 1; i < search.stations; ++i) {
+        if (!search.connect(i)) {
+            // No connection: carry the state over (unchanged across) and report the place.
+            line.blocked.push_back(from + float(i) * kStation);
+            search.carry_over(i);
+        }
+        search.best.swap(search.next_best);
+        search.prev_flat.swap(search.cur_flat);
+    }
+    search.trace_back(start, line);
+    smooth_line(line.points, field, settings.clearance);
     set_line_speeds(line, settings);
     return line;
 }
