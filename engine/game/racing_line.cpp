@@ -382,8 +382,8 @@ bool LineSmoothing::pull(int i, int r) {
     auto at = [&](int k) { return pts[size_t(std::clamp(k, 0, n - 1))].pos; };
     const Vec3 a = at(i - r), b = at(i + r), aa = at(i - 2 * r), bb = at(i + 2 * r);
     const Vec3 old = pts[size_t(i)].pos;
-    const Vec3 move{(4.0f * (a.x + b.x) - aa.x - bb.x) / 6.0f - old.x, (4.0f * (a.y + b.y) - aa.y - bb.y) / 6.0f - old.y,
-                    0.0f};
+    const Vec3 move{(4.0f * (a.x + b.x) - aa.x - bb.x) / 6.0f - old.x,
+                    (4.0f * (a.y + b.y) - aa.y - bb.y) / 6.0f - old.y, 0.0f};
     if (length_xy(move) < 0.05f) return false;
     Vec3 p{old.x + move.x * 0.5f, old.y + move.y * 0.5f, old.z};
     if (!field.ground(p.x, p.y, old.z, p.z)) return false;
