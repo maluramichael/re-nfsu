@@ -15,6 +15,19 @@ bool is_arrow(MenuKey key) {
     return key == MenuKey::Up || key == MenuKey::Down || key == MenuKey::Left || key == MenuKey::Right;
 }
 
+// Step of an arrow key across (Left -1, Right 1) and down (Up -1, Down 1).
+int arrow_dx(MenuKey key) {
+    return key == MenuKey::Left ? -1 : key == MenuKey::Right ? 1 : 0;
+}
+int arrow_dy(MenuKey key) {
+    return key == MenuKey::Up ? -1 : key == MenuKey::Down ? 1 : 0;
+}
+
+// Screens where Left and Right step through the list of cars.
+bool steps_through_cars(Screen s) {
+    return s == Screen::UgChooseCar || s == Screen::CarSelect || s == Screen::RideSelect;
+}
+
 // Screens whose code takes Accept itself, whatever has the focus.
 bool accepts_without_button(Screen s) {
     return s == Screen::CarSelect || is_tuning(s) || s == Screen::UgMap || is_performance_shop(s) ||
@@ -37,6 +50,21 @@ std::optional<Screen> back_to(Screen from) {
     for (const BackStep& step : kBackSteps)
         if (step.from == from) return step.to;
     return std::nullopt;
+}
+
+// Back from the race options: to the tracks, in the mode with several tracks to the cars (the modes without a list of
+// cars to the mode selection).
+Screen back_from_race_options(RaceMode mode, bool no_cars) {
+    if (mode != RaceMode::SeveralTracks) return Screen::TrackSelect;
+    return no_cars ? Screen::ModeSelect : Screen::CarSelect;
+}
+
+// The car selection goes on with the car of the garage, also one changed by Restore Custom Car (Speed.exe 1.4,
+// 0x4abe90): the last customizable car of that name, else the one chosen before.
+size_t car_after_garage(const std::vector<MenuCar>& cars, const std::string& car, size_t chosen) {
+    for (size_t i = 0; i < cars.size(); ++i)
+        if (cars[i].kind == MenuCarKind::Customizable && cars[i].name == car) chosen = i;
+    return chosen;
 }
 
 }  // namespace
@@ -127,12 +155,12 @@ bool FrontEndFlow::press_own_keys(MenuKey key) {
 }
 
 void FrontEndFlow::press_arrow(MenuKey key) {
-    const int dx = key == MenuKey::Left ? -1 : key == MenuKey::Right ? 1 : 0;
-    const int dy = key == MenuKey::Up ? -1 : key == MenuKey::Down ? 1 : 0;
+    const int dx = arrow_dx(key);
+    const int dy = arrow_dy(key);
     if (screen_ == Screen::Garage) {
         garage_.move(dx, dy);
         garage_result(GarageScreens::Result::Stay);
-    } else if (screen_ == Screen::UgChooseCar || screen_ == Screen::CarSelect || screen_ == Screen::RideSelect) {
+    } else if (steps_through_cars(screen_)) {
         step_car(dx);
     } else if (is_tuning(screen_)) {
         move_tuning(dx, dy);
@@ -147,11 +175,10 @@ void FrontEndFlow::press_arrow(MenuKey key) {
         if (screen_ == Screen::UgShop) cue_speech(kTuning);
     } else if (screen_ == Screen::TrackSelect) {
         move_track((dx + dy) < 0 ? -1 : 1);
+    } else if (screen_ == Screen::RaceOptions && dx != 0) {
+        step_race_option(dx);
     } else if (screen_ == Screen::RaceOptions) {
-        if (dx != 0)
-            step_race_option(dx);
-        else
-            player_->move_focus(0, dy);
+        player_->move_focus(0, dy);
     } else if (screen_ == Screen::ModeSelect && dx != 0 && options_.settings().multi_track) {
         // The series of tracks takes the seventh button, so Left and Right switch the split screen page.
         split_ = !split_;
@@ -188,44 +215,50 @@ void FrontEndFlow::press_accept() {
 // after a question (0x4b35d1, then MU_UG_NewOrLoad_PC2.fng at 0x4b3399). Without a profile (test switches, no career
 // data) there is nothing to log out of: ask about quitting.
 void FrontEndFlow::press_back() {
-    if (screen_ == Screen::MainMenu && profiles_.has_profile())
-        open_question(Question::LogOut, text_of(kLogOutQuestion));
-    else if (screen_ == Screen::MainMenu)
-        ask_quit();
-    else if (screen_ == Screen::ModeSelect && split_)
-        split_ = false, show(Screen::ModeSelect);
-    else if (screen_ == Screen::TrackSelect)
-        leave_track_select();
-    else if (screen_ == Screen::RaceOptions) {
-        save_ = true;
-        show(mode_ != RaceMode::SeveralTracks ? Screen::TrackSelect
-             : cars_.empty()                  ? Screen::ModeSelect
-                                              : Screen::CarSelect);
-    } else if (screen_ == Screen::UgStats)
-        show(stats_from_);
-    else if (screen_ == Screen::UgMagazine)
-        close_magazine();
-    else if (screen_ == Screen::UgChooseCar)
-        return;                                             // the first car has to be chosen
-    else if (screen_ == Screen::CarSelect && first_car_) {  // back to player 1
-        levels_ = first_levels_;
-        first_car_.reset();
-        show(Screen::CarSelect);
-    } else if (screen_ == Screen::CarSelect)
-        show(online_car_ ? Screen::OnlineMenu : Screen::ModeSelect);
-    else if (screen_ == Screen::Tuning)
-        show(garage_.is_open() ? Screen::Garage : Screen::CarSelect);
-    else if (screen_ == Screen::Garage) {
-        // The car selection goes on with the car of the garage, also one changed by Restore Custom Car (Speed.exe 1.4,
-        // 0x4abe90).
-        const std::string car = garage_.car();
-        const GarageScreens::Result result = garage_.back();
-        for (size_t i = 0; i < cars_.size() && result == GarageScreens::Result::Leave && !garage_career_; ++i)
-            if (cars_[i].kind == MenuCarKind::Customizable && cars_[i].name == car) car_index_ = i;
-        garage_result(result);
-    } else if (screen_ == Screen::UgShop && garage_.is_open())
-        career_.back(screen_), show(Screen::Garage);  // back() keeps in mind that there is something to save
-    else if (const std::optional<Screen> to = back_to(screen_))
+    switch (screen_) {
+        case Screen::MainMenu:
+            if (profiles_.has_profile())
+                open_question(Question::LogOut, text_of(kLogOutQuestion));
+            else
+                ask_quit();
+            return;
+        case Screen::ModeSelect:
+            if (!split_) break;
+            split_ = false;
+            return show(Screen::ModeSelect);
+        case Screen::TrackSelect:
+            return leave_track_select();
+        case Screen::RaceOptions:
+            save_ = true;
+            return show(back_from_race_options(mode_, cars_.empty()));
+        case Screen::UgStats:
+            return show(stats_from_);
+        case Screen::UgMagazine:
+            return close_magazine();
+        case Screen::UgChooseCar:
+            return;  // the first car has to be chosen
+        case Screen::CarSelect:
+            if (!first_car_) return show(online_car_ ? Screen::OnlineMenu : Screen::ModeSelect);
+            levels_ = first_levels_;  // back to player 1
+            first_car_.reset();
+            return show(Screen::CarSelect);
+        case Screen::Tuning:
+            return show(garage_.is_open() ? Screen::Garage : Screen::CarSelect);
+        case Screen::Garage: {
+            const std::string car = garage_.car();
+            const GarageScreens::Result result = garage_.back();
+            if (result == GarageScreens::Result::Leave && !garage_career_)
+                car_index_ = car_after_garage(cars_, car, car_index_);
+            return garage_result(result);
+        }
+        case Screen::UgShop:
+            if (!garage_.is_open()) break;
+            career_.back(screen_);  // keeps in mind that there is something to save
+            return show(Screen::Garage);
+        default:
+            break;
+    }
+    if (const std::optional<Screen> to = back_to(screen_))
         show(*to);
     else if (is_career_screen(screen_))
         show(career_.back(screen_));
