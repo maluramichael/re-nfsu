@@ -186,20 +186,297 @@ std::unique_ptr<Mode> switch_mode(Context& ctx, LoadingPage& loading, std::uniqu
     }
 }
 
-// NFSU_GL_PROFILE: a mean hides stutter, so also say how the frames spread and how many miss 60 fps.
-void log_frame_distribution(std::vector<float> ms) {
-    constexpr float kSixtyFps = 1000.0f / 60;
-    std::sort(ms.begin(), ms.end());
-    const auto late = ms.end() - std::upper_bound(ms.begin(), ms.end(), kSixtyFps);
-    log_line(
-        "Frame times: median %.1f ms, 95 %% below %.1f ms, 99 %% below %.1f ms, longest %.1f ms, %d of %d over %.1f ms",
-        ms[ms.size() / 2], ms[ms.size() * 95 / 100], ms[ms.size() * 99 / 100], ms.back(), int(late), int(ms.size()),
-        kSixtyFps);
+// NFSU_GL_PROFILE: how long update, drawing and present take, per frame.
+class FrameProfile {
+public:
+    using Time = std::chrono::steady_clock::time_point;
+
+    FrameProfile() {
+        const char* const value = std::getenv("NFSU_GL_PROFILE");
+        on_ = value && *value && std::string(value) != "0";
+    }
+
+    void add(Time start, Time update_end, Time draw_end) {
+        if (!on_) return;
+        ms_.push_back(std::chrono::duration<float, std::milli>(draw_end - start).count());
+        // Present apart from drawing: on Windows it waits for the screen (VSync).
+        using Ms = std::chrono::duration<double, std::milli>;
+        update_.push_back(Ms(update_end - start).count());
+        draw_.push_back(Ms(draw_end - update_end).count());
+        present_.push_back(Ms(std::chrono::steady_clock::now() - draw_end).count());
+    }
+
+    void log() {
+        if (draw_.empty()) return;
+        log_line("Frame profile: %u frames, update %s, draw %s, present %s ms (median/95 %%)", unsigned(draw_.size()),
+                 median_and_95(update_).c_str(), median_and_95(draw_).c_str(), median_and_95(present_).c_str());
+        log_distribution();
+    }
+
+private:
+    // A mean hides stutter, so also say how the frames spread and how many miss 60 fps.
+    void log_distribution() {
+        constexpr float kSixtyFps = 1000.0f / 60;
+        std::sort(ms_.begin(), ms_.end());
+        const auto late = ms_.end() - std::upper_bound(ms_.begin(), ms_.end(), kSixtyFps);
+        log_line(
+            "Frame times: median %.1f ms, 95 %% below %.1f ms, 99 %% below %.1f ms, longest %.1f ms, %d of %d over "
+            "%.1f "
+            "ms",
+            ms_[ms_.size() / 2], ms_[ms_.size() * 95 / 100], ms_[ms_.size() * 99 / 100], ms_.back(), int(late),
+            int(ms_.size()), kSixtyFps);
+    }
+
+    bool on_ = false;
+    std::vector<float> ms_;  // every frame, for the distribution
+    std::vector<double> update_, draw_, present_;
+};
+
+// What the frames of a run work with besides the context.
+struct RunTools {
+    InternalMenu& internal_menu;
+    PerfOverlay& perf;
+    LoadingPage& loading;
+    fx::ConsoleGamma& console_gamma;
+    AutopilotGlue* pilot = nullptr;
+    Recorder* recorder = nullptr;
+    bool watched = false;  // -showcase in a window of its own
+};
+
+// The frames of a run until the window closes or the run ends: steps of the game, jumps to another mode, pictures.
+// -fixed-dt: simulated time instead of the clock, so that runs with -shot are the same picture for picture.
+class FrameLoop {
+public:
+    FrameLoop(Context& ctx, const RunTools& tools) : ctx_(ctx), opt_(ctx.options), tools_(tools) {}
+
+    // The exit code. mode stays with the caller: it goes after the window settings are saved, as it always did.
+    int play(std::unique_ptr<Mode>& mode);
+
+private:
+    struct Steps {
+        int count = 1;
+        float length = 0;  // s
+    };
+
+    double time_now() const { return opt_.fixed_dt > 0 ? simulated_ : wall_clock_.seconds(); }
+    bool device_lost();
+    void follow_display();
+    Steps game_steps(float dt);
+    void update_pointer(const Mode& mode, bool menu_open);
+    bool pilot_ends_run();
+    bool draw(Mode& mode);
+    int finish();
+
+    Context& ctx_;
+    const Options& opt_;
+    RunTools tools_;
+    Clock wall_clock_;
+    double simulated_ = 0;
+    FrameClock frame_clock_{time_now(), opt_.time_scale};  // the one source of time (core/frame_clock.h)
+    float show_due_ = 0;                                   // s of game the showcase still owes
+    bool reported_ = false;
+    double done_at_ = 0;
+    bool paused_ = false;
+    int dropped_ = 0;  // pictures missing in the recording
+    int exit_code_ = 0;
+    FrameProfile profile_;
+};
+
+int FrameLoop::play(std::unique_ptr<Mode>& mode) {
+    log_start_step("game running");
+    while (mode && ctx_.window.pump_messages()) {
+        const auto frame_start = std::chrono::steady_clock::now();
+        if (tools_.recorder && device_lost()) {
+            sleep_ms(50);
+            continue;
+        }
+        if (opt_.fixed_dt > 0) simulated_ += opt_.fixed_dt;
+        const double now = time_now();
+        const float dt = frame_clock_.step(now);  // -speed: time lapse for check runs
+        if (opt_.quit_after > 0 && now > opt_.quit_after) break;
+        follow_display();
+
+        Steps steps = game_steps(dt);
+        ctx_.now = now;
+        if (ctx_.net) ctx_.net->update(now);
+        const bool menu_open = tools_.internal_menu.frame(dt);  // open: the game stands still
+        if (menu_open) steps.count = 0;
+        std::optional<ModeRequest> next = tools_.internal_menu.take_jump();  // teleporter
+        tools_.perf.update(menu_open);
+        for (int i = 0; i < steps.count && !next; ++i) {
+            if (tools_.pilot) tools_.pilot->frame(ctx_, *mode, steps.length);
+            mode->update(steps.length);
+            next = mode->take_request();
+        }
+        ctx_.audio.update(dt);
+        update_pointer(*mode, menu_open);
+        if (tools_.pilot && tools_.pilot->done() && pilot_ends_run()) break;
+        if (next) {
+            if (next->mode == "quit") break;
+            mode = switch_mode(ctx_, tools_.loading, std::move(mode), *next);
+            if (tools_.pilot) tools_.pilot->mode_changed();
+            frame_clock_.jump(time_now());  // the one place for jumps
+            continue;
+        }
+
+        const auto update_end = std::chrono::steady_clock::now();
+        // -turbo: no drawing (no present, no wait for VSync); only the last pictures before -shot, so that states that
+        // only come from drawing (blur, reflection) are filled.
+        if (opt_.turbo && (opt_.shot_path.empty() || now < opt_.shot_at - 4 * opt_.fixed_dt)) continue;
+        if (!draw(*mode)) {
+            if (tools_.recorder) ++dropped_;
+            sleep_ms(50);
+            continue;
+        }
+        const auto draw_end = std::chrono::steady_clock::now();
+        ctx_.device.end_frame(!tools_.recorder);
+        tools_.perf.presented();
+        profile_.add(frame_start, update_end, draw_end);
+        if (tools_.recorder) tools_.recorder->frame(ctx_.device);
+        if (!opt_.shot_path.empty() && now >= opt_.shot_at) {
+            log_line("Bild %s (Modus %s): %s", opt_.shot_path.c_str(), mode->name(),
+                     ctx_.device.save_screenshot(opt_.shot_path) ? "gespeichert" : "FEHLER");
+            break;
+        }
+    }
+    return finish();
+}
+
+// Recording: without a device (screen locked, remote session gone) the game stands still, else it would run on and
+// the piece would be missing in the video.
+bool FrameLoop::device_lost() {
+    const bool lost = ctx_.device.lost();
+    if (lost != paused_)
+        log_line(lost ? "Aufnahme: kein Grafikgerät, Spiel und Aufnahme stehen" : "Aufnahme: Gerät wieder da");
+    paused_ = lost;
+    return lost;
+}
+
+void FrameLoop::follow_display() {
+    Window& window = ctx_.window;
+    Display& display = ctx_.display;
+    if (window.take_fullscreen_toggle()) {  // Alt+Enter
+        display.toggle(window, ctx_.device);
+        ctx_.settings.display = display.settings();  // OPTIONS shows the mode and size that hold
+    }
+    if (display.pending()) {  // OPTIONS: window mode or size changed
+        display.apply_request(window, ctx_.device);
+        ctx_.settings.display = display.settings();
+    }
+    if (window.take_resized() && !tools_.recorder) ctx_.device.resize(window.width(), window.height());
+}
+
+// One step of the game per picture. Watching: fixed steps as in the hidden run, as many as the clock times
+// -showcase-speed asks for, then a picture.
+FrameLoop::Steps FrameLoop::game_steps(float dt) {
+    constexpr float kShowStep = 1.0f / 60;
+    if (!opt_.showcase) return {1, dt};
+    show_due_ = (std::min)(show_due_ + dt * opt_.showcase_speed, 30 * kShowStep);
+    const int count = int(show_due_ / kShowStep);
+    show_due_ -= float(count) * kShowStep;
+    return {count, kShowStep};
+}
+
+void FrameLoop::update_pointer(const Mode& mode, bool menu_open) {
+    Window& window = ctx_.window;
+    window.set_own_pointer(mode.draws_pointer() && !menu_open);
+    if (menu_open) window.take_mouse();  // clicks in the internal menu do not reach the game
+    window.set_mouse_capture(ctx_.display.may_capture_mouse() && mode.captures_mouse() && !menu_open);
+}
+
+// The autopilot is through. A recording keeps the end a moment longer (game time). Watching shows "done" for a while
+// (real time, not -showcase-speed), then ends by itself; with -showcase-hold the window stays until it is closed.
+bool FrameLoop::pilot_ends_run() {
+    constexpr double kShowEnd = 10;  // s after the end that "done" stays (re-playbook section 31)
+    if (!reported_)
+        exit_code_ = tools_.pilot->finish(), reported_ = true,
+        done_at_ = tools_.recorder ? simulated_ : wall_clock_.seconds();
+    if (tools_.recorder && simulated_ - done_at_ < 3) return false;
+    return !tools_.watched || (!opt_.showcase_hold && wall_clock_.seconds() - done_at_ >= kShowEnd);
+}
+
+// false while the device is lost (Alt-Tab, full screen): begin_frame takes it back as soon as it can.
+bool FrameLoop::draw(Mode& mode) {
+    Device& device = ctx_.device;
+    if (!device.begin_frame(mode.clear_color())) return false;
+    mode.draw();
+    tools_.internal_menu.draw(device.get(), device.width(), device.height());
+    if (tools_.pilot && (opt_.showcase || tools_.recorder))
+        tools_.pilot->draw(device.get(), device.width(), device.height());
+    if (ctx_.settings.display.gamma == render::Gamma::Console) tools_.console_gamma.apply(*device.get());
+    tools_.perf.draw(*device.get());  // after everything, the gamma too: it is no part of the picture of the game
+    return true;
+}
+
+int FrameLoop::finish() {
+    profile_.log();
+    if (opt_.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated_ * opt_.time_scale, wall_clock_.seconds());
+    if (tools_.pilot && !reported_) exit_code_ = tools_.pilot->finish();
+    if (tools_.recorder && !tools_.recorder->finish() && exit_code_ == 0) exit_code_ = 1;
+    if (dropped_ > 60) {  // more than a second: the video has a hole, the run does not count
+        log_line("Aufnahme: %d Bilder fehlen im Video", dropped_);
+        exit_code_ = 1;
+    }
+    return exit_code_;
+}
+
+const GameLanguage& choose_language(const Options& opt, const Settings& settings) {
+    const std::string installed = installed_language();
+    const GameLanguage& picked = pick_language(opt.data_dir, settings.language, installed);
+    const GameLanguage& language = has_texts(opt.data_dir, picked) ? picked : game_languages().front();
+    log_line("Language: %s (setting %s, registry %s)", language.name, settings.language.c_str(),
+             installed.empty() ? "-" : installed.c_str());
+    return language;
+}
+
+// Watching: made invisible first, then put on its tile without the focus (in background mode it stays behind).
+void show_watched_window(Window& window, const std::vector<int>& tile, int width, int height) {
+    window.set_spectator(true);
+    if (tile.size() == 4)
+        window.show_tile(tile[0], tile[1], tile[2], tile[3]);
+    else
+        window.show_tile(40, 40, width, height);
+    window.take_resized();
+}
+
+// The renderer that was chosen did not start: the setting goes back to Automatic unless it came from the command line.
+// Returns the notice for the menu, empty when there is nobody to read it.
+std::string renderer_fallback(const Options& opt, Settings& settings, Display& display,
+                              const render::DeviceStartup& startup) {
+    if (!startup.fell_back) return {};
+    const bool renderer_from_cli = !opt.renderer.empty();
+    if (!renderer_from_cli) {
+        settings.display.renderer = render::Backend::Auto;
+        display.set_renderer(render::Backend::Auto);
+    }
+    const std::string notice = std::string("The selected renderer (") + render::backend_label(startup.preferred) +
+                               ") could not be started" +
+                               (startup.reason.empty() ? std::string() : " (" + startup.reason + ")") + ". " +
+                               render::backend_label(startup.used) + " is used instead." +
+                               (renderer_from_cli ? " The renderer setting in nfsu.ini was left unchanged."
+                                                  : " The renderer setting has been reset to Automatic.");
+    log_line("Renderer: %s", notice.c_str());
+    if (display.may_capture_mouse() && !nfsu::background_mode()) return notice;
+    return {};
+}
+
+// NFSU_MENU_TEST=1 only allows the internal menu, the test presses the menu key itself. NFSU_MENU_TEST=cheats also
+// turns the teleporter on, as hidden runs do not read nfsu.ini.
+bool menu_test_run(Settings& settings) {
+    const char* const test_value = std::getenv("NFSU_MENU_TEST");
+    if (test_value && std::string(test_value) == "cheats") settings.cheats = true;
+    return test_value != nullptr;
+}
+
+// Internal menu (F10), performance overlay and loading page: never in background mode, in the autopilot, when
+// watching and with -turbo.
+bool by_hand(const Options& opt) {
+    return !opt.background && !nfsu::background_mode() && !opt.autopilot && !opt.showcase && !opt.turbo &&
+           opt.shot_path.empty();
 }
 
 int run(int argc, char** argv) {
-    int exit_code = 0;
-    log_open(program_file("nfsu.log"));  // vor den Optionen, damit auch ihre Fehler im Log stehen
+    log_open(program_file("nfsu.log"));  // before the options, so that their errors are in the log too
     log_line("%s", program_line(NFSU_VERSION).c_str());
     const Options opt = parse_options(argc, argv);
     log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(),
@@ -210,40 +487,27 @@ int run(int argc, char** argv) {
     const std::string ini = program_file("nfsu.ini");
     Settings settings = effective_settings(opt, ini);
     log_line("Intro-Filme: %s", settings.skip_intro ? "übersprungen (skip_intro)" : "an");
-    const std::string installed = installed_language();
-    const GameLanguage& picked = pick_language(opt.data_dir, settings.language, installed);
-    const GameLanguage& language = has_texts(opt.data_dir, picked) ? picked : game_languages().front();
-    log_line("Language: %s (setting %s, registry %s)", language.name, settings.language.c_str(),
-             installed.empty() ? "-" : installed.c_str());
-    // Autopilot: harte Speichergrenze wie bei den Tests (NFSU_TEST_MEM_MB, 0 schaltet ab). Sie gilt je Prozess auch für
-    // ffmpeg, und x264 (-preset slow) braucht bei vielen Kernen mehr als 1,5 GB: mit 1,5 GB endete die Aufnahme mit
+    const GameLanguage& language = choose_language(opt, settings);
+    // Autopilot: a hard memory limit as for the tests (NFSU_TEST_MEM_MB, 0 turns it off). It holds per process for
+    // ffmpeg too, and x264 (-preset slow) needs more than 1.5 GB with many cores: with 1.5 GB the recording ended with
     // "Cannot allocate memory" (#3929).
     if (opt.autopilot) re::limit_memory("NFSU_TEST_MEM_MB", opt.record_path.empty() ? 1536 : 4096);
-    // Der Autopilot spielt vom Programmstart an: Vorspann an, außer mit -skipintro.
+    // The autopilot plays from the program start: the intro on, unless -skipintro.
     if (opt.autopilot) settings.skip_intro = opt.skip_intro == 1;
     log_start_step("window");
     Display display(settings.display, opt.background || opt.showcase, ini);
     int win_w = 0, win_h = 0;
     display.initial_size(win_w, win_h);
     const bool recording = !opt.record_path.empty();
-    settings.display.width = win_w;  // OPTIONS zeigt die Größe, die gilt, auch ohne Eintrag in der ini
+    settings.display.width = win_w;  // OPTIONS shows the size that holds, also without an entry in the ini
     settings.display.height = win_h;
-    // Zuschauen: erst unsichtbar anlegen, dann ohne Fokus auf die Kachel (im Hintergrundmodus bleibt es hinten).
     const bool watched = opt.showcase && !opt.background && !nfsu::background_mode();
     Window window("Need for Speed Underground (nfsu)", win_w, win_h, !watched);
-    if (watched) {
-        window.set_spectator(true);
-        const std::vector<int>& t = opt.showcase_window;
-        if (t.size() == 4)
-            window.show_tile(t[0], t[1], t[2], t[3]);
-        else
-            window.show_tile(40, 40, win_w, win_h);
-        window.take_resized();
-    }
-    // Die Aufnahme zeichnet in ihrer eigenen Größe, das Fenster bleibt versteckt.
+    if (watched) show_watched_window(window, opt.showcase_window, win_w, win_h);
+    // The recording draws in its own size, the window stays hidden.
     if (recording) settings.display.width = Recorder::kWidth, settings.display.height = Recorder::kHeight;
-    // Autopilot ohne Bild (kein Zusehen, keine Aufnahme, kein -shot): läuft auch, wenn Direct3D 9 bei gesperrtem
-    // Bildschirm kein Gerät hergibt (#3741).
+    // Autopilot without a picture (nobody watching, no recording, no -shot): runs also when Direct3D 9 gives no device
+    // while the screen is locked (#3741).
     const bool unseen = opt.autopilot && !watched && !recording && opt.shot_path.empty();
     log_start_step("graphics device");
     Device device(window.handle(), recording ? Recorder::kWidth : window.width(),
@@ -254,28 +518,12 @@ int run(int argc, char** argv) {
     log_line("Renderer: %s, look: %s, reflections: %s, gamma: %s", render::backend_name(device.get()->backend()),
              render::look_name(device.get()->look()), render::reflections_name(device.get()->reflections()),
              render::gamma_name(settings.display.gamma));
-    std::string startup_notice;
-    const render::DeviceStartup& startup = device.startup();
-    if (startup.fell_back) {
-        const bool renderer_from_cli = !opt.renderer.empty();
-        if (!renderer_from_cli) {
-            settings.display.renderer = render::Backend::Auto;
-            display.set_renderer(render::Backend::Auto);
-        }
-        const std::string notice = std::string("The selected renderer (") + render::backend_label(startup.preferred) +
-                                   ") could not be started" +
-                                   (startup.reason.empty() ? std::string() : " (" + startup.reason + ")") + ". " +
-                                   render::backend_label(startup.used) + " is used instead." +
-                                   (renderer_from_cli ? " The renderer setting in nfsu.ini was left unchanged."
-                                                      : " The renderer setting has been reset to Automatic.");
-        log_line("Renderer: %s", notice.c_str());
-        if (display.may_capture_mouse() && !nfsu::background_mode()) startup_notice = notice;
-    }
+    const std::string startup_notice = renderer_fallback(opt, settings, display, device.startup());
     display.open(window, device);
     // Runs that press their keys themselves ignore the mouse of whoever sits in front.
     window.ignore_mouse(!display.may_capture_mouse() || opt.autopilot || opt.autodrive || !opt.keys.empty());
     log_start_step("sound");
-    // nach dem Fenster: wird vor ihm zerstört
+    // after the window: it is destroyed before it
     GameAudio audio(
         window.handle(), opt.data_dir, language.name,
         {opt.mute || (opt.background && !opt.showcase_sound && !recording), recording, !opt.showcase_nomusic});
@@ -297,162 +545,20 @@ int run(int argc, char** argv) {
         pilot = std::make_unique<AutopilotGlue>(opt);
         ctx.pad = &pilot->pad();
     }
-    // Internes Menü (F10): nie im Hintergrundmodus, im Autopiloten, Zuschauen und bei -turbo.
-    // NFSU_OPEN_MENU=1 (nur zum Prüfen, kein Schalter): erlaubt es auch im Hintergrundlauf und öffnet es gleich.
-    // NFSU_MENU_TEST=1 erlaubt es nur, der Test drückt die Menütaste selbst. NFSU_MENU_TEST=cheats also turns the
-    // teleporter on, as hidden runs do not read nfsu.ini.
+    // NFSU_OPEN_MENU=1 (only for checks, no switch): allows the internal menu in a hidden run too and opens it at once.
     const bool menu_open_now = std::getenv("NFSU_OPEN_MENU") != nullptr;
-    const char* const test_value = std::getenv("NFSU_MENU_TEST");
-    const bool menu_test = menu_open_now || test_value != nullptr;
-    if (test_value && std::string(test_value) == "cheats") settings.cheats = true;
-    const bool played_by_hand = !opt.background && !nfsu::background_mode() && !opt.autopilot && !opt.showcase &&
-                                !opt.turbo && opt.shot_path.empty();
+    const bool menu_test = menu_test_run(settings) || menu_open_now;
+    const bool played_by_hand = by_hand(opt);
     InternalMenu internal_menu(ctx, ini, menu_test || played_by_hand);
     if (menu_open_now) internal_menu.open();
     PerfOverlay perf(ctx, ini, played_by_hand && !recording);
     LoadingPage loading(ctx, played_by_hand && !recording);
     log_start_step("first screen");
-    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): the unique_ptr owns the mode
     std::unique_ptr<Mode> mode = first_mode(ctx, loading, settings.skip_intro);
 
-    // -fixed-dt: Simulationszeit statt Uhrzeit, damit Läufe mit -shot Bild für Bild gleich sind.
-    Clock wall_clock;
-    double simulated = 0;
-    auto time_now = [&]() { return opt.fixed_dt > 0 ? simulated : wall_clock.seconds(); };
-    FrameClock frame_clock(time_now(), opt.time_scale);  // die eine Zeitquelle (core/frame_clock.h)
-    // Zuschauen: feste Schritte wie im kopflosen Lauf, so viele wie die Uhr mal -showcase-speed verlangt, dann ein
-    // Bild.
-    constexpr float kShowStep = 1.0f / 60;
-    constexpr double kShowEnd = 10;  // s nach dem Ende, in denen "fertig" stehen bleibt (re-playbook Abschnitt 31)
-    float show_due = 0;
-    bool reported = false;
-    double done_at = 0;
-    bool paused = false;
-    int dropped = 0;  // Bilder, die der Aufnahme fehlen
-    const char* prof_env = std::getenv("NFSU_GL_PROFILE");
-    const bool profile_frames = prof_env && *prof_env && std::string(prof_env) != "0";
-    std::vector<float> profile_ms;                                      // every frame, for the distribution
-    std::vector<double> profile_update, profile_draw, profile_present;  // ms per frame
-    log_start_step("game running");
-    while (mode && window.pump_messages()) {
-        const auto frame_start = std::chrono::steady_clock::now();
-        // Aufnahme: ohne Gerät (Bildschirm gesperrt, Fernsitzung weg) steht das Spiel, sonst liefe es
-        // weiter und dem Video fehlte das Stück.
-        if (recorder) {
-            const bool lost = device.lost();
-            if (lost != paused)
-                log_line(lost ? "Aufnahme: kein Grafikgerät, Spiel und Aufnahme stehen" : "Aufnahme: Gerät wieder da");
-            paused = lost;
-            if (lost) {
-                sleep_ms(50);
-                continue;
-            }
-        }
-        if (opt.fixed_dt > 0) simulated += opt.fixed_dt;
-        const double now = time_now();
-        // -speed: Zeitraffer für Prüfläufe.
-        const float dt = frame_clock.step(now);
-        if (opt.quit_after > 0 && now > opt.quit_after) break;
-        if (window.take_fullscreen_toggle()) {  // Alt+Enter
-            display.toggle(window, device);
-            settings.display = display.settings();  // OPTIONS zeigt Modus und Größe, die gelten
-        }
-        if (display.pending()) {  // OPTIONS: Fenstermodus oder Größe geändert
-            display.apply_request(window, device);
-            settings.display = display.settings();
-        }
-        if (window.take_resized() && !recorder) device.resize(window.width(), window.height());
-
-        // Ein Schritt des Spiels, beim Zuschauen mehrere je Bild.
-        int steps = 1;
-        float step = dt;
-        if (opt.showcase) {
-            show_due = (std::min)(show_due + dt * opt.showcase_speed, 30 * kShowStep);
-            steps = int(show_due / kShowStep);
-            show_due -= float(steps) * kShowStep;
-            step = kShowStep;
-        }
-        ctx.now = now;
-        if (ctx.net) ctx.net->update(now);
-        const bool menu_open = internal_menu.frame(dt);  // offen: das Spiel steht
-        if (menu_open) steps = 0;
-        std::optional<ModeRequest> next = internal_menu.take_jump();  // Teleporter
-        perf.update(menu_open);
-        for (int i = 0; i < steps && !next; ++i) {
-            if (pilot) pilot->frame(ctx, *mode, step);
-            mode->update(step);
-            next = mode->take_request();
-        }
-        audio.update(dt);
-        window.set_own_pointer(mode->draws_pointer() && !menu_open);
-        if (menu_open) window.take_mouse();  // clicks in the internal menu do not reach the game
-        window.set_mouse_capture(display.may_capture_mouse() && mode->captures_mouse() && !menu_open);
-        if (pilot && pilot->done()) {
-            if (!reported)
-                exit_code = pilot->finish(), reported = true, done_at = recorder ? simulated : wall_clock.seconds();
-            // Aufnahme: das Ende noch kurz stehen lassen (Spielzeit).
-            if (recorder && simulated - done_at < 3) {
-            } else
-                // Zuschauen: "fertig" eine Weile zeigen (echte Zeit, nicht -showcase-speed), dann selbst beenden; mit
-                // -showcase-hold bleibt das Fenster, bis es geschlossen wird.
-                if (!watched || (!opt.showcase_hold && wall_clock.seconds() - done_at >= kShowEnd)) break;
-        }
-        if (next) {
-            if (next->mode == "quit") break;
-            mode = switch_mode(ctx, loading, std::move(mode), *next);
-            if (pilot) pilot->mode_changed();
-            frame_clock.jump(time_now());  // die eine Stelle für Sprünge
-            continue;
-        }
-
-        const auto update_end = std::chrono::steady_clock::now();
-
-        // -turbo: nicht zeichnen (kein Present, kein Warten auf VSync); nur die letzten Bilder vor -shot, damit
-        // Zustände, die erst beim Zeichnen entstehen (Unschärfe, Spiegelung), gefüllt sind.
-        if (opt.turbo && (opt.shot_path.empty() || now < opt.shot_at - 4 * opt.fixed_dt)) continue;
-
-        // Verlorenes Gerät (Alt-Tab, Vollbild): begin_frame holt es zurück, sobald es geht.
-        if (!device.begin_frame(mode->clear_color())) {
-            if (recorder) ++dropped;
-            sleep_ms(50);
-            continue;
-        }
-        mode->draw();
-        internal_menu.draw(device.get(), device.width(), device.height());
-        if (pilot && (opt.showcase || recorder)) pilot->draw(device.get(), device.width(), device.height());
-        if (settings.display.gamma == render::Gamma::Console) console_gamma.apply(*device.get());
-        perf.draw(*device.get());  // after everything, the gamma too: it is no part of the picture of the game
-        const auto draw_end = std::chrono::steady_clock::now();
-        device.end_frame(!recorder);
-        perf.presented();
-        if (profile_frames) {
-            profile_ms.push_back(std::chrono::duration<float, std::milli>(draw_end - frame_start).count());
-            // Present apart from drawing: on Windows it waits for the screen (VSync).
-            using Ms = std::chrono::duration<double, std::milli>;
-            profile_update.push_back(Ms(update_end - frame_start).count());
-            profile_draw.push_back(Ms(draw_end - update_end).count());
-            profile_present.push_back(Ms(std::chrono::steady_clock::now() - draw_end).count());
-        }
-        if (recorder) recorder->frame(device);
-        if (!opt.shot_path.empty() && now >= opt.shot_at) {
-            log_line("Bild %s (Modus %s): %s", opt.shot_path.c_str(), mode->name(),
-                     device.save_screenshot(opt.shot_path) ? "gespeichert" : "FEHLER");
-            break;
-        }
-    }
-    if (!profile_draw.empty()) {
-        log_line("Frame profile: %u frames, update %s, draw %s, present %s ms (median/95 %%)",
-                 unsigned(profile_draw.size()), median_and_95(profile_update).c_str(),
-                 median_and_95(profile_draw).c_str(), median_and_95(profile_present).c_str());
-        log_frame_distribution(profile_ms);
-    }
-    if (opt.turbo) log_line("Turbo: %.1f s Spielzeit in %.1f s", simulated * opt.time_scale, wall_clock.seconds());
-    if (pilot && !reported) exit_code = pilot->finish();
-    if (recorder && !recorder->finish() && exit_code == 0) exit_code = 1;
-    if (dropped > 60) {  // mehr als eine Sekunde: das Video hat ein Loch, der Lauf gilt nicht
-        log_line("Aufnahme: %d Bilder fehlen im Video", dropped);
-        exit_code = 1;
-    }
+    FrameLoop frames(ctx, {internal_menu, perf, loading, console_gamma, pilot.get(), recorder.get(), watched});
+    const int exit_code = frames.play(mode);
     display.save(window);
     log_line("nfsu: beendet");
     return exit_code;
