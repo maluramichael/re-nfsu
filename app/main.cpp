@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -261,6 +262,8 @@ private:
     double time_now() const { return opt_.fixed_dt > 0 ? simulated_ : wall_clock_.seconds(); }
     bool device_lost();
     void follow_display();
+    std::optional<ModeRequest> update(Mode& mode, double now, float dt);
+    bool picture(Mode& mode, double now, FrameProfile::Time frame_start);
     Steps game_steps(float dt);
     void update_pointer(const Mode& mode, bool menu_open);
     bool pilot_ends_run();
@@ -296,20 +299,7 @@ int FrameLoop::play(std::unique_ptr<Mode>& mode) {
         if (opt_.quit_after > 0 && now > opt_.quit_after) break;
         follow_display();
 
-        Steps steps = game_steps(dt);
-        ctx_.now = now;
-        if (ctx_.net) ctx_.net->update(now);
-        const bool menu_open = tools_.internal_menu.frame(dt);  // open: the game stands still
-        if (menu_open) steps.count = 0;
-        std::optional<ModeRequest> next = tools_.internal_menu.take_jump();  // teleporter
-        tools_.perf.update(menu_open);
-        for (int i = 0; i < steps.count && !next; ++i) {
-            if (tools_.pilot) tools_.pilot->frame(ctx_, *mode, steps.length);
-            mode->update(steps.length);
-            next = mode->take_request();
-        }
-        ctx_.audio.update(dt);
-        update_pointer(*mode, menu_open);
+        const std::optional<ModeRequest> next = update(*mode, now, dt);
         if (tools_.pilot && tools_.pilot->done() && pilot_ends_run()) break;
         if (next) {
             if (next->mode == "quit") break;
@@ -318,28 +308,53 @@ int FrameLoop::play(std::unique_ptr<Mode>& mode) {
             frame_clock_.jump(time_now());  // the one place for jumps
             continue;
         }
-
-        const auto update_end = std::chrono::steady_clock::now();
-        // -turbo: no drawing (no present, no wait for VSync); only the last pictures before -shot, so that states that
-        // only come from drawing (blur, reflection) are filled.
-        if (opt_.turbo && (opt_.shot_path.empty() || now < opt_.shot_at - 4 * opt_.fixed_dt)) continue;
-        if (!draw(*mode)) {
-            if (tools_.recorder) ++dropped_;
-            sleep_ms(50);
-            continue;
-        }
-        const auto draw_end = std::chrono::steady_clock::now();
-        ctx_.device.end_frame(!tools_.recorder);
-        tools_.perf.presented();
-        profile_.add(frame_start, update_end, draw_end);
-        if (tools_.recorder) tools_.recorder->frame(ctx_.device);
-        if (!opt_.shot_path.empty() && now >= opt_.shot_at) {
-            log_line("Bild %s (Modus %s): %s", opt_.shot_path.c_str(), mode->name(),
-                     ctx_.device.save_screenshot(opt_.shot_path) ? "gespeichert" : "FEHLER");
-            break;
-        }
+        if (picture(*mode, now, frame_start)) break;
     }
     return finish();
+}
+
+// The steps of the game in this frame, sound and mouse. Returns the jump to another mode the internal menu or the mode
+// asks for.
+std::optional<ModeRequest> FrameLoop::update(Mode& mode, double now, float dt) {
+    Steps steps = game_steps(dt);
+    ctx_.now = now;
+    if (ctx_.net) ctx_.net->update(now);
+    const bool menu_open = tools_.internal_menu.frame(dt);  // open: the game stands still
+    if (menu_open) steps.count = 0;
+    std::optional<ModeRequest> next = tools_.internal_menu.take_jump();  // teleporter
+    tools_.perf.update(menu_open);
+    for (int i = 0; i < steps.count && !next; ++i) {
+        if (tools_.pilot) tools_.pilot->frame(ctx_, mode, steps.length);
+        mode.update(steps.length);
+        next = mode.take_request();
+    }
+    ctx_.audio.update(dt);
+    update_pointer(mode, menu_open);
+    return next;
+}
+
+// Draws and presents the picture of this frame and hands it to the recording. true when the run ends: the -shot
+// picture is saved.
+bool FrameLoop::picture(Mode& mode, double now, FrameProfile::Time frame_start) {
+    const FrameProfile::Time update_end = std::chrono::steady_clock::now();
+    // -turbo: no drawing (no present, no wait for VSync); only the last pictures before -shot, so that states that
+    // only come from drawing (blur, reflection) are filled.
+    if (opt_.turbo && (opt_.shot_path.empty() || now < opt_.shot_at - 4 * opt_.fixed_dt)) return false;
+    if (!draw(mode)) {
+        if (tools_.recorder) ++dropped_;
+        sleep_ms(50);
+        return false;
+    }
+    const FrameProfile::Time draw_end = std::chrono::steady_clock::now();
+    ctx_.device.end_frame(!tools_.recorder);
+    tools_.perf.presented();
+    profile_.add(frame_start, update_end, draw_end);
+    if (tools_.recorder) tools_.recorder->frame(ctx_.device);
+    const bool shot_due = !opt_.shot_path.empty() && now >= opt_.shot_at;
+    if (!shot_due) return false;
+    log_line("Bild %s (Modus %s): %s", opt_.shot_path.c_str(), mode.name(),
+             ctx_.device.save_screenshot(opt_.shot_path) ? "gespeichert" : "FEHLER");
+    return true;
 }
 
 // Recording: without a device (screen locked, remote session gone) the game stands still, else it would run on and
@@ -475,6 +490,19 @@ bool by_hand(const Options& opt) {
            opt.shot_path.empty();
 }
 
+// Sound off: -mute, or a hidden run that neither -showcase-sound nor a recording asks to hear.
+bool sound_muted(const Options& opt, bool recording) {
+    return opt.mute || (opt.background && !opt.showcase_sound && !recording);
+}
+
+// -autopilot: it plays through a pad of its own.
+std::unique_ptr<AutopilotGlue> start_autopilot(const Options& opt, Context& ctx) {
+    if (!opt.autopilot) return nullptr;
+    auto pilot = std::make_unique<AutopilotGlue>(opt);
+    ctx.pad = &pilot->pad();
+    return pilot;
+}
+
 int run(int argc, char** argv) {
     log_open(program_file("nfsu.log"));  // before the options, so that their errors are in the log too
     log_line("%s", program_line(NFSU_VERSION).c_str());
@@ -524,9 +552,8 @@ int run(int argc, char** argv) {
     window.ignore_mouse(!display.may_capture_mouse() || opt.autopilot || opt.autodrive || !opt.keys.empty());
     log_start_step("sound");
     // after the window: it is destroyed before it
-    GameAudio audio(
-        window.handle(), opt.data_dir, language.name,
-        {opt.mute || (opt.background && !opt.showcase_sound && !recording), recording, !opt.showcase_nomusic});
+    GameAudio audio(window.handle(), opt.data_dir, language.name,
+                    {sound_muted(opt, recording), recording, !opt.showcase_nomusic});
     std::unique_ptr<Recorder> recorder;
     if (recording) recorder = std::make_unique<Recorder>(opt.record_path, *audio.mixer());
     audio.set_volumes(settings.options);
@@ -540,11 +567,7 @@ int run(int argc, char** argv) {
     // Hidden runs and -showcase do not read nfsu.ini: there a profile keeps its options as they were saved.
     if (career && career->profiles && !opt.background && !opt.showcase)
         career->profiles->set_ini_options(settings.options);
-    std::unique_ptr<AutopilotGlue> pilot;
-    if (opt.autopilot) {
-        pilot = std::make_unique<AutopilotGlue>(opt);
-        ctx.pad = &pilot->pad();
-    }
+    const std::unique_ptr<AutopilotGlue> pilot = start_autopilot(opt, ctx);
     // NFSU_OPEN_MENU=1 (only for checks, no switch): allows the internal menu in a hidden run too and opens it at once.
     const bool menu_open_now = std::getenv("NFSU_OPEN_MENU") != nullptr;
     const bool menu_test = menu_test_run(settings) || menu_open_now;
