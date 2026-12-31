@@ -92,7 +92,7 @@ void DriftSearch::extend(Node& n, int index) const {
     n.chain.push_back(index);
 }
 
-float DriftSearch::worth(const Node& n) const {
+float DriftSearch::worth(const Node& n) {
     // The multiplier rises when one single drift reaches the threshold: count the way there as part of the step.
     float steps = static_cast<float>(n.points.multiplier());
     if (n.points.next_threshold() > 0)

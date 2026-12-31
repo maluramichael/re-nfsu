@@ -33,7 +33,7 @@ private:
     Node start(const Vehicle& car) const;
     // Drives one piece of input and values the result.
     void extend(Node& node, int index) const;
-    float worth(const Node& node) const;
+    static float worth(const Node& node);
     // The best chains one piece longer.
     std::vector<Node> widen(const std::vector<Node>& beam) const;
     std::vector<int> best_chain(const Vehicle& car) const;

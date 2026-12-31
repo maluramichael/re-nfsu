@@ -11,7 +11,13 @@ namespace nfsu::autopilot {
 
 class DriftDriver {
 public:
+    DriftDriver() = default;
+    DriftDriver(const DriftDriver&) = delete;
+    DriftDriver(DriftDriver&&) = delete;
+    DriftDriver& operator=(const DriftDriver&) = delete;
+    DriftDriver& operator=(DriftDriver&&) = delete;
     virtual ~DriftDriver() = default;
+
     // Inputs for the next frame. car is the car that carries them out.
     virtual VehicleControls drive(const Vehicle& car, float dt) = 0;
     // After a reset of the car: plan anew.
