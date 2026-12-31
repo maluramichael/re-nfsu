@@ -55,7 +55,6 @@ constexpr const char* kLoadSave = "PC_LoadSave.fng";
 constexpr const char* kQuestion = "GenericDialog.fng";
 constexpr const char* kNotice = "GenericOKDialog.fng";
 
-constexpr uint32_t kLogOutQuestion = 0xea9cda09;  // "Warning! This will log you out of the game! ..."
 constexpr uint32_t kQuitQuestion = 0xfd61c7e0;    // "QUIT TO WINDOWS ?"
 constexpr uint32_t kRewardQuestion = 0x9da49222;  // "Would you like to choose this part?"
 constexpr const char* kGarageMovie = "04_GUM_S";  // 0x4e8180
@@ -162,6 +161,23 @@ int FrontEndFlow::object(const char* name) const {
     return find_named(*player_, name);
 }
 
+// Left and right move the cursor meanwhile.
+bool FrontEndFlow::typing() const {
+    return !dialog_ && ((screen_ == Screen::Profile && profiles_.typing()) ||
+                        (screen_ == Screen::LoadSave && load_save_.typing()) || online_.typing());
+}
+
+bool FrontEndFlow::take_save_request() {
+    const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
+    save_ = false;
+    return career || garage || asked;
+}
+
+bool FrontEndFlow::shows_car() const {
+    return screen_ == Screen::CarSelect || is_tuning(screen_) || screen_ == Screen::RideSelect ||
+           screen_ == Screen::Garage || screen_ == Screen::UgChooseCar || screen_ == Screen::UgReward;
+}
+
 const std::string& FrontEndFlow::car() const {
     static const std::string none;
     return cars_.empty() ? none : cars_[car_index_].name;
@@ -245,37 +261,56 @@ static std::unique_ptr<PackagePlayer> browser_bar(const std::vector<FengPackage>
     return bar ? std::make_unique<PackagePlayer>(*bar) : nullptr;
 }
 
+namespace {
+
+// The package of every screen with a fixed one; the others fall back to kTuning.
+struct ScreenPackage {
+    Screen screen;
+    const char* package;
+};
+constexpr ScreenPackage kScreenPackages[] = {
+    {Screen::MainMenu, kMainMenu},
+    {Screen::ModeSelect, kModeSelect},
+    {Screen::TrackSelect, kTrackSelect},
+    {Screen::RaceOptions, kRaceOptions},
+    {Screen::CarSelect, kCarSelect},
+    {Screen::UgMenu, kUgMenu},
+    {Screen::UgMap, kUgMap},
+    {Screen::UgBriefing, kUgBriefing},
+    {Screen::UgShop, kTuning},
+    {Screen::UgBrand, kPartBrand},
+    {Screen::TuningBrand, kPartBrand},
+    {Screen::UgRank, kUgRank},
+    {Screen::UgStats, kUgStats},
+    {Screen::UgExplained, kUgExplained},
+    {Screen::UgChooseCar, kChooseCar},
+    {Screen::UgMagazine, kMagazineGiveth},
+    {Screen::UgMagazineList, kUgMagazines},
+    {Screen::UgCover, kCover},
+    {Screen::RideSelect, kRideSelect},
+    {Screen::Profile, kProfile},
+    {Screen::Splash, kSplash},
+    {Screen::Credits, kCredits},
+    {Screen::LoadSave, kLoadSave},
+};
+
+const char* package_of(Screen screen, const OptionsScreens& options, const GarageScreens& garage,
+                       const RewardScreens& reward) {
+    if (is_options_screen(screen)) return options.package(screen);
+    if (is_online_screen(screen)) return OnlineScreens::package(screen);
+    if (screen == Screen::Garage) return garage.package();
+    if (screen == Screen::UgReward) return reward.package();
+    for (const ScreenPackage& p : kScreenPackages)
+        if (p.screen == screen) return p.package;
+    return kTuning;
+}
+
+}  // namespace
+
 void FrontEndFlow::show(Screen screen) {
     // A unique part comes before everything else after a race (0x4ab670).
     if (screen == Screen::UgMenu && open_reward()) screen = Screen::UgReward;
-    const char* name = screen == Screen::MainMenu         ? kMainMenu
-                       : screen == Screen::ModeSelect     ? kModeSelect
-                       : screen == Screen::TrackSelect    ? kTrackSelect
-                       : screen == Screen::RaceOptions    ? kRaceOptions
-                       : screen == Screen::CarSelect      ? kCarSelect
-                       : screen == Screen::UgMenu         ? kUgMenu
-                       : screen == Screen::UgMap          ? kUgMap
-                       : screen == Screen::UgBriefing     ? kUgBriefing
-                       : screen == Screen::UgShop         ? kTuning
-                       : screen == Screen::UgBrand        ? kPartBrand
-                       : screen == Screen::TuningBrand    ? kPartBrand
-                       : screen == Screen::UgRank         ? kUgRank
-                       : screen == Screen::UgStats        ? kUgStats
-                       : screen == Screen::UgExplained    ? kUgExplained
-                       : screen == Screen::UgChooseCar    ? kChooseCar
-                       : screen == Screen::UgMagazine     ? kMagazineGiveth
-                       : screen == Screen::UgMagazineList ? kUgMagazines
-                       : screen == Screen::UgCover        ? kCover
-                       : screen == Screen::RideSelect     ? kRideSelect
-                       : screen == Screen::Garage         ? garage_.package()
-                       : screen == Screen::UgReward       ? reward_.package()
-                       : screen == Screen::Profile        ? kProfile
-                       : screen == Screen::Splash         ? kSplash
-                       : screen == Screen::Credits        ? kCredits
-                       : screen == Screen::LoadSave       ? kLoadSave
-                                                          : kTuning;
-    if (is_options_screen(screen)) name = options_.package(screen);
-    if (is_online_screen(screen)) name = OnlineScreens::package(screen);
+    const char* name = package_of(screen, options_, garage_, reward_);
     const Screen from = screen_;
     background_.reset();
     middle_.reset();
@@ -284,7 +319,7 @@ void FrontEndFlow::show(Screen screen) {
     question_ = Question::None;
     if ((screen == Screen::UgMap || screen == Screen::TrackSelect) && find_package(packages_, kUgMapBack)) {
         background_ = std::make_unique<PackagePlayer>(require(packages_, kUgMapBack));
-        // Platzhalter "Difficulty: Extreme" gehören zur Streckenwahl.
+        // The placeholders "Difficulty: Extreme" belong to the track selection.
         for (const char* n : {"Difficulty", "Level"}) hide_prefixed(*background_, n);
         hide_track_map(*background_);
     }
@@ -297,6 +332,17 @@ void FrontEndFlow::show(Screen screen) {
     player_ = std::make_unique<PackagePlayer>(require(packages_, name));
     screen_ = screen;
     log_line("Frontend: %s", name);
+    setup_screen(screen, from);
+    update_bar();
+    cue_speech(name);
+    // A waiting magazine comes before the hub (0x4ab640); a message (finale) goes first.
+    if (screen == Screen::UgMenu && !dialog_ && career_.career()) {
+        career_.career()->award_task_magazines();
+        if (career_.career()->new_magazine() >= 0) show(Screen::UgMagazine);
+    }
+}
+
+void FrontEndFlow::setup_screen(Screen screen, Screen from) {
     if (screen == Screen::MainMenu) {
         split_ = false;
         first_car_.reset();
@@ -324,7 +370,7 @@ void FrontEndFlow::show(Screen screen) {
                           options_.settings().options.speed_in_mph);
         stats_.open(*player_);
     } else if (screen == Screen::Credits) {
-        // Das Paket setzt auch Leiste und Überschrift selbst.
+        // The package sets the bar and the heading itself too.
         credits_.setup(*player_, language_);
     } else if (screen == Screen::Splash) {  // open_splash fills it
     } else if (is_online_screen(screen)) {
@@ -342,7 +388,7 @@ void FrontEndFlow::show(Screen screen) {
         setup_garage_back(), setup_car_list();
     else if (screen == Screen::Garage) {
         setup_garage_back();
-        // Leiste unter jeder Garagenseite außer der Lackwahl, die ihre eigene mitbringt (0x504be0, 0x505780).
+        // The bar under every page of the garage but the paint selection, which brings its own (0x504be0, 0x505780).
         if (!garage_.own_bar()) middle_ = browser_bar(packages_);
         garage_.show(*player_, middle_.get(), background_.get(), language_);
     } else if (screen == Screen::UgReward) {
@@ -351,40 +397,40 @@ void FrontEndFlow::show(Screen screen) {
         garage_.show_frame(middle_.get(), background_.get(), language_);
         if (middle_) garage_.show_level_icon(*middle_, 4);
         reward_.setup(*player_, language_);
-    } else if (is_career_screen(screen)) {
-        if (is_performance_shop(screen)) setup_garage_back();
-        if (screen == Screen::UgBrand) {
-            middle_ = browser_bar(packages_);
-            garage_.show_frame(middle_.get(), background_.get(), language_);
-        }
-        career_.setup(screen, *player_, background_.get(), language_);
-        if (screen == Screen::UgBrand && middle_) {
-            career_.brands().show_arrows(*middle_);
-            const CareerShop& shop = career_.shop();  // the page of the brands keeps the mark of the level (0x50b9e0)
-            show_named(
-                *middle_, "Unlocked_Icon",
-                shop.level() > 0 && career_.career()->new_part_level(upgrade_category(shop.path())) == shop.level());
-        }
-        show_map_track();
-        open_career_dialog();
+    } else if (is_career_screen(screen))
+        setup_career_screen(screen);
+    else
+        setup_tuning_screen(screen, from);
+}
+
+void FrontEndFlow::setup_career_screen(Screen screen) {
+    if (is_performance_shop(screen)) setup_garage_back();
+    if (screen == Screen::UgBrand) {
+        middle_ = browser_bar(packages_);
+        garage_.show_frame(middle_.get(), background_.get(), language_);
+    }
+    career_.setup(screen, *player_, background_.get(), language_);
+    if (screen == Screen::UgBrand && middle_) {
+        career_.brands().show_arrows(*middle_);
+        const CareerShop& shop = career_.shop();  // the page of the brands keeps the mark of the level (0x50b9e0)
+        show_named(*middle_, "Unlocked_Icon",
+                   shop.level() > 0 && career_.career()->new_part_level(upgrade_category(shop.path())) == shop.level());
+    }
+    show_map_track();
+    open_career_dialog();
+}
+
+// Tuning and TuningBrand: the performance parts outside the career.
+void FrontEndFlow::setup_tuning_screen(Screen screen, Screen from) {
+    setup_garage_back();
+    if (screen == Screen::TuningBrand) {
+        middle_ = browser_bar(packages_);
+        garage_.show_frame(middle_.get(), background_.get(), language_);
     } else {
-        setup_garage_back();
-        if (screen == Screen::TuningBrand) {
-            middle_ = browser_bar(packages_);
-            garage_.show_frame(middle_.get(), background_.get(), language_);
-        } else {
-            if (!is_tuning(from)) tuning_.move_row(0, levels_);
-            tuning_.open(*player_, language_);
-        }
-        show_tuning();
+        if (!is_tuning(from)) tuning_.move_row(0, levels_);
+        tuning_.open(*player_, language_);
     }
-    update_bar();
-    cue_speech(name);
-    // Wartet ein Magazin, kommt es vor dem Knotenpunkt (0x4ab640); eine Meldung (Finale) hat Vorrang.
-    if (screen == Screen::UgMenu && !dialog_ && career_.career()) {
-        career_.career()->award_task_magazines();
-        if (career_.career()->new_magazine() >= 0) show(Screen::UgMagazine);
-    }
+    show_tuning();
 }
 
 // Schnellrennen: Autos und Strecken, die ein Karriere-Event als Belohnung nennt, sind bis zu dessen Sieg gesperrt
@@ -901,44 +947,97 @@ void FrontEndFlow::on_focus_changed() {
     }
 }
 
+// Screen_MU_Main_PC::NotificationMessage 0x4b3240: QuickRace -> MU_QuickRaceModeSelect.fng, UndergroundMode -> career.
+void FrontEndFlow::accept_main_menu(uint32_t object_hash) {
+    if (object_hash == kQuickRaceButton)
+        show(Screen::ModeSelect);
+    else if (object_hash == feng_hash("UndergroundMode")) {
+        if (const auto next = career_.enter(career_start_car_, career_start_price_)) show(*next);
+    } else if (object_hash == feng_hash("Options")) {
+        options_.reset();
+        show(Screen::Options);
+    } else if (object_hash == feng_hash("Online"))
+        // The original logs in first (MU_Online_NetworkLogin.fng). There are no accounts any more.
+        show(Screen::OnlineMenu);
+    else if (object_hash == feng_hash("Customize") && career_.career() && !cars_.empty())
+        show(Screen::RideSelect);
+    else if (object_hash == feng_hash("STATISTICS")) {
+        stats_from_ = Screen::MainMenu;
+        show(Screen::UgStats);
+    } else
+        // CUSTOMIZE RIDE needs the career data.
+        open_dialog(kFeatureDisabledText);
+}
+
+void FrontEndFlow::accept_mode_select(uint32_t object_hash) {
+    if (split_button_ >= 0 && player_->package().objects[split_button_].hash == object_hash) {
+        split_ = true;
+        show(Screen::ModeSelect);
+        return;
+    }
+    for (const auto& [o, m] : mode_buttons_) {
+        if (player_->package().objects[o].hash != object_hash) continue;
+        mode_ = m;
+        online_car_ = false;
+        series_.clear();
+        show(cars_.empty() ? after_car() : Screen::CarSelect);
+        return;
+    }
+}
+
+// The hub of the career and the pages it opens: map, briefing and the performance shop.
+void FrontEndFlow::accept_career(uint32_t object_hash) {
+    const bool hub = screen_ == Screen::UgMenu;
+    if (hub && object_hash == feng_hash("UGRanking")) {
+        show(Screen::UgRank);
+    } else if (hub && object_hash == feng_hash("Magazines")) {
+        show(Screen::UgMagazineList);
+    } else if (hub && object_hash == feng_hash("STATISTICS")) {
+        stats_from_ = Screen::UgMenu;
+        show(Screen::UgStats);
+    } else if (hub && object_hash == feng_hash("CUSTOMIZE")) {
+        // Garage of the career (0x504990(1, "MU_Garage.fng"), Caliko06 garage.md section 1). The first visit of a
+        // career begins with a movie (0x4eb05e).
+        if (career_.career() && !career_.career()->garage_movie_seen()) {
+            career_.career()->mark_garage_movie_seen();
+            save_ = true;
+            movie_ = MenuMovie{kGarageMovie, true};
+        }
+        open_career_garage();
+    } else if (hub && object_hash == feng_hash("SAVE") && profiles_.has_profile()) {
+        open_load_save(true);  // 0x4eb0d1; without a profile career_ only saves the running state
+    } else if (const auto next = career_.accept(screen_, object_hash)) {
+        show(*next);
+        if (screen_ == Screen::UgBriefing) movie_before_the_briefing();
+    } else if (const auto question = career_.take_question()) {
+        open_question(Question::PerformancePart, text_of(*question));
+        if (dialog_) dialog_->set_focus(find_named(*dialog_, "button1"));  // recording of the original
+    } else if (screen_ == Screen::UgShop) {
+        career_.move(screen_, 0, 0, *player_, background_.get(), language_);
+        if (const auto refusal = career_.take_dialog()) open_notice(*refusal, kOkLabel);
+    } else
+        open_career_dialog();
+}
+
+// Car selection and its performance parts: on to the next step, or to player 2 in split screen.
+void FrontEndFlow::accept_car() {
+    if (is_tuning(screen_) && !accept_tuning()) return;
+    if (split_ && !first_car_) {  // now player 2 chooses, from a stock car
+        first_car_ = SecondCar{car(), ride_upgrades(), ride_parts(), ride_turbo_brand()};
+        first_levels_ = std::exchange(levels_, {});
+        show(Screen::CarSelect);
+        return;
+    }
+    show(after_car());
+}
+
 void FrontEndFlow::on_accept(uint32_t object_hash) {
     switch (screen_) {
         case Screen::MainMenu:
-            // Screen_MU_Main_PC::NotificationMessage 0x4b3240: QuickRace -> MU_QuickRaceModeSelect.fng,
-            // UndergroundMode -> Karriere.
-            if (object_hash == kQuickRaceButton)
-                show(Screen::ModeSelect);
-            else if (object_hash == feng_hash("UndergroundMode")) {
-                if (const auto next = career_.enter(career_start_car_, career_start_price_)) show(*next);
-            } else if (object_hash == feng_hash("Options")) {
-                options_.reset();
-                show(Screen::Options);
-            } else if (object_hash == feng_hash("Online"))
-                // The original logs in first (MU_Online_NetworkLogin.fng). There are no accounts any more.
-                show(Screen::OnlineMenu);
-            else if (object_hash == feng_hash("Customize") && career_.career() && !cars_.empty())
-                show(Screen::RideSelect);
-            else if (object_hash == feng_hash("STATISTICS")) {
-                stats_from_ = Screen::MainMenu;
-                show(Screen::UgStats);
-            } else
-                // CUSTOMIZE RIDE braucht die Karrieredaten.
-                open_dialog(kFeatureDisabledText);
+            accept_main_menu(object_hash);
             break;
         case Screen::ModeSelect:
-            if (split_button_ >= 0 && player_->package().objects[split_button_].hash == object_hash) {
-                split_ = true;
-                show(Screen::ModeSelect);
-                return;
-            }
-            for (const auto& [o, m] : mode_buttons_) {
-                if (player_->package().objects[o].hash != object_hash) continue;
-                mode_ = m;
-                online_car_ = false;
-                series_.clear();
-                show(cars_.empty() ? after_car() : Screen::CarSelect);
-                return;
-            }
+            accept_mode_select(object_hash);
             break;
         case Screen::TrackSelect:
             accept_track();
@@ -954,35 +1053,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::UgBriefing:
         case Screen::UgShop:
         case Screen::UgBrand:
-            if (screen_ == Screen::UgMenu && object_hash == feng_hash("UGRanking")) {
-                show(Screen::UgRank);
-            } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("Magazines")) {
-                show(Screen::UgMagazineList);
-            } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("STATISTICS")) {
-                stats_from_ = Screen::UgMenu;
-                show(Screen::UgStats);
-            } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("CUSTOMIZE")) {
-                // Garage der Karriere (0x504990(1, "MU_Garage.fng"), Caliko06 garage.md Abschnitt 1).
-                // The first visit of a career begins with a movie (0x4eb05e).
-                if (career_.career() && !career_.career()->garage_movie_seen()) {
-                    career_.career()->mark_garage_movie_seen();
-                    save_ = true;
-                    movie_ = MenuMovie{kGarageMovie, true};
-                }
-                open_career_garage();
-            } else if (screen_ == Screen::UgMenu && object_hash == feng_hash("SAVE") && profiles_.has_profile()) {
-                open_load_save(true);  // 0x4eb0d1; without a profile career_ only saves the running state
-            } else if (const auto next = career_.accept(screen_, object_hash)) {
-                show(*next);
-                if (screen_ == Screen::UgBriefing) movie_before_the_briefing();
-            } else if (const auto question = career_.take_question()) {
-                open_question(Question::PerformancePart, text_of(*question));
-                if (dialog_) dialog_->set_focus(find_named(*dialog_, "button1"));  // recording of the original
-            } else if (screen_ == Screen::UgShop) {
-                career_.move(screen_, 0, 0, *player_, background_.get(), language_);
-                if (const auto refusal = career_.take_dialog()) open_notice(*refusal, kOkLabel);
-            } else
-                open_career_dialog();
+            accept_career(object_hash);
             break;
         case Screen::RideSelect:
             open_garage(car(), false);
@@ -993,14 +1064,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::CarSelect:
         case Screen::Tuning:
         case Screen::TuningBrand:
-            if (is_tuning(screen_) && !accept_tuning()) break;
-            if (split_ && !first_car_) {  // now player 2 chooses, from a stock car
-                first_car_ = SecondCar{car(), ride_upgrades(), ride_parts(), ride_turbo_brand()};
-                first_levels_ = std::exchange(levels_, {});
-                show(Screen::CarSelect);
-                break;
-            }
-            show(after_car());
+            accept_car();
             break;
         case Screen::Options:
         case Screen::OptionsList:
@@ -1012,9 +1076,9 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::Profile:
         case Screen::Credits:
         case Screen::UgExplained:
-            // Willkommenstext 0x4b37d0: Accept legt die Karriere an, Exit geht zurück.
+            // Welcome text 0x4b37d0: Accept begins the career, Exit goes back.
             if (object_hash == feng_hash("Accept_button"))
-                career_.begin_prolog();  // Film 01_DAY und Event 0 startet die App über take_career_start()
+                career_.begin_prolog();  // the app starts movie 01_DAY and event 0 through take_career_start()
             else
                 show(Screen::MainMenu);
             break;
@@ -1025,7 +1089,7 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::UgMagazine:
             close_magazine();
             break;
-        case Screen::UgMagazineList:  // eigene Tasten (press_magazines)
+        case Screen::UgMagazineList:  // own keys (press_magazines)
         case Screen::UgReward:        // press_reward
         case Screen::OnlineMenu:      // press_online
         case Screen::OnlineModes:
@@ -1034,8 +1098,8 @@ void FrontEndFlow::on_accept(uint32_t object_hash) {
         case Screen::LoadSave:  // press_load_save
         case Screen::Splash:    // press_splash
         case Screen::UgStats:
-        case Screen::UgCover:  // Titelseite: nur Zurück (Zeile mit UgCover in press)
-            break;             // eigene Tasten (press_options, press_profile)
+        case Screen::UgCover:  // title page: only Back (the line with UgCover in press)
+            break;             // own keys (press_options, press_profile)
     }
 }
 
@@ -1045,202 +1109,6 @@ void FrontEndFlow::handle_notifications() {
             on_accept(n.object_hash);
             return;  // der Bildschirm kann gewechselt haben
         }
-    }
-}
-
-void FrontEndFlow::press(MenuKey key) {
-    ++presses_;
-    // Der Ton gehört zur Taste (FEScreenSound 0x4cd180); wo die Taste nichts tut, bleibt es still.
-    const bool arrow = key == MenuKey::Up || key == MenuKey::Down || key == MenuKey::Left || key == MenuKey::Right;
-    static_assert(int(MenuKey::Up) == int(UiSound::Up) && int(MenuKey::Down) == int(UiSound::Down) &&
-                      int(MenuKey::Left) == int(UiSound::Left) && int(MenuKey::Right) == int(UiSound::Right),
-                  "MenuKey und UiSound zählen die Pfeile gleich");
-    // Die Titelseite kennt nur Zurück (0x513c90).
-    if (screen_ == Screen::UgCover && !dialog_ && key != MenuKey::Back) return;
-    if (screen_ == Screen::UgReward && !dialog_) return press_reward(key);
-    if (screen_ == Screen::Splash) return press_splash(key);
-    // Auf der Profilseite gibt es kein Zurück und beim Tippen keine Pfeiltöne.
-    const bool on_profile = screen_ == Screen::Profile && !dialog_;
-    const bool silent = on_profile && (key == MenuKey::Back || (arrow && profiles_.typing()));
-    const bool typed = screen_ == Screen::LoadSave && typing() && (key == MenuKey::Back || arrow);
-    // Die Magazinliste wählt ihre Töne selbst (press_magazines).
-    if (silent || typed || (screen_ == Screen::UgMagazineList && !dialog_ && key != MenuKey::Back)) {
-    } else if (arrow && (!dialog_ || question_ != Question::None))
-        cue_key(static_cast<UiSound>(key));
-    else if (key == MenuKey::Accept)
-        cue_key(UiSound::Select);
-    else if (key == MenuKey::Customize && screen_ == Screen::CarSelect && !dialog_ &&
-             car_kind() == MenuCarKind::Customizable)
-        sounds_.push_back(UiSound::Choose);  // 0x4bce89
-    else if (key == MenuKey::Back)
-        cue_key(UiSound::Back);
-    if (dialog_) {
-        press_dialog(key);
-        return;
-    }
-    if (key == MenuKey::Quit) {  // the key Q the bar shows
-        if (bar_ && bar_->has(BarAction::Quit) && !typing() && !capturing()) ask_quit();
-        return;
-    }
-    if (screen_ == Screen::UgMagazineList && key != MenuKey::Back) {
-        press_magazines(key);
-        return;
-    }
-    if (screen_ == Screen::Profile) {
-        press_profile(key);
-        return;
-    }
-    if (screen_ == Screen::LoadSave) {
-        press_load_save(key);
-        return;
-    }
-    if (is_online_screen(screen_)) {
-        press_online(key);
-        return;
-    }
-    if (is_options_screen(screen_)) {
-        press_options(key);
-        return;
-    }
-    switch (key) {
-        case MenuKey::Up:
-        case MenuKey::Down:
-        case MenuKey::Left:
-        case MenuKey::Right: {
-            const int dx = key == MenuKey::Left ? -1 : key == MenuKey::Right ? 1 : 0;
-            const int dy = key == MenuKey::Up ? -1 : key == MenuKey::Down ? 1 : 0;
-            if (screen_ == Screen::Garage) {
-                garage_.move(dx, dy);
-                garage_result(GarageScreens::Result::Stay);
-            } else if (screen_ == Screen::UgChooseCar || screen_ == Screen::CarSelect ||
-                       screen_ == Screen::RideSelect) {
-                step_car(dx);
-            } else if (is_tuning(screen_)) {
-                move_tuning(dx, dy);
-            } else if (screen_ == Screen::UgRank) {
-                if (dx != 0) rank_.move(dx, *player_);
-            } else if (screen_ == Screen::UgStats) {
-                if (dx != 0) stats_.move(dx, *player_);
-            } else if (screen_ == Screen::UgMap || is_performance_shop(screen_)) {
-                career_.move(screen_, dx, dy, *player_, background_.get(), language_);
-                if (screen_ == Screen::UgBrand && middle_) career_.brands().show_arrows(*middle_);
-                show_map_track();
-                if (screen_ == Screen::UgShop) cue_speech(kTuning);
-            } else if (screen_ == Screen::TrackSelect) {
-                move_track((dx + dy) < 0 ? -1 : 1);
-            } else if (screen_ == Screen::RaceOptions) {
-                if (dx != 0)
-                    step_race_option(dx);
-                else
-                    player_->move_focus(0, dy);
-            } else if (screen_ == Screen::ModeSelect && dx != 0 && options_.settings().multi_track) {
-                // The series of tracks takes the seventh button, so Left and Right switch the split screen page.
-                split_ = !split_;
-                show(Screen::ModeSelect);
-            } else if (player_->move_focus(dx, dy)) {
-                on_focus_changed();
-            }
-            break;
-        }
-        case MenuKey::Accept: {
-            const int focus = player_->focus();
-            const Screen before = screen_;
-            player_->accept();
-            const std::vector<Notification> n = player_->take_notifications();
-            bool handled = false;
-            for (const Notification& x : n) {
-                if (x.message == message::Accept && !handled) {
-                    handled = true;
-                    on_accept(x.object_hash);
-                }
-            }
-            // Knöpfe ohne Accept-Antwort im Paket (Mode_N) und die Streckenwahl ohne Knopf: der
-            // Bildschirmcode reagiert auf die Taste selbst (wie Screen_MU_QuickRaceModeSelect 0x4b7a94).
-            if (!handled && screen_ == before) {
-                if (screen_ == Screen::CarSelect || is_tuning(screen_) || screen_ == Screen::UgMap ||
-                    is_performance_shop(screen_) || screen_ == Screen::RideSelect || screen_ == Screen::Garage ||
-                    screen_ == Screen::UgChooseCar || screen_ == Screen::UgMagazine)
-                    on_accept(0);
-                else if (focus >= 0)
-                    on_accept(player_->package().objects[focus].hash);
-                else if (screen_ == Screen::TrackSelect)
-                    on_accept(0);
-            }
-            break;
-        }
-        case MenuKey::Back:
-            // Zurück 0x911ab364: Modusauswahl -> Hauptmenü (0x4b7a94), Autowahl -> Modusauswahl, im Hauptmenü
-            // nach Rückfrage abmelden (0x4b35d1, dann MU_UG_NewOrLoad_PC2.fng bei 0x4b3399). Without a
-            // profile (test switches, no career data) there is nothing to log out of: ask about quitting.
-            if (screen_ == Screen::MainMenu && profiles_.has_profile())
-                open_question(Question::LogOut, text_of(kLogOutQuestion));
-            else if (screen_ == Screen::MainMenu)
-                ask_quit();
-            else if (screen_ == Screen::ModeSelect && split_)
-                split_ = false, show(Screen::ModeSelect);
-            else if (screen_ == Screen::ModeSelect)
-                show(Screen::MainMenu);
-            else if (screen_ == Screen::TrackSelect)
-                leave_track_select();
-            else if (screen_ == Screen::RaceOptions) {
-                save_ = true;
-                show(mode_ != RaceMode::SeveralTracks ? Screen::TrackSelect
-                     : cars_.empty()                  ? Screen::ModeSelect
-                                                      : Screen::CarSelect);
-            } else if (screen_ == Screen::Credits)
-                show(Screen::Options);
-            else if (screen_ == Screen::UgRank)
-                show(Screen::UgMenu);
-            else if (screen_ == Screen::UgStats)
-                show(stats_from_);
-            else if (screen_ == Screen::UgMagazineList)
-                show(Screen::UgMenu);
-            else if (screen_ == Screen::UgCover)
-                show(Screen::UgMagazineList);
-            else if (screen_ == Screen::UgMagazine)
-                close_magazine();
-            else if (screen_ == Screen::UgExplained)
-                show(Screen::MainMenu);
-            else if (screen_ == Screen::UgChooseCar)
-                break;                                              // das erste Auto muss gewählt werden
-            else if (screen_ == Screen::CarSelect && first_car_) {  // back to player 1
-                levels_ = first_levels_;
-                first_car_.reset();
-                show(Screen::CarSelect);
-            } else if (screen_ == Screen::CarSelect)
-                show(online_car_ ? Screen::OnlineMenu : Screen::ModeSelect);
-            else if (screen_ == Screen::TuningBrand)
-                show(Screen::Tuning);
-            else if (screen_ == Screen::Tuning)
-                show(garage_.is_open() ? Screen::Garage : Screen::CarSelect);
-            else if (screen_ == Screen::Garage) {
-                // The car selection goes on with the car of the garage, also one changed by Restore Custom Car
-                // (Speed.exe 1.4, 0x4abe90).
-                const std::string car = garage_.car();
-                const GarageScreens::Result result = garage_.back();
-                for (size_t i = 0; i < cars_.size() && result == GarageScreens::Result::Leave && !garage_career_; ++i)
-                    if (cars_[i].kind == MenuCarKind::Customizable && cars_[i].name == car) car_index_ = i;
-                garage_result(result);
-            } else if (screen_ == Screen::RideSelect)
-                show(Screen::MainMenu);
-            else if (screen_ == Screen::UgShop && garage_.is_open())
-                career_.back(screen_), show(Screen::Garage);  // back() merkt sich das Speichern
-            else if (is_career_screen(screen_))
-                show(career_.back(screen_));
-            break;
-        case MenuKey::Customize:
-            if (screen_ == Screen::CarSelect && car_kind() == MenuCarKind::Customizable) show(Screen::Tuning);
-            if (screen_ == Screen::Garage) {
-                if (const std::optional<UiSound> sound = garage_.extra_sound()) sounds_.push_back(*sound);
-                garage_result(garage_.extra());
-            }
-            break;
-        case MenuKey::Tutorial:
-            play_tutorial();
-            break;
-        case MenuKey::Delete:
-        case MenuKey::Quit:
-            break;  // Delete: only on the profile page, Quit: above
     }
 }
 

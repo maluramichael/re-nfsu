@@ -85,12 +85,8 @@ public:
     // Player profiles (game/profiles.h, profile_screens.h), call after set_career. With none loaded the menu begins
     // with USER PROFILE (0x6fa1a4), Back in the main menu logs off after a question. Without the call: no profiles.
     void set_profiles(Profiles* profiles);
-    void open_splash();  // the title page before the open screen, call after set_profiles (splash_screen.h)
-    // Namenseingabe: true, solange Zeichen (type_char) statt Menütasten zählen; links/rechts bewegen die Schreibmarke.
-    bool typing() const {
-        return !dialog_ && ((screen_ == Screen::Profile && profiles_.typing()) ||
-                            (screen_ == Screen::LoadSave && load_save_.typing()) || online_.typing());
-    }
+    void open_splash();   // the title page before the open screen, call after set_profiles (splash_screen.h)
+    bool typing() const;  // name entry: characters (type_char) count instead of menu keys
     void type_char(char c);
     bool take_quit_request() { return std::exchange(quit_, {}); }
     bool asking() const { return question_ != Question::None; }  // a question is open (GenericDialog.fng)
@@ -104,11 +100,7 @@ public:
     const CoverPose* cover_pose() const;
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     std::optional<MenuMovie> take_movie_request() { return std::exchange(movie_, std::nullopt); }
-    bool take_save_request() {
-        const bool career = career_.take_save_request(), garage = garage_.take_save_request(), asked = save_;
-        save_ = false;
-        return career || garage || asked;
-    }
+    bool take_save_request();
     // Entwicklerschalter [0x735e74] des Originals: GO UNDERGROUND legt die Karriere ohne Prolog an (Tests, -event-id).
     void set_skip_prolog(bool skip) { career_.set_skip_prolog(skip); }
     void open_underground_menu();                       // nach einem Karriererennen (0x4ab670, Fall 6)
@@ -141,11 +133,7 @@ public:
     void capture_key(int virtual_key) { options_.capture_key(virtual_key, *player_); }
     void capture_joy(const JoyInput& input) { options_.capture_joy(input, *player_); }
 
-    // Autowahl, Tuning und Garage zeigen das gewählte Auto in 3D hinter dem Paket.
-    bool shows_car() const {
-        return screen_ == Screen::CarSelect || is_tuning(screen_) || screen_ == Screen::RideSelect ||
-               screen_ == Screen::Garage || screen_ == Screen::UgChooseCar || screen_ == Screen::UgReward;
-    }
+    bool shows_car() const;  // car selection, tuning and garage show the chosen car in 3D behind the package
     const std::string& car() const;
     // Car in the background with its parts and brake disc (0 stock): chosen or career car, empty in the main menu.
     std::string shown_car() const;
@@ -160,6 +148,9 @@ public:
 
 private:
     void show(Screen screen);
+    void setup_screen(Screen screen, Screen from);
+    void setup_career_screen(Screen screen);
+    void setup_tuning_screen(Screen screen, Screen from);
     void update_bar();
     void press_bar(BarAction action);
     void point_dialog(const MenuMouse& mouse);
@@ -237,7 +228,16 @@ private:
     bool accept_tuning();
     void fit_part();
     void on_focus_changed();
+    void cue_press(MenuKey key);
+    bool press_own_keys(MenuKey key);
+    void press_arrow(MenuKey key);
+    void press_accept();
+    void press_back();
     void on_accept(uint32_t object_hash);
+    void accept_main_menu(uint32_t object_hash);
+    void accept_mode_select(uint32_t object_hash);
+    void accept_career(uint32_t object_hash);
+    void accept_car();
     void handle_notifications();
     int object(const char* name) const;
 
