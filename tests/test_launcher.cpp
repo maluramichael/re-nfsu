@@ -242,8 +242,8 @@ NFSU_TEST(launcher_command_line_reaches_the_engine) {
     Started pilot;
     pilot.set("-autopilot", "1");
     const nfsu::app::Options a = parse_command_line(pilot.command_line());
-    check(a.autopilot && !a.showcase && a.background && !a.profile_dir.empty() && a.over_power == 1 && a.over_grip == 1 &&
-              a.autopilot_from == 0 && a.autopilot_to == 0,
+    check(a.autopilot && !a.showcase && a.background && !a.profile_dir.empty() && a.over_power == 1 &&
+              a.over_grip == 1 && a.autopilot_from == 0 && a.autopilot_to == 0,
           "-autopilot: background, own profiles, no over-car");
     pilot.set("-overcar", "3,2.2");
     const nfsu::app::Options strong = parse_command_line(pilot.command_line());
