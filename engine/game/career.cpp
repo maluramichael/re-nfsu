@@ -559,10 +559,10 @@ bool Career::fits(const Saved& s) const {
 void Career::take(Saved& s) {
     bought_ = {};
     levels_ = {};
-    for (size_t i = 0; i < s.bought.size(); ++i) bought_[i] = uint8_t(s.bought[i] - '0');
-    for (size_t i = 0; i < s.levels.size(); ++i) levels_[i] = s.levels[i] - '0';
+    for (size_t i = 0; i < std::min(s.bought.size(), bought_.size()); ++i) bought_[i] = uint8_t(s.bought[i] - '0');
+    for (size_t i = 0; i < std::min(s.levels.size(), levels_.size()); ++i) levels_[i] = s.levels[i] - '0';
     junkman_ = {};
-    for (size_t i = 0; i < s.junkman.size(); ++i) junkman_[i] = s.junkman[i] == '1';
+    for (size_t i = 0; i < std::min(s.junkman.size(), junkman_.size()); ++i) junkman_[i] = s.junkman[i] == '1';
     turbo_brand_ = s.turbo_brand;
     garage_movie_seen_ = s.garage_movie != 0;
     pending_reward_ = s.pending_reward;
