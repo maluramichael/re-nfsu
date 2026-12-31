@@ -140,6 +140,20 @@ namespace {
 
 constexpr int kShifts = 2 * kMaxShift + 1;
 
+// Candidate of the previous station that the move across `shift` into candidate j comes from.
+int previous_slot(int j, int shift) {
+    return j - (shift - kMaxShift);
+}
+
+// Candidate j of the station being connected. Its distance to the wall holds for every way into it as long as the
+// ground stays on the level where it was checked.
+struct Candidate {
+    Vec3 flat;
+    float lateral = 0;  // m across the route
+    int clear = -1;     // distance to the wall, checked only when needed
+    float clear_z = 0;
+};
+
 // The search for the line: stations every kStation m along the route, candidates every kLateral m across it, and per
 // candidate the shift it was reached with (State).
 struct LineSearch {
@@ -166,6 +180,8 @@ struct LineSearch {
     void begin(Vec3 start);
     bool connect(int i);
     bool connect_candidate(int i, int j);
+    float connect_shift(int i, int j, int m, Candidate& candidate);
+    bool reach(const Vec3& a, Candidate& candidate, float& z) const;
     void carry_over(int i);
     void trace_back(Vec3 start, RacingLine& line);
 
@@ -223,49 +239,58 @@ bool LineSearch::connect(int i) {
 
 bool LineSearch::connect_candidate(int i, int j) {
     bool any = false;
-    const float lateral = float(j - half) * kLateral;
-    const Vec3 flat = flat_at(i, j);
-    cur_flat[size_t(j)] = flat;
-    int clear = -1;  // distance to the wall at the candidate, checked only when needed
-    float clear_z = 0;
+    Candidate candidate{flat_at(i, j), float(j - half) * kLateral};
+    cur_flat[size_t(j)] = candidate.flat;
     for (int m = 0; m < kShifts; ++m) {
-        const int k = j - (m - kMaxShift);
+        const int k = previous_slot(j, m);
         if (k < 0 || k >= width || best[size_t(k)] == FLT_MAX) continue;
-        State& target = state(i, j, m);
-        // Per state of the predecessor at its height; mostly all of them are on the same level, then the last result
-        // holds.
-        bool have = false, ok = false;
-        float last_az = 0, z = 0;
-        for (int prev = 0; prev < kShifts; ++prev) {
-            const State& p = state(i - 1, k, prev);
-            if (p.cost == FLT_MAX) continue;
-            const Vec3 a{prev_flat[size_t(k)].x, prev_flat[size_t(k)].y, height[index(i - 1, k, prev)]};
-            if (!have || std::fabs(a.z - last_az) > 0.3f) {
-                have = true;
-                last_az = a.z;
-                ok = field.ground(flat.x, flat.y, a.z, z);
-                if (ok) {
-                    const Vec3 pos{flat.x, flat.y, z};
-                    if (clear < 0 || std::fabs(z - clear_z) > 0.5f)
-                        clear = field.clear(pos, settings.clearance), clear_z = z;
-                    ok = clear && field.open(a, pos);
-                }
-            }
-            if (!ok) continue;
-            const float step = length_xy(Vec3{flat.x, flat.y, z} - a) + 0.004f * std::fabs(lateral);
-            const float bend = float(m - prev);
-            const float cost = p.cost + step + kBendCost * bend * bend;
-            if (cost < target.cost) {
-                target = {cost, prev};
-                height[index(i, j, m)] = z;
-            }
-        }
-        if (target.cost < next_best[size_t(j)]) {
-            next_best[size_t(j)] = target.cost;
+        const float cost = connect_shift(i, j, m, candidate);
+        if (cost < next_best[size_t(j)]) {
+            next_best[size_t(j)] = cost;
             any = true;
         }
     }
     return any;
+}
+
+// The cheapest way into state (i, j, m) from the states of its predecessor; returns its cost.
+float LineSearch::connect_shift(int i, int j, int m, Candidate& candidate) {
+    const int k = previous_slot(j, m);
+    const Vec3 flat = candidate.flat;
+    State& target = state(i, j, m);
+    // Per state of the predecessor at its height; mostly all of them are on the same level, then the last result holds.
+    bool have = false, ok = false;
+    float last_az = 0, z = 0;
+    for (int prev = 0; prev < kShifts; ++prev) {
+        const State& p = state(i - 1, k, prev);
+        if (p.cost == FLT_MAX) continue;
+        const Vec3 a{prev_flat[size_t(k)].x, prev_flat[size_t(k)].y, height[index(i - 1, k, prev)]};
+        if (!have || std::fabs(a.z - last_az) > 0.3f) {
+            have = true;
+            last_az = a.z;
+            ok = reach(a, candidate, z);
+        }
+        if (!ok) continue;
+        const float step = length_xy(Vec3{flat.x, flat.y, z} - a) + 0.004f * std::fabs(candidate.lateral);
+        const float bend = float(m - prev);
+        const float cost = p.cost + step + kBendCost * bend * bend;
+        if (cost < target.cost) {
+            target = {cost, prev};
+            height[index(i, j, m)] = z;
+        }
+    }
+    return target.cost;
+}
+
+// Ground under the candidate near the height of point a (z), clear of the walls and reachable from a in a straight
+// piece.
+bool LineSearch::reach(const Vec3& a, Candidate& candidate, float& z) const {
+    const Vec3 flat = candidate.flat;
+    if (!field.ground(flat.x, flat.y, a.z, z)) return false;
+    const Vec3 pos{flat.x, flat.y, z};
+    if (candidate.clear < 0 || std::fabs(z - candidate.clear_z) > 0.5f)
+        candidate.clear = field.clear(pos, settings.clearance), candidate.clear_z = z;
+    return candidate.clear && field.open(a, pos);
 }
 
 // No connection: every reached candidate goes on straight, at a high cost.
@@ -307,7 +332,7 @@ void LineSearch::trace_back(Vec3 start, RacingLine& line) {
         line.points[size_t(i)] = {pos, from + float(i) * kStation, settings.max_speed};
         if (i == 0) break;
         const int previous = state(i, slot, shift).from;
-        slot = std::clamp(slot - (shift - kMaxShift), 0, width - 1);
+        slot = std::clamp(previous_slot(slot, shift), 0, width - 1);
         shift = previous < 0 ? kMaxShift : previous;
     }
 }
@@ -315,40 +340,67 @@ void LineSearch::trace_back(Vec3 start, RacingLine& line) {
 // Smoothing towards small curvature (not towards a short way): every point is pulled to where the second differences
 // are smallest, coarse (far neighbours) to fine, as long as ground, distance to the wall and the pieces to the
 // neighbours fit.
-void smooth_line(std::vector<LinePoint>& pts, const Field& field, float clearance) {
-    const int n = int(pts.size());
+struct LineSmoothing {
+    std::vector<LinePoint>& pts;
+    const Field& field;
+    float clearance = 0;
     // A point whose neighbours have not moved since it was checked last would come to the same result: it is skipped
     // (the same result, but points along a wall are not checked 200 times).
-    std::vector<unsigned> moved(size_t(n), 1), checked(size_t(n), 0);
+    std::vector<unsigned> moved, checked;
     unsigned tick = 1;
+
+    bool pass(int reach);
+    bool up_to_date(int i, int r) const;
+    bool pull(int i, int r);
+};
+
+// One pass over the points with neighbours up to reach away; false when nothing moved.
+bool LineSmoothing::pass(int reach) {
+    const int n = int(pts.size());
+    bool any = false;
+    for (int i = 1; i < n - 1; ++i) {
+        const int r = std::min({reach, i, n - 1 - i});
+        if (up_to_date(i, r)) continue;
+        checked[size_t(i)] = ++tick;
+        if (pull(i, r)) any = true;
+    }
+    return any;
+}
+
+bool LineSmoothing::up_to_date(int i, int r) const {
+    const int n = int(pts.size());
+    unsigned latest = moved[size_t(i)];
+    for (const int k : {i - 2 * r, i - r, i - 1, i + 1, i + r, i + 2 * r})
+        latest = std::max(latest, moved[size_t(std::clamp(k, 0, n - 1))]);
+    return checked[size_t(i)] > latest;
+}
+
+// Point i half the way to where the second differences over its neighbours r and 2r away are smallest; false when it
+// stays.
+bool LineSmoothing::pull(int i, int r) {
+    const int n = int(pts.size());
+    auto at = [&](int k) { return pts[size_t(std::clamp(k, 0, n - 1))].pos; };
+    const Vec3 a = at(i - r), b = at(i + r), aa = at(i - 2 * r), bb = at(i + 2 * r);
+    const Vec3 old = pts[size_t(i)].pos;
+    const Vec3 move{(4.0f * (a.x + b.x) - aa.x - bb.x) / 6.0f - old.x, (4.0f * (a.y + b.y) - aa.y - bb.y) / 6.0f - old.y,
+                    0.0f};
+    if (length_xy(move) < 0.05f) return false;
+    Vec3 p{old.x + move.x * 0.5f, old.y + move.y * 0.5f, old.z};
+    if (!field.ground(p.x, p.y, old.z, p.z)) return false;
+    if (!field.clear(p, clearance) || !field.open(pts[size_t(i - 1)].pos, p) || !field.open(p, pts[size_t(i + 1)].pos))
+        return false;
+    pts[size_t(i)].pos = p;
+    moved[size_t(i)] = ++tick;
+    return true;
+}
+
+void smooth_line(std::vector<LinePoint>& pts, const Field& field, float clearance) {
+    const size_t n = pts.size();
+    LineSmoothing smoothing{pts, field, clearance, std::vector<unsigned>(n, 1), std::vector<unsigned>(n, 0)};
     for (const int reach : {12, 8, 6, 4, 3, 2, 1}) {
-        for (int pass = 0; pass < 200; ++pass) {
-            bool any = false;
-            for (int i = 1; i < n - 1; ++i) {
-                auto at = [&](int k) { return pts[size_t(std::clamp(k, 0, n - 1))].pos; };
-                const int r = std::min({reach, i, n - 1 - i});
-                unsigned latest = moved[size_t(i)];
-                for (const int k : {i - 2 * r, i - r, i - 1, i + 1, i + r, i + 2 * r})
-                    latest = std::max(latest, moved[size_t(std::clamp(k, 0, n - 1))]);
-                if (checked[size_t(i)] > latest) continue;
-                checked[size_t(i)] = ++tick;
-                const Vec3 a = at(i - r), b = at(i + r), aa = at(i - 2 * r), bb = at(i + 2 * r);
-                const Vec3 old = pts[size_t(i)].pos;
-                const Vec3 move{(4.0f * (a.x + b.x) - aa.x - bb.x) / 6.0f - old.x,
-                                (4.0f * (a.y + b.y) - aa.y - bb.y) / 6.0f - old.y, 0.0f};
-                if (length_xy(move) < 0.05f) continue;
-                Vec3 p{old.x + move.x * 0.5f, old.y + move.y * 0.5f, old.z};
-                if (!field.ground(p.x, p.y, old.z, p.z)) continue;
-                if (!field.clear(p, clearance) || !field.open(pts[size_t(i - 1)].pos, p) ||
-                    !field.open(p, pts[size_t(i + 1)].pos))
-                    continue;
-                pts[size_t(i)].pos = p;
-                moved[size_t(i)] = ++tick;
-                any = true;
-            }
-            if (!any) break;  // nothing moved: more passes would come to the same result
-        }
-        std::fill(checked.begin(), checked.end(), 0u);  // a new reach: other neighbours
+        for (int pass = 0; pass < 200; ++pass)
+            if (!smoothing.pass(reach)) break;  // nothing moved: more passes would come to the same result
+        std::fill(smoothing.checked.begin(), smoothing.checked.end(), 0u);  // a new reach: other neighbours
     }
 }
 
