@@ -2,17 +2,28 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "autopilot/parallel.h"
 #include "core/sim_math.h"
+#include "core/xorshift.h"
 #include "game/ai_line.h"
 
 namespace nfsu::autopilot {
 namespace {
 
 constexpr float kStep = RaceSimulation::kStep;
-constexpr float kReplan = 0.2f;     // s zwischen zwei Entscheidungen
-constexpr int kProbeSteps = 210;    // 3,5 s Vorausschau
+constexpr float kReplan = 0.2f;   // s zwischen zwei Entscheidungen
+constexpr int kReplanSteps = 12;  // the same in physics steps
+constexpr int kProbeSteps = 210;  // 3,5 s Vorausschau
+constexpr int kPlaceSteps = 6;    // steps between two looks at the place of a probe run
+// The improved way (NFS-6534): six pieces of 0.4 s, then the line. Measured on events 1, 2, 5, 7 and 47.
+constexpr int kPieceSteps = 24;
+constexpr size_t kPieces = 6;
+constexpr int kRounds = 3;
+constexpr size_t kTries = 24;        // ways per round
+constexpr float kMostOffset = 9.0f;  // m beside the line
+constexpr float kLeastPace = 0.3f, kMostPace = 2.2f;
 constexpr float kStation = 5.0f;    // m zwischen zwei Linienpunkten (game/racing_line)
 constexpr float kLineRoom = 5.0f;   // m neben der Linie ohne Abzug
 constexpr float kMaxSpeed = 95.0f;  // m/s
@@ -36,6 +47,7 @@ constexpr float kReverseBelow = 10.0f;  // m/s, faster than a car rolls after a 
 RoadPlanner::RoadPlanner(const RaceSimulation& sim, int attempt) : sim_(sim) {
     const Style style = kStyles[size_t(attempt) % (sizeof(kStyles) / sizeof(kStyles[0]))];
     tail_ = style.tail;
+    random_ = 0x1234567u + uint32_t(attempt);
     const Route& route = sim.race().route();
     const Vehicle& car = *sim.racer(0).vehicle;
     closed_ = route.closed();
@@ -67,6 +79,7 @@ void RoadPlanner::reset() {
     hold_ = 0;
     slow_for_ = 0;
     plan_ = Plan{};
+    way_.clear();
 }
 
 bool RoadPlanner::in_reset_zone(Vec3 p) const {
@@ -96,66 +109,97 @@ VehicleControls RoadPlanner::controls(const Vehicle& car, int index, const Plan&
     return c;
 }
 
-float RoadPlanner::probe(Vehicle car, int index, const Plan& plan) const {
-    std::vector<SphereContact> scratch;
-    int contacts = 0;
-    const Route& route = sim_.race().route();
-    const int n = int(line_.points.size());
-    const auto zones_wait = float(sim_.race().reset_hold(0));  // s
-    float penalty = 0, travelled = 0;
-    int at = index;
-    car.set_pre_race(false);
-    for (int i = 0; i < kProbeSteps; ++i) {
-        // Die probierte Wahl für das erste Stück, danach wieder der Linie nach.
-        Plan now = plan;
-        if (i >= plan.steps) now = Plan{plan.reverse != 0 ? 0.0f : plan.offset * 0.5f, tail_, 0};
-        car.step(controls(car, at, now), kStep);
-        // Wände kosten nichts extra: das Tempo, das sie nehmen, steckt schon in der Probefahrt. Mit Strafe fuhr er an
-        // Engstellen vorsichtig und war auf den Zeitfahrten bis 15 s langsamer.
-        resolve_track_contacts(sim_.collision(), car, scratch, contacts);
-        const int next = nearest_line_point(line_, car.position(), at, closed_);
-        int ahead = next - at;
-        if (closed_ && ahead < -n / 2) ahead += n;
-        if (closed_ && ahead > n / 2) ahead -= n;
-        at = next;
-        travelled += float(ahead) * kStation;
-        if (i % 6 != 5) continue;
-        const Vec3 p = car.position();
-        const float t = float(i) * kStep;
-        if ((t >= zones_wait && in_reset_zone(p)) || (car.velocity().z < -25.0f && car.wheels_on_ground() == 0)) {
-            penalty += kLost;
-            break;
-        }
-        const Vec3 d = line_.points[size_t(at)].pos - p;
-        penalty += 0.15f * (std::max)(0.0f, sim::hypot(d.x, d.y) - kLineRoom);
-        // Verkehr und die anderen Rennautos, mit gleichem Tempo weitergedacht.
-        const RouteSample me = route.project(p);
-        auto meet = [&](float distance, float lateral, float height, float half_length, float half_width) {
-            if (std::fabs(height - p.z) > 4.0f) return;
-            if (std::fabs(route.wrap_distance(distance, me.distance)) > half_length + 3.0f) return;
-            if (std::fabs(lateral - me.lateral) < half_width + 1.2f) penalty += 12.0f;
-        };
-        for (const RoadObstacle& o : sim_.obstacles())
-            meet(o.distance + o.speed * t, o.lateral + o.lateral_speed * t, o.height, o.half_length, o.half_width);
-        for (size_t k = 1; k < sim_.racer_count(); ++k) {
-            const Vehicle& other = *sim_.racer(k).vehicle;
-            const RouteSample s = route.project(other.position() + other.velocity() * t);
-            meet(s.distance, s.lateral, other.position().z, 2.2f, 0.8f);
-        }
-    }
-    // Anteil im laufenden Linienstück, damit nahe Ergebnisse unterscheidbar sind.
-    const int after = closed_ ? (at + 1) % n : (std::min)(at + 1, n - 1);
-    const int before = after == at ? at - 1 : at;
-    const Vec3 along = normalize(line_.points[size_t(after)].pos - line_.points[size_t(before)].pos);
-    const float fine = dot(along, car.position() - line_.points[size_t(at)].pos);
-    return travelled + fine + car.forward_speed() - penalty;  // 1 m/s am Ende zählt wie 1 m
+RoadPlanner::Way RoadPlanner::hold(const Plan& plan) const {
+    return {plan, {plan.reverse != 0 ? 0.0f : plan.offset * 0.5f, tail_, 0, kProbeSteps}};
 }
 
-std::vector<float> RoadPlanner::probe_all(const std::vector<Plan>& plans) const {
+std::vector<RoadPlanner::Other> RoadPlanner::others() const {
+    std::vector<Other> all;
+    for (const RoadObstacle& o : sim_.obstacles())
+        all.push_back({o.distance, o.lateral, o.height, o.speed, o.lateral_speed, o.half_length, o.half_width});
+    constexpr float kHalfLength = 2.2f, kHalfWidth = 0.8f;  // m
+    for (size_t k = 1; k < sim_.racer_count(); ++k) {
+        const Vehicle& car = *sim_.racer(k).vehicle;
+        const RouteSample& at = sim_.race().racer(k).sample;
+        const Vec3 v = car.velocity();
+        const float along = v.x * at.tangent.x + v.y * at.tangent.y;
+        all.push_back({at.distance, at.lateral, car.position().z, along, 0.0f, kHalfLength, kHalfWidth});
+    }
+    return all;
+}
+
+void RoadPlanner::judge_place(Run& run, const std::vector<Other>& others) const {
+    const Vec3 p = run.car.position();
+    const bool zones_on = run.time >= static_cast<float>(sim_.race().reset_hold(0));
+    if ((zones_on && in_reset_zone(p)) || (run.car.velocity().z < -25.0f && run.car.wheels_on_ground() == 0)) {
+        run.penalty += kLost;
+        run.lost = true;
+        return;
+    }
+    const Vec3 d = line_.points[size_t(run.at)].pos - p;
+    run.penalty += 0.15f * (std::max)(0.0f, sim::hypot(d.x, d.y) - kLineRoom);
+    // Verkehr und die anderen Rennautos, mit gleichem Tempo auf der Route weitergedacht.
+    const Route& route = sim_.race().route();
+    const RouteSample me = run.cursor.update(route, p);
+    for (const Other& o : others) {
+        if (std::fabs(o.height - p.z) > 4.0f) continue;
+        const float along = route.wrap_distance(o.distance + o.speed * run.time, me.distance);
+        if (std::fabs(along) > o.half_length + 3.0f) continue;
+        const float beside = o.lateral + o.lateral_speed * run.time - me.lateral;
+        if (std::fabs(beside) < o.half_width + 1.2f) run.penalty += 12.0f;
+    }
+}
+
+void RoadPlanner::advance(Run& run, const Plan& plan, int steps, const std::vector<Other>& others) const {
+    std::vector<SphereContact> scratch;
+    int contacts = 0;
+    const int n = int(line_.points.size());
+    for (int i = 0; i < steps && !run.lost; ++i) {
+        run.car.step(controls(run.car, run.at, plan), kStep);
+        // Wände kosten nichts extra: das Tempo, das sie nehmen, steckt schon in der Probefahrt. Mit Strafe fuhr er an
+        // Engstellen vorsichtig und war auf den Zeitfahrten bis 15 s langsamer.
+        resolve_track_contacts(sim_.collision(), run.car, scratch, contacts);
+        const int next = nearest_line_point(line_, run.car.position(), run.at, closed_);
+        int ahead = next - run.at;
+        if (closed_ && ahead < -n / 2) ahead += n;
+        if (closed_ && ahead > n / 2) ahead -= n;
+        run.at = next;
+        run.travelled += float(ahead) * kStation;
+        run.time += kStep;
+        if (i % kPlaceSteps == kPlaceSteps - 1) judge_place(run, others);
+    }
+}
+
+float RoadPlanner::probe(const Way& way, const std::vector<Other>& others) const {
     const Vehicle& car = *sim_.racer(0).vehicle;
-    std::vector<float> scores(plans.size());
-    parallel_probes(plans.size(), [&](size_t i) { scores[i] = probe(car, index_, plans[i]); });
+    Run run{car, RouteCursor(sim_.race().racer(0).sample, car.position()), index_};
+    run.car.set_pre_race(false);
+    int left = kProbeSteps;
+    for (const Plan& plan : way) {
+        const int steps = (std::min)(left, plan.steps);
+        advance(run, plan, steps, others);
+        left -= steps;
+    }
+    // Anteil im laufenden Linienstück, damit nahe Ergebnisse unterscheidbar sind.
+    const int n = int(line_.points.size());
+    const int after = closed_ ? (run.at + 1) % n : (std::min)(run.at + 1, n - 1);
+    const int before = after == run.at ? run.at - 1 : run.at;
+    const Vec3 along = normalize(line_.points[size_t(after)].pos - line_.points[size_t(before)].pos);
+    const float fine = dot(along, run.car.position() - line_.points[size_t(run.at)].pos);
+    return run.travelled + fine + run.car.forward_speed() - run.penalty;  // 1 m/s am Ende zählt wie 1 m
+}
+
+std::vector<float> RoadPlanner::probe_all(const std::vector<Way>& ways, const std::vector<Other>& others) const {
+    std::vector<float> scores(ways.size());
+    parallel_probes(ways.size(), [&](size_t i) { scores[i] = probe(ways[i], others); });
     return scores;
+}
+
+std::vector<float> RoadPlanner::probe_plans(const std::vector<Plan>& plans, const std::vector<Other>& others) const {
+    std::vector<Way> ways;
+    ways.reserve(plans.size());
+    for (const Plan& plan : plans) ways.push_back(hold(plan));
+    return probe_all(ways, others);
 }
 
 std::vector<RoadPlanner::Plan> RoadPlanner::choices(bool stuck) const {
@@ -174,15 +218,68 @@ std::vector<RoadPlanner::Plan> RoadPlanner::choices(bool stuck) const {
 
 // A reset can put the car right in front of a reset zone and facing it (1004 in reverse at (1615, 229)). Every way
 // forward ends in the zone then, only backing off leads out.
-void RoadPlanner::try_backing_off(std::vector<Plan>& plans, std::vector<float>& scores) const {
+void RoadPlanner::try_backing_off(std::vector<Plan>& plans, std::vector<float>& scores,
+                                  const std::vector<Other>& others) const {
     const bool lost = *std::max_element(scores.begin(), scores.end()) < -0.5f * kLost;
     if (!lost) return;
     std::vector<Plan> away;
     for (const int steps : {Plan{}.steps, kBackOffSteps})
         for (const int steer : {-1, 1, 2}) away.push_back({0, 1, steer, steps});
-    const std::vector<float> more = probe_all(away);
+    const std::vector<float> more = probe_plans(away, others);
     plans.insert(plans.end(), away.begin(), away.end());
     scores.insert(scores.end(), more.begin(), more.end());
+}
+
+float RoadPlanner::random() {
+    return float((xorshift_next(random_) >> 7) % 20001) / 10000.0f - 1.0f;
+}
+
+RoadPlanner::Way RoadPlanner::rest_of_way() const {
+    Way way = way_;
+    way.front().steps -= kReplanSteps;
+    if (way.front().steps > 0) return way;
+    way.erase(way.begin());
+    way.insert(way.end() - 1, Plan{0, tail_, 0, kPieceSteps});
+    return way;
+}
+
+// One to three pieces in a row get another place beside the line, another pace or both.
+RoadPlanner::Way RoadPlanner::changed(Way way) {
+    enum class Change { Offset, Pace, Both };
+    const float size = xorshift_next(random_) & 0x100u ? 1.0f : 0.35f;
+    const auto first = size_t((xorshift_next(random_) >> 7) % kPieces);
+    const size_t last = (std::min)(kPieces, first + 1 + (xorshift_next(random_) >> 7) % 3);
+    const auto change = Change((xorshift_next(random_) >> 7) % 3);
+    const float offset = change == Change::Pace ? 0.0f : random() * 5.0f * size;
+    const float pace = change == Change::Offset ? 0.0f : random() * 0.45f * size;
+    for (size_t i = first; i < last; ++i) {
+        way[i].offset = std::clamp(way[i].offset + offset, -kMostOffset, kMostOffset);
+        way[i].pace = std::clamp(way[i].pace + pace, kLeastPace, kMostPace);
+    }
+    return way;
+}
+
+RoadPlanner::Way RoadPlanner::improve(const Plan& best, const std::vector<Other>& others) {
+    const Plan on_line{0, tail_, 0, kPieceSteps};
+    Way line(kPieces, on_line);
+    line.push_back({0, tail_, 0, kProbeSteps});
+    Way held = line;
+    for (int i = 0; i < Plan{}.steps / kPieceSteps; ++i) held[size_t(i)] = {best.offset, best.pace, 0, kPieceSteps};
+
+    std::vector<Way> tries;
+    if (!way_.empty()) tries.push_back(rest_of_way());
+    tries.push_back(std::move(held));
+    tries.push_back(std::move(line));
+    Way top = tries.front();
+    float top_score = -1e30f;
+    for (int round = 0; round < kRounds; ++round) {
+        while (tries.size() < kTries) tries.push_back(changed(top));
+        const std::vector<float> scores = probe_all(tries, others);
+        const auto best_try = size_t(std::max_element(scores.begin(), scores.end()) - scores.begin());
+        if (scores[best_try] > top_score) top_score = scores[best_try], top = tries[best_try];
+        tries.clear();
+    }
+    return top;
 }
 
 VehicleControls RoadPlanner::drive(float dt) {
@@ -194,8 +291,9 @@ VehicleControls RoadPlanner::drive(float dt) {
         hold_ = kReplan - 0.001f;
         const bool stuck = slow_for_ > 0.5f || car.forward_speed() < -1.0f;
         std::vector<Plan> plans = choices(stuck);
-        std::vector<float> scores = probe_all(plans);
-        if (!stuck && car.forward_speed() < kReverseBelow) try_backing_off(plans, scores);
+        const std::vector<Other> around = others();
+        std::vector<float> scores = probe_plans(plans, around);
+        if (!stuck && car.forward_speed() < kReverseBelow) try_backing_off(plans, scores, around);
         // Die bisherige Wahl steht vorn und hat einen kleinen Vorsprung: sonst pendelt der Fahrer zwischen gleich
         // guten.
         Plan best = plans.front();
@@ -205,6 +303,12 @@ VehicleControls RoadPlanner::drive(float dt) {
         plan_ = best;
         // Ein begonnenes Zurücksetzen nicht nach 0,2 s wieder abbrechen.
         if (plan_.reverse != 0) hold_ = 0.8f;
+        if (plan_.reverse != 0 || best_score < -0.5f * kLost) {
+            way_.clear();
+        } else {
+            way_ = improve(plan_, around);
+            plan_ = {way_.front().offset, way_.front().pace};
+        }
     }
     return controls(car, index_, plan_);
 }

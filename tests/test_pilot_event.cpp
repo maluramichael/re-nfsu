@@ -138,6 +138,17 @@ NFSU_TEST_DATA(pilot_event) {
                             rival = r.finish_time;
                     std::printf(", rival %.2f s, status %d", rival, drag->car(0).status);
                 }
+                double fastest = 0;  // s, the first opponent at the finish, 0: none yet
+                float follower = 0;  // progress of the best opponent
+                for (size_t k = 1; k < sim.racer_count(); ++k) {
+                    const RacerStatus& r = sim.race().racer(k);
+                    if (r.finished && (fastest == 0 || r.finish_time < fastest)) fastest = r.finish_time;
+                    follower = (std::max)(follower, r.progress);
+                }
+                if (fastest > 0)
+                    std::printf(", %+.1f s to the first", me.finish_time - fastest);
+                else if (sim.racer_count() > 1)
+                    std::printf(", %.0f m ahead", (me.progress - follower) * sim.race().route().length());
                 std::printf(", Wand %d, Verkehr %d, Autos %d", sim.wall_contacts(), sim.traffic_contacts(),
                             sim.car_contacts());
                 std::printf(", Fortschritt %.2f, %d mal zurückgesetzt, %.0f s echt\n", me.progress, d.respots, wall);
