@@ -142,6 +142,10 @@ NFSU_TEST(launcher_covers_every_switch_and_ini_key) {
         if (c.has_arg)
             check(std::find(switches.begin(), switches.end(), c.arg.name) != switches.end(),
                   "the engine knows the switch of " + c.id);
+    for (const char* key : graphics_keys()) {
+        const Control* control = s.app.model.find(key);
+        check(control && control->page == "picture", std::string(key) + " is on the Picture page");
+    }
 
     std::istringstream ini(format_settings(Settings{}));
     std::string line;

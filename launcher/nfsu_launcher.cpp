@@ -279,6 +279,8 @@ void declare_window_size(re::launcher::Model& model) {
         size.choices.push_back({s, s});
 }
 
+void declare_details(re::launcher::Model& model);
+
 void declare_picture(re::launcher::Model& model) {
     model.add_page("picture", "Picture");
     preset(game_key(model.add("picture", Kind::Choice, "window", "Window mode"))
@@ -334,16 +336,16 @@ void declare_picture(re::launcher::Model& model) {
         .as_switch("-gamma")
         .passed_when(as_switches);
     re::launcher::add_performance_display(model, "picture", "game", "");
+    declare_details(model);
 }
 
 // The rows of "Customize Display Settings" in the game, in its order and with its names.
 void declare_details(re::launcher::Model& model) {
-    model.add_page("details", "Details");
     const auto choice = [&](const char* key, const char* label, std::vector<Choice> choices) -> Control& {
-        return preset(game_key(model.add("details", Kind::Choice, key, label)).with_choices(std::move(choices)));
+        return preset(game_key(model.add("picture", Kind::Choice, key, label)).with_choices(std::move(choices)));
     };
     const auto check = [&](const char* key, const char* label) -> Control& {
-        return preset(game_key(model.add("details", Kind::Check, key, label)).with_words("on", "off"));
+        return preset(game_key(model.add("picture", Kind::Check, key, label)).with_words("on", "off"));
     };
     choice("gfx_car_reflection", "Car reflection update rate",
            {{"0", "Off"}, {"1", "One side per frame"}, {"2", "Three sides per frame"}, {"3", "All sides"}})
@@ -610,7 +612,6 @@ void Launcher::declare() {
         .as_flag({"-match-report", "on"}, {"-match-report", "off"})
         .passed_when(as_switches);
     declare_picture(model);
-    declare_details(model);
     declare_sound(model);
     declare_controls(model);
     constexpr bool kDeveloperPage = true;

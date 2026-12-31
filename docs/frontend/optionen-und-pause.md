@@ -29,6 +29,26 @@ Dateien: `engine/frontend/options_screens.*`, `menu_key.h`. Neun Knöpfe (0x4d46
 
 "Configure Graphics Card" opens the original `PC_graphics.fng` (Screen_PC_Graphics 0x414c40): Resolution (the five sizes of `PC_graphics.fng` and 1600x900, 1600x1200, 1920x1080), Details (the three blocks low, medium, high from `gGraphicsQualityLevel` 0x736334 and `GraphicsQuality_Set` 0x410ed0), Customize Display Settings and Default Settings. Customize Display Settings opens `PC_customize_graphics.fng` (Screen_PC_Customize_Graphics 0x4155b0) with the original rows and segmented bars: Car Reflection Update Rate, Car Reflection Detail, Car Shadow, Car Headlight, Car Geometry Detail, Crowds, World Detail, Road Reflection Detail, Light Trails, Light Glow, Animated Texture, Particle System and Motion Blur. Fog is hidden (the PC game has no fog). The switches live in `GraphicsSettings` (`engine/config/graphics_options.h`) and are stored as `gfx_*` in `nfsu.ini`; their wiring is in `app/graphics_wiring.h`. The engine adds a "Window Settings" row in DISPLAY for Window Mode, Integer Scaling, Borders, VSync and Renderer*; window mode and size take effect when the screen is left; integer scaling, borders and VSync at once. Car Geometry Detail and Car Shadow apply live too (the menu car reloads, race cars rebuild in the pause screen); Car Geometry Detail off starts at LOD B. The renderer row shows the concrete renderer this build uses (Automatic resolves to it) and only offers backends compiled into the build; with just one built backend it is greyed out with that value visible. Changing it asks with a two-button question in the style of QUIT TO WINDOWS (`GenericDialog.fng`, Cancel chosen) and is saved in `nfsu.ini`; it takes effect at the next start. If the selected renderer cannot start, the game falls back to another built renderer and shows a notice in the main menu; it resets `renderer` to `auto` only when the failed renderer was the saved selection, not one given with `-renderer`. Car Reflection Update Rate uses the original face cycle (0: off, 1: one face per frame, 2: three faces from the 4-row table 0x702ac0, 3: all six); Car Shadow 0..2 switches the shadow off, uses the blob shadow or adds the `SHADOWRAMP` outline. "Default Settings" resets the preset to level 3 after a `GenericDialog.fng` question (Cancel chosen).
 
+The 13 rows in `PC_customize_graphics.fng` (Speed.exe 1.4, option fields set by `ApplyOptionsToGlobals` 0x416a40) map to these engine effects. Defaults are the full-detail values set by `GraphicsQuality_Set` 0x410ed0.
+
+| Row | Original values, default | Engine effect |
+|---|---|---|
+| Car Reflection Update Rate, 0x700e74 | 0..3, default 3 | Reflection cubemap updates: off, one face per frame, three faces, or all six faces |
+| Car Reflection Detail, 0x700e78 | 0/1, default 1 | Draw world sections into the car reflection cubemap |
+| Car Shadow, 0x700e7c | 0..2, default 2 | Off, blob shadow, or blob plus `SHADOWRAMP` outline |
+| Car Headlight, 0x700e80 | 0/1, default 1 | Project the player's headlight pass onto the road and cars |
+| Crowds, 0x700e8c | 0/1, default 1 | Draw or skip bone animated crowd groups |
+| Road Reflection Detail, 0x700e90 | 0..2, default 2 | Off, world only, or world and cars in the road reflection |
+| Motion Blur, 0x700e98 | 0/1, default 1 | Apply the speed blur post-process |
+| Light Trails, 0x700e9c | 0/1, default 1 | Draw the light streak pass |
+| Light Glow, 0x700ea0 | 0/1, default 1 | Draw lamp flares |
+| Animated Texture, 0x700ea4 | 0/1, default 1 | Update animated textures and material UV offsets |
+| Particle System, 0x700ea8 | 0/1, default 1 | Update and draw particles |
+| World Detail, 0x700eb0 | 1..3, default 3 | Select world LOD; level 1 also uses the low-detail quality mode |
+| Car Geometry Detail, 0x700eb4 | 0/1, default 1 | Start car LOD selection at B or A |
+
+The engine applies these through shared `render::Device` code, so Direct3D 9 and OpenGL use the same switches. The launcher exposes the 13 keys on its Picture page. The implementation and per-setting wiring tests are in `engine/config/graphics_options.*`, `app/graphics_wiring.h` and `tests/test_graphics_options.cpp`; `tests/test_launcher.cpp` checks that all 13 controls belong to Picture.
+
 ### Setup Player HUD
 
 `MU_OptionsHUD.fng`, "HUD SETUP" (`engine/frontend/hud_setup_screen.*`; Speed.exe 1.4: row 0x4d0620, handler 0x4d0850, factory 0x4d6210, set-up 0x4d6270, messages 0x4d67b0, mouse 0x4d6690). It chooses which gauges the race shows. **The original has no screen that moves a gauge**: the places are fixed in the HUD packages.

@@ -80,6 +80,7 @@ The repository holds no game files. Rules and data are read from the installatio
 | Online reputation bonus per track (NFS-6683) | 0x438b60 | `game/online_reputation.cpp` |
 | Ids of the menu sounds (30 values) and which screens change them (NFS-7654) | 0x4ccd20 to 0x4cd0d0, 0x505f32, 0x50a2bc, 0x746c04, 0x746c90 | `audio/race_sounds.cpp`, `frontend/screen_sounds.cpp` |
 | Tips of the loading page, 15 of 22 rows with 5 values each: picture, two texts, priority, limit (NFS-7670) | 0x6fa290 | `frontend/loading_tips.cpp` |
+| Graphics controls of Customize Display Settings: 13 values | 0x700e74, 0x700e78, 0x700e7c, 0x700e80, 0x700e8c, 0x700e90, 0x700e98, 0x700e9c, 0x700ea0, 0x700ea4, 0x700ea8, 0x700eb0, 0x700eb4 | `config/graphics_options.h`, `app/graphics_wiring.h` |
 
 Each has its address in a comment and a test. Only the columns the engine uses are kept.
 
