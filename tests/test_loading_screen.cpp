@@ -122,8 +122,8 @@ NFSU_TEST(loading_tip_career) {
     LoadingTips tips;
     facts = {};
     facts.can_customize = true;
-    std::vector<LoadingTip> order = {LoadingTip::Reputation, LoadingTip::Vinyl,     LoadingTip::Paint,
-                                     LoadingTip::CustomHud,  LoadingTip::Stability, LoadingTip::Customize};
+    const std::vector<LoadingTip> order = {LoadingTip::Reputation, LoadingTip::Vinyl,     LoadingTip::Paint,
+                                           LoadingTip::CustomHud,  LoadingTip::Stability, LoadingTip::Customize};
     for (const LoadingTip wanted : order) {
         tips.mark_for_career(career_event(9, 0, 0), facts);
         const LoadingTipPage* page = tips.choose();
