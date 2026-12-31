@@ -1,8 +1,6 @@
 #include "frontend/disclaimer_screen.h"
 
-#include <set>
 #include <stdexcept>
-#include <utility>
 
 #include "assets/chunk.h"
 #include "core/file.h"
@@ -19,22 +17,7 @@ DisclaimerScreen::DisclaimerScreen(const std::string& data_dir, const std::strin
     if (!package) throw std::runtime_error(std::string(kPackage) + " is missing in FrontB.lzc");
     package_ = *package;
 
-    const ChunkFile texts = open("Languages\\" + language + ".bin");
-    const ChunkFile globala = open("Global\\GLOBALA.BUN");
-    language_ = LanguageTable::load(texts);
-    fonts_ = load_fonts(texts);
-    for (Font& f : load_fonts(globala)) fonts_.push_back(std::move(f));
-
-    std::set<uint32_t> wanted;
-    for (const Resource& r : package_.resources) {
-        wanted.insert(r.name_hash);
-        if (const Font* font = find_font(fonts_, r.name_hash)) wanted.insert(font->texture_hash);
-    }
-    const ChunkFile language_textures = open("Languages\\LanguageTextures.bin"), globalb = open("Global\\GLOBALB.BUN");
-    for (const ChunkFile* file : {&globala, &language_textures, &globalb})
-        for (TextureImage& image : load_texture_packs(*file))
-            if (wanted.count(image.hash)) images_.push_back(std::move(image));
-
+    assets_ = load_page_assets(data_dir, language, open("Global\\GLOBALB.BUN"), package_);
     player_ = std::make_unique<PackagePlayer>(package_);
 }
 
