@@ -140,19 +140,38 @@ void Stage::load_car(const std::string& car) {
     const std::string dir = path_join(cars, car);
     if (!file_exists(path_join(dir, "GEOMETRY.BIN")))
         throw std::runtime_error("Auto fehlt: Cars/" + car + "/GEOMETRY.BIN");
+    load_car_textures(cars, dir);
 
-    // Eigene Texturen und das gemeinsame Paket Cars/TEXTURES.BIN (Lacke der Verkehrsautos, Logos,
-    // Caliko06 docs/re/car_assets.md Zeile 13).
+    const std::vector<Solid> solids = load_solids(ChunkFile::load(path_join(dir, "GEOMETRY.BIN")));
+    const bool library = validation::is_part_library(car);
+    const std::vector<const Solid*> chosen = choose_solids(solids, car, library);
+    std::unordered_set<uint32_t> missing;
+    const size_t unsupported = add_parts(chosen, missing);
+    if (library) lay_out_library();
+    car_part_count_ = car_.size();
+    events_.stat("car_parts", std::to_string(car_.size()));
+    events_.stat("car_render", "gfx/model");
+    events_.stat("car_textures", std::to_string(car_texture_hashes_.size()));
+    if (unsupported)
+        events_.issue("warnung", std::to_string(unsupported) + " Solids mit Vertexformat, das gfx/model nicht kennt");
+    if (!missing.empty()) report_missing_textures(car, missing);
+    place_car();
+}
+
+// The car's own textures and the shared pack Cars/TEXTURES.BIN (paints of the traffic cars, logos,
+// Caliko06 docs/re/car_assets.md line 13).
+void Stage::load_car_textures(const std::string& cars, const std::string& dir) {
     for (const std::string& pack : {path_join(dir, "TEXTURES.BIN"), path_join(cars, "TEXTURES.BIN")}) {
         if (!file_exists(pack)) continue;
         const std::vector<TextureImage> images = load_texture_packs(ChunkFile::load(pack));
         for (const TextureImage& t : images) car_texture_hashes_.insert(t.hash);
         car_textures_->add_all(images);
     }
+}
 
-    const std::vector<Solid> solids = load_solids(ChunkFile::load(path_join(dir, "GEOMETRY.BIN")));
+// The stock parts; without them every solid ending in _A, else all of them.
+std::vector<const Solid*> Stage::choose_solids(const std::vector<Solid>& solids, const std::string& car, bool library) {
     std::vector<const Solid*> chosen;
-    const bool library = validation::is_part_library(car);
     if (!library)
         for (const Solid& s : solids)
             if (is_stock_part(car, s.name)) chosen.push_back(&s);
@@ -166,9 +185,12 @@ void Stage::load_car(const std::string& car) {
                                       std::to_string(chosen.size()) + " Solids mit Endung _A");
     }
     if (library && chosen.size() > kMaxLibraryParts) chosen.resize(kMaxLibraryParts);
+    return chosen;
+}
 
+// Returns how many solids gfx/model cannot draw. missing: texture hashes no loaded pack has.
+size_t Stage::add_parts(const std::vector<const Solid*>& chosen, std::unordered_set<uint32_t>& missing) {
     size_t unsupported = 0;
-    std::unordered_set<uint32_t> missing;
     for (const Solid* s : chosen) {
         if (!Model::supports(*s)) {
             ++unsupported;
@@ -184,52 +206,47 @@ void Stage::load_car(const std::string& car) {
                 missing.insert(s->texture_hashes[g.texture_slot]);
         car_.push_back(std::move(p));
     }
-    if (library) {
-        // Teilebibliothek: Teile im Raster nebeneinander statt alle im Ursprung.
-        float cell = 0.5f;
-        for (const Part& p : car_)
-            if (p.bounds.valid()) cell = std::max(cell, 2.2f * p.bounds.radius());
-        const int columns = std::max(1, int(std::ceil(std::sqrt(double(car_.size())))));
-        for (size_t k = 0; k < car_.size(); ++k) {
-            Part& p = car_[k];
-            const Vec3 c = p.bounds.valid() ? p.bounds.center() : Vec3{};
-            // NOLINTNEXTLINE(bugprone-integer-division): Zeilennummer, ganzzahlig gewollt
-            const Vec3 slot = {float(int(k) % columns) * cell, float(int(k) / columns) * cell, 0};
-            p.local = translation(slot - c);
-            if (p.bounds.valid()) p.bounds = Bounds{p.bounds.min + (slot - c), p.bounds.max + (slot - c)};
-        }
+    return unsupported;
+}
+
+// Part library: the parts side by side in a grid instead of all at the origin.
+void Stage::lay_out_library() {
+    float cell = 0.5f;
+    for (const Part& p : car_)
+        if (p.bounds.valid()) cell = std::max(cell, 2.2f * p.bounds.radius());
+    const int columns = std::max(1, int(std::ceil(std::sqrt(double(car_.size())))));
+    for (size_t k = 0; k < car_.size(); ++k) {
+        Part& p = car_[k];
+        const Vec3 c = p.bounds.valid() ? p.bounds.center() : Vec3{};
+        // NOLINTNEXTLINE(bugprone-integer-division): row number, integer on purpose
+        const Vec3 slot = {float(int(k) % columns) * cell, float(int(k) / columns) * cell, 0};
+        p.local = translation(slot - c);
+        if (p.bounds.valid()) p.bounds = Bounds{p.bounds.min + (slot - c), p.bounds.max + (slot - c)};
     }
-    car_part_count_ = car_.size();
-    events_.stat("car_parts", std::to_string(car_.size()));
-    events_.stat("car_render", "gfx/model");
-    events_.stat("car_textures", std::to_string(car_texture_hashes_.size()));
-    if (unsupported)
-        events_.issue("warnung", std::to_string(unsupported) + " Solids mit Vertexformat, das gfx/model nicht kennt");
-    if (!missing.empty()) {
-        // Bekannt: <AUTO>_SKIN1 setzt das Spiel zur Laufzeit zusammen (Caliko06 car_assets.md Abschnitt 5);
-        // GLOBAL_SKIN1 benutzen BRAKES und EXHAUST (Hash 0xdda11455, gefunden per string_hash).
-        const uint32_t skin = string_hash(car + "_SKIN1");
-        const uint32_t global_skin = string_hash(std::string("GLOBAL_SKIN1"));  // zur Laufzeit, sonst MSVC C4307
-        auto name_of = [&](uint32_t h) {
-            return h == skin ? car + "_SKIN1" : h == global_skin ? std::string("GLOBAL_SKIN1") : std::string();
-        };
-        std::string list;
-        size_t shown = 0;
-        for (uint32_t h : missing) {
-            if (shown++ == 6) {
-                list += ", ...";
-                break;
-            }
-            list += (list.empty() ? "" : ", ") + (name_of(h).empty() ? hex(h) : name_of(h));
+}
+
+void Stage::report_missing_textures(const std::string& car, const std::unordered_set<uint32_t>& missing) {
+    // Known: the game puts <CAR>_SKIN1 together at run time (Caliko06 car_assets.md section 5);
+    // BRAKES and EXHAUST use GLOBAL_SKIN1 (hash 0xdda11455, found with string_hash).
+    const uint32_t skin = string_hash(car + "_SKIN1");
+    const uint32_t global_skin = string_hash(std::string("GLOBAL_SKIN1"));  // at run time, else MSVC C4307
+    auto name_of = [&](uint32_t h) {
+        return h == skin ? car + "_SKIN1" : h == global_skin ? std::string("GLOBAL_SKIN1") : std::string();
+    };
+    std::string list;
+    size_t shown = 0;
+    for (uint32_t h : missing) {
+        if (shown++ == 6) {
+            list += ", ...";
+            break;
         }
-        events_.stat("textures_missing", std::to_string(missing.size()));
-        for (uint32_t h : missing) events_.missing_texture(h, name_of(h));
-        const bool only_skin = missing.size() == 1 && missing.count(skin);
-        events_.issue(
-            only_skin ? "info" : "warnung",
-            std::to_string(missing.size()) + " Texturen der gezeigten Teile in keinem geladenen Paket: " + list);
+        list += (list.empty() ? "" : ", ") + (name_of(h).empty() ? hex(h) : name_of(h));
     }
-    place_car();
+    events_.stat("textures_missing", std::to_string(missing.size()));
+    for (uint32_t h : missing) events_.missing_texture(h, name_of(h));
+    const bool only_skin = missing.size() == 1 && missing.count(skin);
+    events_.issue(only_skin ? "info" : "warnung",
+                  std::to_string(missing.size()) + " Texturen der gezeigten Teile in keinem geladenen Paket: " + list);
 }
 
 void Stage::load_track(const std::string& id) {

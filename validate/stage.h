@@ -69,6 +69,11 @@ private:
     };
 
     bool load_car_model(const std::string& car);
+    void load_car_textures(const std::string& cars, const std::string& dir);
+    std::vector<const Solid*> choose_solids(const std::vector<Solid>& solids, const std::string& car, bool library);
+    size_t add_parts(const std::vector<const Solid*>& chosen, std::unordered_set<uint32_t>& missing);
+    void lay_out_library();
+    void report_missing_textures(const std::string& car, const std::unordered_set<uint32_t>& missing);
     void place_car();
     Bounds car_world_bounds() const;
     Vec3 route_point(size_t index) const;
