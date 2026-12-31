@@ -35,6 +35,7 @@
 #include "gfx/device.h"
 #include "gfx/model.h"
 #include "internal_menu.h"
+#include "loading_page.h"
 #include "menu_mode.h"
 #include "mode.h"
 #include "movie_mode.h"
@@ -135,11 +136,15 @@ bool has_texts(const std::string& data_dir, const GameLanguage& language) {
     }
 }
 
-std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
+std::unique_ptr<Mode> first_mode(Context& ctx, LoadingPage& loading, bool skip_intro) {
     const Options& opt = ctx.options;
+    const auto start = [&](const ModeRequest& r) {
+        loading.show_before(r);
+        return make_mode(ctx, r);
+    };
     // -event-id: ohne Menü und Filme ins Karriererennen.
-    if (career_direct(opt)) return make_mode(ctx, start_career_direct(ctx));
-    if (net_play_wanted(opt)) return make_mode(ctx, {"net", opt.track, opt.reverse, false});
+    if (career_direct(opt)) return start(start_career_direct(ctx));
+    if (net_play_wanted(opt)) return start({"net", opt.track, opt.reverse, false});
     // -movie spielt einen Film, sonst läuft vor dem Menü der Vorspann, wenn skip_intro aus ist. Danach Menü.
     const bool intro = !skip_intro && (opt.mode.empty() || opt.mode == "menu");
     if (!opt.movie.empty() || intro) {
@@ -147,11 +152,11 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
         menu.splash = opt.movie.empty();
         const ModeRequest r = opt.movie.empty() ? intro_request(opt.data_dir, ctx.language, menu)
                                                 : with_movies(opt.data_dir, ctx.language, {opt.movie}, menu);
-        if (r.mode != "menu") return make_mode(ctx, r);
+        if (r.mode != "menu") return start(r);
     }
-    if (!opt.mode.empty()) return make_mode(ctx, {opt.mode, opt.track, opt.reverse, false});
+    if (!opt.mode.empty()) return start({opt.mode, opt.track, opt.reverse, false});
     try {
-        return make_mode(ctx, {"menu", "", false, false});
+        return start({"menu", "", false, false});
     } catch (const std::exception& e) {
         // Normaler Start: das Spiel beginnt im Menü, ohne Menü gibt es eine Fehlermeldung. Der Rückfall aufs Rennen
         // ist eine Prüfhilfe und gilt nur mit -debug (Debug nur, wenn man es so startet).
@@ -161,14 +166,16 @@ std::unique_ptr<Mode> first_mode(Context& ctx, bool skip_intro) {
             throw std::runtime_error(game_folder_problem(check.missing));
         }
         log_line("Menü geht nicht (%s), -debug: starte das Rennen", e.what());
-        return make_mode(ctx, {"race", opt.track, opt.reverse, false});
+        return start({"race", opt.track, opt.reverse, false});
     }
 }
 
 // Wechsel in einen anderen Modus. Der alte wird vorher zerstört (Stadt, Texturen), damit nicht beide im
 // Speicher liegen. Scheitert ein Rennen aus dem Menü (Daten fehlen), geht es zurück ins Menü.
-std::unique_ptr<Mode> switch_mode(Context& ctx, std::unique_ptr<Mode> current, const ModeRequest& r) {
+std::unique_ptr<Mode> switch_mode(Context& ctx, LoadingPage& loading, std::unique_ptr<Mode> current,
+                                  const ModeRequest& r) {
     const std::string from = current->name();
+    loading.show_before(r);
     current.reset();
     try {
         return make_mode(ctx, r);
@@ -280,16 +287,15 @@ int run(int argc, char** argv) {
     const char* const test_value = std::getenv("NFSU_MENU_TEST");
     const bool menu_test = menu_open_now || test_value != nullptr;
     if (test_value && std::string(test_value) == "cheats") settings.cheats = true;
-    InternalMenu internal_menu(ctx, ini,
-                               menu_test || (!opt.background && !nfsu::background_mode() && !opt.autopilot &&
-                                             !opt.showcase && !opt.turbo && opt.shot_path.empty()));
+    const bool played_by_hand = !opt.background && !nfsu::background_mode() && !opt.autopilot && !opt.showcase &&
+                                !opt.turbo && opt.shot_path.empty();
+    InternalMenu internal_menu(ctx, ini, menu_test || played_by_hand);
     if (menu_open_now) internal_menu.open();
-    PerfOverlay perf(ctx, ini,
-                     !opt.background && !nfsu::background_mode() && !opt.autopilot && !opt.showcase && !opt.turbo &&
-                         !recording && opt.shot_path.empty());
+    PerfOverlay perf(ctx, ini, played_by_hand && !recording);
+    LoadingPage loading(ctx, played_by_hand && !recording);
     log_start_step("first screen");
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): der unique_ptr besitzt den Modus
-    std::unique_ptr<Mode> mode = first_mode(ctx, settings.skip_intro);
+    std::unique_ptr<Mode> mode = first_mode(ctx, loading, settings.skip_intro);
 
     // -fixed-dt: Simulationszeit statt Uhrzeit, damit Läufe mit -shot Bild für Bild gleich sind.
     Clock wall_clock;
@@ -375,7 +381,7 @@ int run(int argc, char** argv) {
         }
         if (next) {
             if (next->mode == "quit") break;
-            mode = switch_mode(ctx, std::move(mode), *next);
+            mode = switch_mode(ctx, loading, std::move(mode), *next);
             if (pilot) pilot->mode_changed();
             frame_clock.jump(time_now());  // die eine Stelle für Sprünge
             continue;

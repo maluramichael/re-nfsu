@@ -55,6 +55,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [frontend/karriere-bildschirme.md](frontend/karriere-bildschirme.md) | RACE MAP, Willkommenstext, Prolog und erstes Auto, Statistik, Rangliste, Abspann |
 | [frontend/reward-screens.md](frontend/reward-screens.md) | Unique parts from TJ and Samantha, reward screens, order of reward, movie and magazine, garage movie |
 | [frontend/quick-race.md](frontend/quick-race.md) | Quick race: track selection, race options, mode locks, several tracks in a row |
+| [frontend/loading-screen.md](frontend/loading-screen.md) | Loading screen: when it shows, the bar, which tip comes when |
 | [frontend/autowahl.md](frontend/autowahl.md) | Autowahl und Tuning |
 | [frontend/hintergrundszene.md](frontend/hintergrundszene.md) | 3D-Hintergrundszene des Menüs |
 | [frontend/spielerprofile.md](frontend/spielerprofile.md) | Spielerprofile, Namenseingabe, Speichern |
