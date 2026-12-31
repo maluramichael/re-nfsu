@@ -1,8 +1,9 @@
-// Pause menu DISPLAY rows: graphics screen, Window Settings, live display switches and Renderer*.
+// Pause menu DISPLAY rows: graphics screen, INI persistence, Window Settings, live switches and Renderer*.
 #include "platform/os.h"
 
 #include <string>
 
+#include "../app/display.h"
 #include "assets/chunk.h"
 #include "check.h"
 #include "config/settings.h"
@@ -10,6 +11,7 @@
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/pause_menu.h"
+#include "temp_folder.h"
 
 using namespace nfsu;
 using namespace nfsu::frontend;
@@ -67,8 +69,7 @@ void renderer_row(PauseMenu& menu, const Settings& settings) {
     }
 }
 
-void display_rows(PauseMenu& menu, const Settings& settings) {
-    // DISPLAY: Gauges, Customize (PC_customize_graphics.fng), Window Settings, Track Map Modes.
+void customize_graphics(PauseMenu& menu, const Settings& settings) {
     press(menu, MenuKey::Accept);
     menu.take_effects();
     press(menu, MenuKey::Right);
@@ -81,10 +82,23 @@ void display_rows(PauseMenu& menu, const Settings& settings) {
     press(menu, MenuKey::Down, 3);
     press(menu, MenuKey::Right);
     check(!settings.graphics.headlights && menu.take_changes().save, "Car Headlight off");
+
+    const nfsu::test::TempFolder folder("nfsu_pause_graphics");
+    const std::string ini = folder.file("nfsu.ini");
+    folder.write("nfsu.ini", "skip_intro = 0\n");
+    app::Display display(settings.display, false, ini);
+    display.save_graphics(settings.graphics);
+
     press(menu, MenuKey::Back);
     check(menu.player().package().name == "MU_PauseOptions_PC.fng" && focused(menu.player()) == "OptionName_2" &&
               menu.take_changes().display,
           "back on Customize");
+    Settings reloaded;
+    check(load_settings(ini, reloaded) && reloaded.graphics == settings.graphics && !reloaded.skip_intro,
+          "graphics change survives leaving Customize and reloading nfsu.ini");
+}
+
+void window_settings(PauseMenu& menu, const Settings& settings) {
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Accept);
     check(text_of(menu.player(), "OptionTitle") == "GRAPHICS" &&
@@ -123,5 +137,6 @@ NFSU_TEST_DATA(pause_menu_graphics) {
     check(menu.in_options() && menu.player().package().name == "MU_PauseOptionsSelector.fng", "options selector open");
     press(menu, MenuKey::Down, 4);
     check(focused(menu.player()) == "Display", "Display category focused");
-    display_rows(menu, settings);
+    customize_graphics(menu, settings);
+    window_settings(menu, settings);
 }
