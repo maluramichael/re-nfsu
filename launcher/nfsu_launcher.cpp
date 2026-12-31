@@ -336,6 +336,35 @@ void declare_picture(re::launcher::Model& model) {
     re::launcher::add_performance_display(model, "picture", "game", "");
 }
 
+// The rows of "Customize Display Settings" in the game, in its order and with its names.
+void declare_details(re::launcher::Model& model) {
+    model.add_page("details", "Details");
+    const auto choice = [&](const char* key, const char* label, std::vector<Choice> choices) -> Control& {
+        return preset(game_key(model.add("details", Kind::Choice, key, label)).with_choices(std::move(choices)));
+    };
+    const auto check = [&](const char* key, const char* label) -> Control& {
+        return preset(game_key(model.add("details", Kind::Check, key, label)).with_words("on", "off"));
+    };
+    choice("gfx_car_reflection", "Car reflection update rate",
+           {{"0", "Off"}, {"1", "One side per frame"}, {"2", "Three sides per frame"}, {"3", "All sides"}})
+        .in_group("Cars");
+    check("gfx_world_env_map", "Car reflection detail").with_help("The city shows in the paint.").in_group("Cars");
+    choice("gfx_car_shadow", "Car shadow", {{"0", "Off"}, {"1", "Simple"}, {"2", "With soft outline"}})
+        .in_group("Cars");
+    check("gfx_headlights", "Car headlight").in_group("Cars");
+    check("gfx_car_geometry", "Car geometry detail").in_group("Cars");
+    check("gfx_crowds", "Crowds").in_group("World");
+    choice("gfx_world_detail", "World detail", {{"1", "Low"}, {"2", "Medium"}, {"3", "High"}}).in_group("World");
+    choice("gfx_road_reflection", "Road reflection detail",
+           {{"off", "Off"}, {"world", "World"}, {"world+cars", "World and cars"}})
+        .in_group("World");
+    check("gfx_light_trails", "Light trails").in_group("Effects");
+    check("gfx_light_glow", "Light glow").in_group("Effects");
+    check("gfx_texture_animation", "Animated texture").in_group("Effects");
+    check("gfx_particles", "Particle system").in_group("Effects");
+    check("gfx_motion_blur", "Motion blur").in_group("Effects");
+}
+
 void declare_sound(re::launcher::Model& model) {
     model.add_page("sound", "Sound");
     const std::pair<const char*, const char*> volumes[] = {
@@ -581,6 +610,7 @@ void Launcher::declare() {
         .as_flag({"-match-report", "on"}, {"-match-report", "off"})
         .passed_when(as_switches);
     declare_picture(model);
+    declare_details(model);
     declare_sound(model);
     declare_controls(model);
     constexpr bool kDeveloperPage = true;

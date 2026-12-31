@@ -148,11 +148,7 @@ NFSU_TEST(launcher_covers_every_switch_and_ini_key) {
     std::vector<std::pair<std::string, std::string>> keys;
     while (std::getline(ini, line)) {
         const size_t eq = line.find(" = ");
-        if (!line.empty() && line[0] != '#' && eq != std::string::npos) {
-            const std::string key = line.substr(0, eq);
-            // Graphics switches are edited in the game's options under Graphics, not in the launcher.
-            if (!is_graphics_key(key)) keys.emplace_back("", key);
-        }
+        if (!line.empty() && line[0] != '#' && eq != std::string::npos) keys.emplace_back("", line.substr(0, eq));
     }
     check(keys.size() > 30, "keys of nfsu.ini: " + std::to_string(keys.size()));
     for (const std::string& key : s.app.model.uncovered_keys("game", keys)) check(false, "no control for " + key);
