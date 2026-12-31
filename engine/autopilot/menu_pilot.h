@@ -65,9 +65,13 @@ public:
 private:
     enum class Reload { No, LogOut, Load };
     std::optional<frontend::MenuKey> toward(const frontend::FrontEndFlow& menu, const char* object);
+    MenuStep answer(const frontend::FrontEndFlow& menu, const frontend::PackagePlayer& dialog, const Career& career);
+    MenuStep main_menu(const frontend::FrontEndFlow& menu, const Career& career);
+    MenuStep map_screen(const frontend::FrontEndFlow& menu, const Career& career, const CarPartDatabase* parts);
     MenuStep profile(const frontend::FrontEndFlow& menu);
     MenuStep shop(const frontend::FrontEndFlow& menu, const Career& career);
     MenuStep garage(const frontend::FrontEndFlow& menu, const Career& career);
+    MenuStep parts_list(const frontend::GarageScreens& garage, const Styling& style);
     // The part to buy, else the owned one to put in or the level to go back to for the next event.
     std::optional<Upgrade> next_part(const Career& career) const;
     // The car for the next event if it is not the career car, else empty.

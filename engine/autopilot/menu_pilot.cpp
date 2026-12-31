@@ -233,12 +233,13 @@ MenuStep MenuPilot::trade(const frontend::FrontEndFlow& menu, const Career& care
     return {MenuKey::Back};
 }
 
-// CUSTOMIZE: Leistungsteile über PERFORMANCE, Optikteile über VISUAL, BODY oder ACCESSORIES und die Teileliste.
+// CUSTOMIZE: performance parts through PERFORMANCE, visual parts through VISUAL, BODY or ACCESSORIES and the list of
+// parts.
 MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& career) {
     const frontend::GarageScreens& garage = menu.garage();
     const char* page = garage.package();
     auto is = [&](const char* name) { return std::strcmp(page, name) == 0; };
-    // Auf der Seite zum Eintrag want und annehmen.
+    // On the page to the entry want, and take it.
     auto choose = [&](size_t want) -> MenuStep { return {towards(garage.index(), want)}; };
     const bool performance = next_part(career).has_value();
     const std::optional<Styling> style =
@@ -247,7 +248,7 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
         const std::string car = trade_target(career);
         return car.empty() ? MenuStep{MenuKey::Back} : trade(menu, career, car);
     }
-    // Knoten der Garage: VISUAL, PERFORMANCE.
+    // The hub of the garage: VISUAL, PERFORMANCE.
     if (is("MU_Garage.fng")) {
         scrolled_ = 0;
         return choose(performance ? 1 : 0);
@@ -264,46 +265,53 @@ MenuStep MenuPilot::garage(const frontend::FrontEndFlow& menu, const Career& car
     if (is("MU_GarageRimsBrandBrowser.fng") && rims) return choose(rim_brand_);
     if (is("MU_GaragePartsCategoryVisual.fng") && body >= 0) return choose(size_t(body));
     if (is("MU_GarageAccessoriesCategory.fng") && accessory >= 0) return choose(size_t(accessory));
-    if (is("MU_GaragePartsBrowser.fng")) {
-        const ShopItem* item = garage.selected();
-        if (!item || item->slot != category_slot(style->category)) return {MenuKey::Back};
-        if (item->level == style->level && !item->locked) {
-            scrolled_ = 0;
-            return {MenuKey::Accept};
-        }
-        // The list opens on the installed part and stops at its ends: back to the first one, then through.
-        if (scrolled_ == 0 && garage.index() > 0) return {MenuKey::Left};
-        ++scrolled_;
-        if (rims && scrolled_ > kRimScroll) {
-            // Diese Marke hat die Stufe nicht in der Größe des Autos.
-            scrolled_ = 0;
-            if (++rim_brand_ >= kRimBrandTries) problem_ = "keine Felge der Stufe gefunden";
-            return {MenuKey::Back};
-        }
-        if (scrolled_ > 200) problem_ = "Optikteil in der Liste nicht gefunden";
-        return {MenuKey::Right};
-    }
+    if (is("MU_GaragePartsBrowser.fng")) return parts_list(garage, *style);
     return {MenuKey::Back};
+}
+
+// The list of parts: on to the wanted level, rims brand by brand.
+MenuStep MenuPilot::parts_list(const frontend::GarageScreens& garage, const Styling& style) {
+    const ShopItem* item = garage.selected();
+    if (!item || item->slot != category_slot(style.category)) return {MenuKey::Back};
+    if (item->level == style.level && !item->locked) {
+        scrolled_ = 0;
+        return {MenuKey::Accept};
+    }
+    // The list opens on the installed part and stops at its ends: back to the first one, then through.
+    if (scrolled_ == 0 && garage.index() > 0) return {MenuKey::Left};
+    ++scrolled_;
+    if (style.category == PartCategory::Rims && scrolled_ > kRimScroll) {
+        // This brand does not have the level in the size of the car.
+        scrolled_ = 0;
+        if (++rim_brand_ >= kRimBrandTries) problem_ = "keine Felge der Stufe gefunden";
+        return {MenuKey::Back};
+    }
+    if (scrolled_ > 200) problem_ = "Optikteil in der Liste nicht gefunden";
+    return {MenuKey::Right};
+}
+
+// The open window: a question or a message.
+MenuStep MenuPilot::answer(const frontend::FrontEndFlow& menu, const frontend::PackagePlayer& dialog,
+                           const Career& career) {
+    if (!menu.asking()) {
+        if (menu.screen() == Screen::UgMenu && career.finished()) finale_seen_ = true;
+        return {MenuKey::Accept};
+    }
+    if (menu.screen() == Screen::UgReward) return {MenuKey::Accept};  // the first part, the focus is on OK
+    const bool ok = dialog.focus() == frontend::find_named(dialog, "button1");
+    // "Install this part?", on the page of the shop when it goes back to stock.
+    if (menu.screen() == Screen::UgBrand || menu.screen() == Screen::UgShop)
+        return {ok ? MenuKey::Accept : MenuKey::Left};
+    if (reload_ != Reload::LogOut) return {MenuKey::Back};
+    // "Warning! This will log you out": OK is button1, the focus is on Cancel.
+    if (!ok) return {MenuKey::Left};
+    reload_ = Reload::Load;
+    return {MenuKey::Accept};
 }
 
 MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& career) {
     const CarPartDatabase* parts = menu.garage().part_database().get();
-    if (const frontend::PackagePlayer* dialog = menu.dialog()) {
-        if (menu.asking()) {
-            if (menu.screen() == Screen::UgReward) return {MenuKey::Accept};  // the first part, the focus is on OK
-            const bool ok = dialog->focus() == frontend::find_named(*dialog, "button1");
-            // "Install this part?", on the page of the shop when it goes back to stock.
-            if (menu.screen() == Screen::UgBrand || menu.screen() == Screen::UgShop)
-                return {ok ? MenuKey::Accept : MenuKey::Left};
-            if (reload_ != Reload::LogOut) return {MenuKey::Back};
-            // "Warning! This will log you out": OK ist button1, der Fokus steht auf Cancel.
-            if (!ok) return {MenuKey::Left};
-            reload_ = Reload::Load;
-            return {MenuKey::Accept};
-        }
-        if (menu.screen() == Screen::UgMenu && career.finished()) finale_seen_ = true;
-        return {MenuKey::Accept};
-    }
+    if (const frontend::PackagePlayer* dialog = menu.dialog()) return answer(menu, *dialog, career);
     if (career.finished() && finale_seen_) to_credits_ = true;
     switch (menu.screen()) {
         case Screen::Splash:
@@ -311,15 +319,7 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
         case Screen::Profile:
             return profile(menu);
         case Screen::MainMenu:
-            if (reload_ == Reload::Load) {
-                reload_result_ = career.save() == saved_;
-                reload_ = Reload::No;
-            }
-            if (reload_ == Reload::LogOut) {
-                saved_ = career.save();
-                return {MenuKey::Back};
-            }
-            return {toward(menu, to_credits_ ? "Options" : "UndergroundMode")};
+            return main_menu(menu, career);
         case Screen::UgExplained:
             return {toward(menu, "Accept_button")};
         case Screen::UgReward:
@@ -333,7 +333,7 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
             }
             return {MenuKey::Right};
         case Screen::UgMenu:
-            // Nach dem Finale meldet der Knotenpunkt das erst in einem Fenster; darauf warten.
+            // After the finale the hub says so in a window first; wait for it.
             if (career.finished() && !finale_seen_) return {};
             if (reload_ == Reload::LogOut || to_credits_) return {MenuKey::Back};
             if (next_part(career) || wanted_styling(career, parts) || !trade_target(career).empty())
@@ -345,19 +345,8 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
             return shop(menu, career);
         case Screen::UgBrand:
             return {MenuKey::Accept};  // the first one
-        case Screen::UgMap: {
-            const uint32_t target = pick_event(career);
-            if (!target) {
-                if (!missing_upgrade(career) && !wanted_styling(career, parts))
-                    problem_ = "kein fahrbares Event auf der Karte";
-                return {MenuKey::Back};
-            }
-            // The map has just opened the next events: first to the garage if the next one wants another car or parts.
-            if (next_part(career) || !trade_target(career).empty()) return {MenuKey::Back};
-            if (menu.map_event() != target) return {MenuKey::Right};
-            chosen_ = target;
-            return {MenuKey::Accept};
-        }
+        case Screen::UgMap:
+            return map_screen(menu, career, parts);
         case Screen::UgBriefing: {
             const char* const kButtons[] = {"EASY", "MEDIUM", "HARD"};
             return {toward(menu, kButtons[difficulty_ < 0 || difficulty_ > 2 ? 1 : difficulty_])};
@@ -372,6 +361,32 @@ MenuStep MenuPilot::step(const frontend::FrontEndFlow& menu, const Career& caree
         default:
             return {MenuKey::Back};
     }
+}
+
+// Into the career, to the credits at the end, or out to the profile page to check a save by loading it again.
+MenuStep MenuPilot::main_menu(const frontend::FrontEndFlow& menu, const Career& career) {
+    if (reload_ == Reload::Load) {
+        reload_result_ = career.save() == saved_;
+        reload_ = Reload::No;
+    }
+    if (reload_ == Reload::LogOut) {
+        saved_ = career.save();
+        return {MenuKey::Back};
+    }
+    return {toward(menu, to_credits_ ? "Options" : "UndergroundMode")};
+}
+
+MenuStep MenuPilot::map_screen(const frontend::FrontEndFlow& menu, const Career& career, const CarPartDatabase* parts) {
+    const uint32_t target = pick_event(career);
+    if (!target) {
+        if (!missing_upgrade(career) && !wanted_styling(career, parts)) problem_ = "kein fahrbares Event auf der Karte";
+        return {MenuKey::Back};
+    }
+    // The map has just opened the next events: first to the garage if the next one wants another car or parts.
+    if (next_part(career) || !trade_target(career).empty()) return {MenuKey::Back};
+    if (menu.map_event() != target) return {MenuKey::Right};
+    chosen_ = target;
+    return {MenuKey::Accept};
 }
 
 }  // namespace nfsu::autopilot
