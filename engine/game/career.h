@@ -13,6 +13,7 @@
 // Teile-Datenbank (set_part_database).
 #include <array>
 #include <cstdint>
+#include <iosfwd>
 #include <memory>
 #include <set>
 #include <string>
@@ -228,6 +229,10 @@ public:
     bool load(const std::string& text);
 
 private:
+    struct Saved;  // career.cpp
+    static bool read_entry(const std::string& key, std::istream& in, Saved& s);
+    bool fits(const Saved& s) const;
+    void take(Saved& s);
     bool unlocked(uint32_t kind, uint32_t value, uint32_t arg) const;
     void open_cash_event();
 

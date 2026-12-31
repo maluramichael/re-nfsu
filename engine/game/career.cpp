@@ -35,6 +35,20 @@ void scale_cash_event(CareerEvent& cash, uint32_t progress) {
     if (band == 0 && cash.opponents.size() > 1) cash.opponents[1].skill[0] = 1;
 }
 
+// "cover <slot> <variant> <masthead> <headline> <model> <background> <pose> <car or -> <parts>"
+bool read_cover(std::istream& in, std::map<int, MagazineCover>& covers) {
+    int slot = -1;
+    MagazineCover c;
+    CoverChoice& k = c.choice;
+    std::string parts;
+    if (!(in >> slot >> k.variant >> k.masthead >> k.headline >> k.model >> k.background >> k.pose >> c.car >> parts) ||
+        !parse_part_list(parts, c.parts))
+        return false;
+    if (c.car == "-") c.car.clear();
+    covers[slot] = std::move(c);
+    return true;
+}
+
 }  // namespace
 
 int upgrade_category(int path) {
@@ -433,6 +447,26 @@ std::string Career::save() const {
     return text + sum;
 }
 
+// A save as it was read, before it is checked and taken over.
+struct Career::Saved {
+    float cash = 0, earned = 0, spent = 0;
+    std::string car, status, bought, levels;    // bought and levels are missing in saves of milestone 1
+    int difficulty = 1, active = 1, style = 0;  // style is missing in saves before card 3555
+    int online_reputation = kLowestReputation;  // missing in saves before NFS-6442
+    std::string junkman;
+    int garage_movie = 0;
+    int turbo_brand = 0;  // missing in saves before NFS-6962
+    uint32_t pending_reward = 0;
+    UnlockNews news;
+    Garage garage;
+    RaceStats stats;  // missing in saves before card 3367
+    uint32_t magazines = 0, announce = 0;
+    std::map<int, MagazineCover> covers;
+    std::set<std::string> heard;
+    RaceRecords records;           // missing in saves before NFS-5780
+    QuickRaceSettings quick_race;  // lines only for changed modes, missing in saves before NFS-6423
+};
+
 bool Career::load(const std::string& text) {
     const size_t at = text.rfind("sum ");
     if (at == std::string::npos) return false;
@@ -441,123 +475,116 @@ bool Career::load(const std::string& text) {
     std::string key;
     int version = 0;
     if (!(in >> key >> version) || key != "nfsu-career" || version != kVersion) return false;
-    float cash = 0, earned = 0, spent = 0;
-    std::string car, status, bought, levels;    // bought und levels fehlen in Ständen von Meilenstein 1
-    int difficulty = 1, active = 1, style = 0;  // style fehlt in Ständen vor Karte 3555
-    int online_reputation = kLowestReputation;  // missing in saves before NFS-6442
-    std::string junkman;
-    int garage_movie = 0;
-    int turbo_brand = 0;  // missing in saves before NFS-6962
-    uint32_t pending_reward = 0;
-    UnlockNews news;
-    Garage garage;
-    RaceStats stats;  // fehlt in Ständen vor Karte 3367
-    uint32_t magazines = 0, announce = 0;
-    std::map<int, MagazineCover> covers;
-    std::set<std::string> heard;
-    RaceRecords records;           // missing in saves before NFS-5780
-    QuickRaceSettings quick_race;  // lines only for changed modes, missing in saves before NFS-6423
-    while (in >> key) {
-        bool known = false;
-        if (!garage.load_line(key, in, known)) return false;
-        if (known) continue;
-        if (key == "active")
-            in >> active;
-        else if (key == "cash")
-            in >> cash;
-        else if (key == "earned")
-            in >> earned;
-        else if (key == "spent")
-            in >> spent;
-        else if (key == "car")
-            in >> car;
-        else if (key == "difficulty")
-            in >> difficulty;
-        else if (key == "status")
-            in >> status;
-        else if (key == "bought")
-            in >> bought;
-        else if (key == "levels")
-            in >> levels;
-        else if (key == "junkman")
-            in >> junkman;
-        else if (key == "turbobrand")
-            in >> turbo_brand;
-        else if (key == "garagemovie")
-            in >> garage_movie;
-        else if (key == "reward")
-            in >> pending_reward;
-        else if (key == "news")
-            in >> news.event >> news.style_from >> news.reward_vinyl;
-        else if (key == "style")
-            in >> style;
-        else if (key == "onlinereputation")
-            in >> online_reputation;
-        else if (key == "magazines")
-            in >> magazines >> announce;
-        else if (key == "cover") {
-            int slot = -1;
-            MagazineCover c;
-            CoverChoice& k = c.choice;
-            std::string parts;
-            if (!(in >> slot >> k.variant >> k.masthead >> k.headline >> k.model >> k.background >> k.pose >> c.car >>
-                  parts) ||
-                !parse_part_list(parts, c.parts))
-                return false;
-            if (c.car == "-") c.car.clear();
-            covers[slot] = std::move(c);
-        } else if (key == "heard") {
-            std::string line;
-            if (in >> line) heard.insert(line);
-        } else if (key == "stats")
-            stats.read(in);
-        else if (key == "record" && !records.read(in))
-            return false;
-        else if (key == "quickrace" && !quick_race.read(in))
-            return false;
-    }
-    if (status.size() != 256 || car.empty()) return false;
-    if (!bought.empty() && bought.size() != bought_.size()) return false;
-    if (!levels.empty() && levels.size() != levels_.size()) return false;
-    if (!junkman.empty() && (junkman.size() != junkman_.size() || junkman.find_first_not_of("01") != std::string::npos))
-        return false;
-    for (char c : bought)
-        if (c < '0' || c > '7') return false;
-    for (char c : levels)
-        if (c < '0' || c > '3') return false;
+    Saved saved;
+    while (in >> key)
+        if (!read_entry(key, in, saved)) return false;
+    if (!fits(saved)) return false;
+    // Trap: digits that do not fit stop the load halfway, the status of the events before them is taken already.
     for (size_t i = 0; i < 256; ++i) {
-        if (status[i] < '0' || status[i] > '5') return false;
-        status_[i] = uint8_t(status[i] - '0');
+        if (saved.status[i] < '0' || saved.status[i] > '5') return false;
+        status_[i] = uint8_t(saved.status[i] - '0');
     }
+    take(saved);
+    return true;
+}
+
+// One entry of a save after its key, false for a broken one. Unknown keys are skipped.
+bool Career::read_entry(const std::string& key, std::istream& in, Saved& s) {
+    bool known = false;
+    if (!s.garage.load_line(key, in, known)) return false;
+    if (known) return true;
+    if (key == "active")
+        in >> s.active;
+    else if (key == "cash")
+        in >> s.cash;
+    else if (key == "earned")
+        in >> s.earned;
+    else if (key == "spent")
+        in >> s.spent;
+    else if (key == "car")
+        in >> s.car;
+    else if (key == "difficulty")
+        in >> s.difficulty;
+    else if (key == "status")
+        in >> s.status;
+    else if (key == "bought")
+        in >> s.bought;
+    else if (key == "levels")
+        in >> s.levels;
+    else if (key == "junkman")
+        in >> s.junkman;
+    else if (key == "turbobrand")
+        in >> s.turbo_brand;
+    else if (key == "garagemovie")
+        in >> s.garage_movie;
+    else if (key == "reward")
+        in >> s.pending_reward;
+    else if (key == "news")
+        in >> s.news.event >> s.news.style_from >> s.news.reward_vinyl;
+    else if (key == "style")
+        in >> s.style;
+    else if (key == "onlinereputation")
+        in >> s.online_reputation;
+    else if (key == "magazines")
+        in >> s.magazines >> s.announce;
+    else if (key == "cover")
+        return read_cover(in, s.covers);
+    else if (key == "heard") {
+        std::string line;
+        if (in >> line) s.heard.insert(line);
+    } else if (key == "stats")
+        s.stats.read(in);
+    else if (key == "record")
+        return s.records.read(in);
+    else if (key == "quickrace")
+        return s.quick_race.read(in);
+    return true;
+}
+
+// The strings of digits other than the status: the length of their table and only digits that exist.
+bool Career::fits(const Saved& s) const {
+    if (s.status.size() != 256 || s.car.empty()) return false;
+    if (!s.bought.empty() && s.bought.size() != bought_.size()) return false;
+    if (!s.levels.empty() && s.levels.size() != levels_.size()) return false;
+    if (!s.junkman.empty() &&
+        (s.junkman.size() != junkman_.size() || s.junkman.find_first_not_of("01") != std::string::npos))
+        return false;
+    for (char c : s.bought)
+        if (c < '0' || c > '7') return false;
+    for (char c : s.levels)
+        if (c < '0' || c > '3') return false;
+    return true;
+}
+
+void Career::take(Saved& s) {
     bought_ = {};
     levels_ = {};
-    for (size_t i = 0; i < bought.size(); ++i) bought_[i] = uint8_t(bought[i] - '0');
-    for (size_t i = 0; i < levels.size(); ++i) levels_[i] = levels[i] - '0';
+    for (size_t i = 0; i < s.bought.size(); ++i) bought_[i] = uint8_t(s.bought[i] - '0');
+    for (size_t i = 0; i < s.levels.size(); ++i) levels_[i] = s.levels[i] - '0';
     junkman_ = {};
-    for (size_t i = 0; i < junkman.size(); ++i) junkman_[i] = junkman[i] == '1';
-    turbo_brand_ = turbo_brand;
-    garage_movie_seen_ = garage_movie != 0;
-    pending_reward_ = pending_reward;
-    news_ = news;
-    cash_ = cash;
-    earned_ = earned;
-    spent_ = spent;
-    car_ = car == "-" ? std::string() : car;  // save() schreibt "-" für "noch kein Auto"
-    set_difficulty(difficulty);
-    active_ = active != 0;
+    for (size_t i = 0; i < s.junkman.size(); ++i) junkman_[i] = s.junkman[i] == '1';
+    turbo_brand_ = s.turbo_brand;
+    garage_movie_seen_ = s.garage_movie != 0;
+    pending_reward_ = s.pending_reward;
+    news_ = s.news;
+    cash_ = s.cash;
+    earned_ = s.earned;
+    spent_ = s.spent;
+    car_ = s.car == "-" ? std::string() : s.car;  // save() writes "-" for "no car yet"
+    set_difficulty(s.difficulty);
+    active_ = s.active != 0;
     if (!active_) car_.clear();
-    garage_ = std::move(garage);
-    style_points_ = style > 0 ? style : 0;
-    online_reputation_ = std::clamp(online_reputation, kLowestReputation, kHighestReputation);
-    stats_ = stats;
-    magazines_ = magazines;
-    announce_ = announce & magazines;
-    cover_of_ = std::move(covers);
-    heard_ = std::move(heard);
-    records_ = std::move(records);
-    quick_race_ = quick_race;
+    garage_ = std::move(s.garage);
+    style_points_ = s.style > 0 ? s.style : 0;
+    online_reputation_ = std::clamp(s.online_reputation, kLowestReputation, kHighestReputation);
+    stats_ = s.stats;
+    magazines_ = s.magazines;
+    announce_ = s.announce & s.magazines;
+    cover_of_ = std::move(s.covers);
+    heard_ = std::move(s.heard);
+    records_ = std::move(s.records);
+    quick_race_ = s.quick_race;
     open_.clear();
-    return true;
 }
 
 int career_mode_to_race_mode(uint32_t m) {
