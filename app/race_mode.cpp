@@ -245,8 +245,6 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
              unsigned(sim_->collision().data().polygons().size()));
 }
 
-// Modelle aller Verkehrstypen mit allen Lacken vorab (beim Nachsetzen wechselt der Lack, 0x59b5d0) und die
-// Lichter je Verkehrsauto hinter denen der Rennautos.
 void RaceSession::sync_car_lod() {
     const int lod = car_detail_lod(ctx_.settings.graphics);
     if (lod == car_lod_ || !catalog_ || models_.size() != racer_options_.size()) return;
@@ -267,6 +265,8 @@ void RaceSession::sync_car_lod() {
     log_line("Race: car geometry detail changed to LOD %d", lod);
 }
 
+// Models of all traffic kinds in all paints up front (a car that is placed again changes its paint, 0x59b5d0), and the
+// lights of each traffic car behind those of the race cars.
 void RaceSession::load_traffic(GfxDevice* d3d) {
     const Traffic* traffic = sim_->traffic();
     if (!traffic) return;

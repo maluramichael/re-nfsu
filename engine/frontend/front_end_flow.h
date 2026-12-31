@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "assets/character_roster.h"
 #include "core/race_time.h"
 #include "frontend/career_screens.h"
