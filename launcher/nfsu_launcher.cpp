@@ -614,8 +614,8 @@ void Launcher::declare() {
     declare_picture(model);
     declare_sound(model);
     declare_controls(model);
-    constexpr bool kDeveloperPage = true;
-    model.add_page("workshop", "Workshop", kDeveloperPage);
+    // The Workshop mixes saved options and one-time switches. The latter have no INI binding.
+    model.add_page("workshop", "Workshop");
     declare_direct_start(model);
     declare_driving_and_view(model);
     declare_net_race(model);
