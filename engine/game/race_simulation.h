@@ -171,7 +171,25 @@ public:
     }
 
 private:
+    // Parts of the constructor.
+    struct RacerSeat;
+    void load_car_hulls(const RaceSetup& setup, const std::string& data_dir);
+    SimRacer make_racer(const RacerSeat& seat, const RaceSetup& setup, uint32_t& skill_seed);
+    UpgradeSpec racer_upgrades(const RacerSeat& seat, const CarInfo& stock, const RaceSetup& setup) const;
+    std::unique_ptr<Vehicle> make_vehicle(const RacerSeat& seat, const CarInfo& stock, const UpgradeSpec& spec,
+                                          const RaceSetup& setup) const;
+    std::unique_ptr<LineDriver> make_line_pilot(const StartPose& start, const Vehicle& vehicle,
+                                                const RaceSetup& setup) const;
+    std::unique_ptr<AiDriver> make_ai_driver(const RacerSeat& seat, int skill, const RaceSetup& setup);
+    void start_traffic(const ChunkFile& globalb, const RaceSetup& setup, const StartPose& player_start);
+
     void physics_step(bool running);
+    // Parts of physics_step.
+    void step_racer(size_t i, bool running, float step);
+    VehicleControls racer_controls(size_t i, bool running, float step);
+    void add_ai_nitrous(SimRacer& r, VehicleControls& c, float step);
+    void collide_cars(bool running);
+    void car_contact(size_t i, size_t k, float j, bool running);
     void choose_mover(size_t i, bool running);
     void update_slipstream();
     void update_rivals();
@@ -245,9 +263,10 @@ private:
     void step_plane(Plane& plane);
     std::unique_ptr<StreetProps> props_;  // after collision_: holds a reference
     void step_props();                    // race_simulation_props.cpp
-    // Rücksetzung eines hängenden Autos auf den Routenknoten bei ahead Metern voraus.
+    void watch_racer(size_t i, const VehicleState& state, bool running, float dt);
+    // Puts a stuck car on the node of the route ahead meters ahead.
     bool reset_ahead(size_t i, VehicleState state, float ahead);
-    // Zurücksetzen: KI-Autos auf ihre Linie bei ahead Metern voraus, sonst auf den Routenknoten (0x4314a0).
+    // Puts AI cars back on their line ahead meters ahead, others on the node of the route (0x4314a0).
     bool reset_racer(size_t i, const VehicleState& state, float ahead);
     // Gemeinsame fahrbare Linie der KI (game/racing_line.h), jedes KI-Auto fährt parallel dazu.
     void build_ai_line(const std::vector<StartPose>& grid);

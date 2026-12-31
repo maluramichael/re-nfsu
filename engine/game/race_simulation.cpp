@@ -50,24 +50,6 @@ float catch_up_scale(float gap_m) {
     return kCurve[3][1];
 }
 
-// KI-Befehle auf die Fahrphysik: gleiche Lenkrichtung (beide positiv = Kurswinkel wächst = links, y links).
-// Rückwärts: Mit Automatik legt Vehicle bei Stillstand und Bremse den Rückwärtsgang ein und tauscht dann
-// Gas und Bremse (vehicle.cpp update_gearbox), also kommt der Gaswunsch auf die Bremse.
-VehicleControls to_vehicle(const DriveControls& d) {
-    VehicleControls v;
-    v.steer = std::clamp(d.steer, -1.0f, 1.0f);
-    v.wheel_angle = d.wheel_angle;
-    v.reverse_gear = d.reverse_gear;
-    if (d.reverse) {
-        v.brake = d.throttle;
-    } else {
-        v.throttle = d.throttle;
-        v.brake = d.brake;
-    }
-    v.automatic = true;
-    return v;
-}
-
 // Every opponent draws its branches apart from the nodes it looks at (OpponentPace).
 uint32_t branch_seed(uint32_t seed, size_t racer) {
     return (seed + uint32_t(racer)) * 2654435761u + 1u;
@@ -82,6 +64,18 @@ std::vector<std::string> remote_names(const RaceSetup& setup) {
 
 }  // namespace
 
+// Who racer `index` is, for the parts of the constructor.
+struct RaceSimulation::RacerSeat {
+    size_t index = 0;
+    std::string car;
+    bool local = false;                  // drives at this screen
+    const RemoteEntry* other = nullptr;  // drives in another game
+    StartPose start;
+    size_t grid_size = 0;
+    int rating = kPlayersRating;  // of an opponent
+    bool human() const { return local || other; }
+};
+
 RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& setup) {
     const ChunkFile globalb = ChunkFile::load(path_join(path_join(data_dir, "Global"), "GLOBALB.BUN"));
     const std::vector<TrackInfo> tracks = load_track_infos(globalb);
@@ -91,13 +85,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
                                  " fehlt in der Streckenliste (GLOBALB 0x34201)");
     info_ = *info;
     car_infos_ = load_car_infos(globalb);
-    // Collision hulls of the cars that can be on the road.
-    for (CarInfo& c : car_infos_) {
-        bool drives = c.name == setup.player_car || (setup.traffic_level != 0 && !c.tuner);
-        for (const std::string& name : setup.opponent_cars) drives = drives || c.name == name;
-        for (const RemoteEntry& e : setup.remotes) drives = drives || c.name == e.car;
-        if (drives) load_car_hull(c, data_dir);
-    }
+    load_car_hulls(setup, data_dir);
     ai_tuning_ = load_racer_ai_tuning(globalb);
     rubber_strength_ = setup.rubber_strength;
     catch_up_ = setup.catch_up;
@@ -119,7 +107,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     race_ = std::make_unique<Race>(track_, config, collision_.get());
 
     const std::vector<std::string> cars = race_cars(setup);
-    // Drag: vier Startplätze, Spieler und Gegner werden darauf verteilt (game/drag_race).
+    // Drag: four start places, the player and the opponents are spread over them (game/drag_race).
     const bool dragging = setup.mode == DriveMode::Drag;
     if (dragging) {
         DragSettings d;
@@ -136,76 +124,16 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     for (const int slot : grid_slots(setup, int(cars.size()))) grid.push_back(marks.at(size_t(slot)));
     uint32_t skill_seed = setup.seed;
     for (size_t k = 0; k < cars.size(); ++k) {
-        const RemoteEntry* other = config.between_games && k > 0 ? &setup.remotes[k - 1] : nullptr;
-        const bool local = this->human(k);  // drives at this screen
-        const bool human = local || other;
-        race_->add_racer(!human ? cars[k] : split && k == 1 ? "Spieler 2" : "Spieler", human);
-        SimRacer r;
-        r.car = cars[k];
-        r.skill = !human && k - 1 < setup.opponent_skills.size() ? setup.opponent_skills[k - 1] : setup.ai_skill;
-        if (!human && setup.roll_skills && k - 1 >= setup.opponent_skills.size())
-            r.skill = ai_tuning_.rolled_skill(setup.difficulty, next_random(skill_seed));
-        const CarInfo& stock = find_car_info(car_infos_, cars[k]);
-        UpgradeSpec spec = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
-        if (other) spec = other->upgrades;
-        if (local && k == 1 && setup.second_upgrades) spec = *setup.second_upgrades;
-        // SpawnOpponents 0x4b4040: tune the opponent to the player's rating or to its own fixed one.
-        const int rating = human ? kPlayersRating : entry_or(setup.opponent_ratings, k - 1, kPlayersRating);
-        if (!human)
-            spec = rating < 0 ? match_player_rating(stock, spec, racers_[0].vehicle->performance_measure(), setup.mode)
-                              : match_fixed_rating(stock, rating, spec.level[4], setup.mode);
-        r.upgrades = spec;
-        bool tuned = false;
-        for (const int l : spec.level) tuned = tuned || l > 0;
-        for (const bool j : spec.junkman) tuned = tuned || j;
-        const bool rebuild = tuned || setup.mode == DriveMode::Drift;
-        r.vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
-        r.vehicle->set_mode(setup.mode, setup.difficulty);
-        r.vehicle->set_human_driver(human);
-        if (!human && rating < 0) r.vehicle->set_performance_class(racers_[0].vehicle->performance_class());
-        if (local) r.vehicle->set_stability_control(setup.stability_control);
-        r.vehicle->reset(grid[k].position, grid[k].heading);
-        // Entwicklerschalter Über-Auto: nur das Spielerauto.
-        if (k == 0) r.vehicle->set_boost(setup.over_car.power, setup.over_car.grip);
-        const bool computer_drives = !human || (local && setup.autodrive);
-        if (drag_) drag_->add(*r.vehicle, computer_drives, r.skill);  // statt AiDriver
-        const bool line_pilot = k == 0 && setup.autodrive && setup.time_trial && info_.open;
-        if (line_pilot) {
-            const Route& route = race_->route();
-            const float to = race_->boundaries()[size_t(race_->finish_index())] * 0.01f * route.length();
-            r.pilot =
-                std::make_unique<LineDriver>(build_racing_line(route, *collision_, track_.zones, grid[k].position,
-                                                               route.project(grid[k].position).distance, to + 100.0f,
-                                                               measure_line_settings(r.vehicle->info())),
-                                             *collision_, track_.zones, setup.reverse, to);
-            r.pilot->avoid(props_->obstacles());
-        } else if (!drag_ && computer_drives) {
-            AiSettings s;
-            // Eigene Regel: Jeder fährt auf der Spur seines Startplatzes (Abstand quer zur Route). Mit festen +1,5 m
-            // und -1,5 m teilten sich je zwei Gegner eine Spur, das Spielerauto mit autodrive lag 1,5 m daneben. Nach
-            // LOS fuhren die Nachbarn zusammen und schoben sich, auf TRACKB1106 drehte sich das Spielerauto bei
-            // 80 km/h und wurde zurückgesetzt (Karte 3508). Die Grenze fängt Startplätze weit neben der Route ab.
-            s.lane_offset = std::clamp(race_->route().project(grid[k].position).lateral, -kMaxLane, kMaxLane);
-            // Eigene Werte für das Physikauto: Der Wechsel in den Rückwärtsgang dauert (Kupplung, Automatik),
-            // 1,3 s aus ai_stuck.md reichen dann nicht zum Freikommen.
-            s.recover_time = 2.5f;
-            s.stuck_time = 1.0f;
-            s.recover_cooldown = 4.0f;
-            if (!human || (k == 0 && drives_over_car(setup))) s.max_speed = kNoSpeedLimit;
-            if (!human) {
-                s.aggression = entry_or(setup.opponent_aggression, k - 1, kDefaultAggression);
-                s.attention = ai_tuning_.attention(r.skill);
-                s.seed = branch_seed(setup.seed, k + grid.size());
-            }
-            r.ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
-            r.ai->set_visibility(ai_wall_sight(*collision_));
-            if (!human) r.ai->set_rivals(&rivals_, k);
-        }
-        if (other) {
-            r.name = other->name;
-            r.remote = std::make_unique<RemoteCar>();
-        }
-        racers_.push_back(std::move(r));
+        RacerSeat seat;
+        seat.index = k;
+        seat.car = cars[k];
+        seat.local = human(k);
+        seat.other = config.between_games && k > 0 ? &setup.remotes[k - 1] : nullptr;
+        seat.start = grid[k];
+        seat.grid_size = grid.size();
+        seat.rating = seat.human() ? kPlayersRating : entry_or(setup.opponent_ratings, k - 1, kPlayersRating);
+        race_->add_racer(!seat.human() ? cars[k] : split && k == 1 ? "Spieler 2" : "Spieler", seat.human());
+        racers_.push_back(make_racer(seat, setup, skill_seed));
     }
     build_ai_line(grid);
     roads_ = load_road_network(trackb);
@@ -222,32 +150,136 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
             uint32_t(setup.track_id), setup.opponent_skills, setup.drift_factor);
         if (config.between_games) drift_[p]->set_players(remote_names(setup));
     }
-    // Verkehr (0x4b3ac0). Der Prüffahrer der Zeitfahrten plant seine Fahrt im Voraus und sieht ihn nicht, mit ihm
-    // fährt keiner (eigene Regel der Prüfhilfe).
-    const bool planned =
-        std::any_of(racers_.begin(), racers_.end(), [](const SimRacer& r) { return r.pilot != nullptr; });
-    if (traffic_level_ > 0 && setup.traffic_cars && !planned) {
-        TrafficSetup t;
-        t.level = traffic_level_;
-        t.reverse = setup.reverse;
-        t.seed = setup.seed;
-        t.street_rules = !dragging;
-        if (dragging) t.hit_mover = Mover::Full;
-        t.start_distance = race_->route().project(grid[0].position).distance;
-        std::vector<TrafficRacer> start = racer_view();
-        for (TrafficRacer& r : start) r.route_distance = race_->route().project(r.position).distance;
-        traffic_ =
-            std::make_unique<Traffic>(roads_, track_.zones, info_, race_->route(), *collision_,
-                                      traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
-        // Die eigenen Gegner weichen ihm aus (Straße: Boden nahe der Autohöhe, keine Wand).
-        for (const SimRacer& r : racers_)
-            if (r.ai) r.ai->set_obstacles(&obstacles_, ai_road_probe(*collision_));
-    }
+    start_traffic(globalb, setup, grid[0]);
     train_ = load_train_of_track(data_dir, trackb, race_->route());
     plane_ = load_plane_of_track(data_dir, trackb);
     if (drag_ && (traffic_ || train_)) drag_->set_traffic(&forecasts_);
     setup_style(globalb, setup);
     race_->start();
+}
+
+// Collision hulls of the cars that can be on the road.
+void RaceSimulation::load_car_hulls(const RaceSetup& setup, const std::string& data_dir) {
+    for (CarInfo& c : car_infos_) {
+        bool drives = c.name == setup.player_car || (setup.traffic_level != 0 && !c.tuner);
+        for (const std::string& name : setup.opponent_cars) drives = drives || c.name == name;
+        for (const RemoteEntry& e : setup.remotes) drives = drives || c.name == e.car;
+        if (drives) load_car_hull(c, data_dir);
+    }
+}
+
+SimRacer RaceSimulation::make_racer(const RacerSeat& seat, const RaceSetup& setup, uint32_t& skill_seed) {
+    const size_t k = seat.index;
+    const bool human = seat.human();
+    SimRacer r;
+    r.car = seat.car;
+    r.skill = !human && k - 1 < setup.opponent_skills.size() ? setup.opponent_skills[k - 1] : setup.ai_skill;
+    if (!human && setup.roll_skills && k - 1 >= setup.opponent_skills.size())
+        r.skill = ai_tuning_.rolled_skill(setup.difficulty, next_random(skill_seed));
+    const CarInfo& stock = find_car_info(car_infos_, seat.car);
+    r.upgrades = racer_upgrades(seat, stock, setup);
+    r.vehicle = make_vehicle(seat, stock, r.upgrades, setup);
+    const bool computer_drives = !human || (seat.local && setup.autodrive);
+    if (drag_) drag_->add(*r.vehicle, computer_drives, r.skill);  // instead of AiDriver
+    const bool line_pilot = k == 0 && setup.autodrive && setup.time_trial && info_.open;
+    if (line_pilot)
+        r.pilot = make_line_pilot(seat.start, *r.vehicle, setup);
+    else if (!drag_ && computer_drives)
+        r.ai = make_ai_driver(seat, r.skill, setup);
+    if (seat.other) {
+        r.name = seat.other->name;
+        r.remote = std::make_unique<RemoteCar>();
+    }
+    return r;
+}
+
+// SpawnOpponents 0x4b4040: an opponent is tuned to the player's rating or to its own fixed one.
+UpgradeSpec RaceSimulation::racer_upgrades(const RacerSeat& seat, const CarInfo& stock, const RaceSetup& setup) const {
+    UpgradeSpec spec = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
+    if (seat.other) spec = seat.other->upgrades;
+    if (seat.local && seat.index == 1 && setup.second_upgrades) spec = *setup.second_upgrades;
+    if (seat.human()) return spec;
+    return seat.rating < 0 ? match_player_rating(stock, spec, racers_[0].vehicle->performance_measure(), setup.mode)
+                           : match_fixed_rating(stock, seat.rating, spec.level[4], setup.mode);
+}
+
+std::unique_ptr<Vehicle> RaceSimulation::make_vehicle(const RacerSeat& seat, const CarInfo& stock,
+                                                      const UpgradeSpec& spec, const RaceSetup& setup) const {
+    bool tuned = false;
+    for (const int l : spec.level) tuned = tuned || l > 0;
+    for (const bool j : spec.junkman) tuned = tuned || j;
+    const bool rebuild = tuned || setup.mode == DriveMode::Drift;
+    auto vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
+    vehicle->set_mode(setup.mode, setup.difficulty);
+    vehicle->set_human_driver(seat.human());
+    if (!seat.human() && seat.rating < 0) vehicle->set_performance_class(racers_[0].vehicle->performance_class());
+    if (seat.local) vehicle->set_stability_control(setup.stability_control);
+    vehicle->reset(seat.start.position, seat.start.heading);
+    // Developer switch over-car: only the player's car.
+    if (seat.index == 0) vehicle->set_boost(setup.over_car.power, setup.over_car.grip);
+    return vehicle;
+}
+
+// The check driver of the time trials with -autodrive: it plans its run along a racing line to the finish.
+std::unique_ptr<LineDriver> RaceSimulation::make_line_pilot(const StartPose& start, const Vehicle& vehicle,
+                                                            const RaceSetup& setup) const {
+    const Route& route = race_->route();
+    const float to = race_->boundaries()[size_t(race_->finish_index())] * 0.01f * route.length();
+    auto pilot = std::make_unique<LineDriver>(
+        build_racing_line(route, *collision_, track_.zones, start.position, route.project(start.position).distance,
+                          to + 100.0f, measure_line_settings(vehicle.info())),
+        *collision_, track_.zones, setup.reverse, to);
+    pilot->avoid(props_->obstacles());
+    return pilot;
+}
+
+std::unique_ptr<AiDriver> RaceSimulation::make_ai_driver(const RacerSeat& seat, int skill, const RaceSetup& setup) {
+    const size_t k = seat.index;
+    const bool human = seat.human();
+    AiSettings s;
+    // Own rule: everybody drives on the lane of their start place (distance across the route). With a fixed +1.5 m
+    // and -1.5 m two opponents shared one lane each, the player's car with autodrive was 1.5 m beside it. After GO the
+    // neighbours drove together and pushed each other, on TRACKB1106 the player's car spun at 80 km/h and was reset
+    // (card 3508). The limit catches start places far beside the route.
+    s.lane_offset = std::clamp(race_->route().project(seat.start.position).lateral, -kMaxLane, kMaxLane);
+    // Own values for the physics car: going into reverse gear takes time (clutch, automatic), the 1.3 s of
+    // ai_stuck.md are then not enough to get free.
+    s.recover_time = 2.5f;
+    s.stuck_time = 1.0f;
+    s.recover_cooldown = 4.0f;
+    if (!human || (k == 0 && drives_over_car(setup))) s.max_speed = kNoSpeedLimit;
+    if (!human) {
+        s.aggression = entry_or(setup.opponent_aggression, k - 1, kDefaultAggression);
+        s.attention = ai_tuning_.attention(skill);
+        s.seed = branch_seed(setup.seed, k + seat.grid_size);
+    }
+    auto ai = std::make_unique<AiDriver>(race_->route(), s, &track_);
+    ai->set_visibility(ai_wall_sight(*collision_));
+    if (!human) ai->set_rivals(&rivals_, k);
+    return ai;
+}
+
+// Traffic (0x4b3ac0). The check driver of the time trials plans its run ahead and does not see it, nobody drives with
+// it (own rule of the check aid).
+void RaceSimulation::start_traffic(const ChunkFile& globalb, const RaceSetup& setup, const StartPose& player_start) {
+    const bool planned =
+        std::any_of(racers_.begin(), racers_.end(), [](const SimRacer& r) { return r.pilot != nullptr; });
+    if (traffic_level_ <= 0 || !setup.traffic_cars || planned) return;
+    const bool dragging = setup.mode == DriveMode::Drag;
+    TrafficSetup t;
+    t.level = traffic_level_;
+    t.reverse = setup.reverse;
+    t.seed = setup.seed;
+    t.street_rules = !dragging;
+    if (dragging) t.hit_mover = Mover::Full;
+    t.start_distance = race_->route().project(player_start.position).distance;
+    std::vector<TrafficRacer> start = racer_view();
+    for (TrafficRacer& r : start) r.route_distance = race_->route().project(r.position).distance;
+    traffic_ = std::make_unique<Traffic>(roads_, track_.zones, info_, race_->route(), *collision_,
+                                         traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
+    // The own opponents give way to it (road: ground near the height of the car, no wall).
+    for (const SimRacer& r : racers_)
+        if (r.ai) r.ai->set_obstacles(&obstacles_, ai_road_probe(*collision_));
 }
 
 // The player's car with -autodrive keeps the own corner limit of AiDriver, unless it is an over-car.
@@ -496,133 +528,6 @@ void RaceSimulation::update_rivals() {
     }
 }
 
-// 0x44b378: the players (also those of another game), drag races and cars that are out of the race use the full
-// physics, the opponents the simple one. They start with the full one, because until the start its time never runs down
-// (0x44b372).
-void RaceSimulation::choose_mover(size_t i, bool running) {
-    SimRacer& r = racers_[i];
-    if (!running) r.mover.full_for_a_while();
-    const bool full = human(i) || r.remote || drag_ || race_->racer(i).finished || out_of_race(i);
-    r.mover.update(*r.vehicle, full ? Mover::Full : Mover::Mellow, static_cast<float>(step_));
-}
-
-void RaceSimulation::physics_step(bool running) {
-    const auto step = static_cast<float>(step_);
-    update_slipstream();
-    update_catch_up();
-    if (traffic_) traffic_->obstacles(obstacles_);
-    forecasts_.clear();
-    if (traffic_ && drag_) traffic_->forecast(forecasts_);
-    if (train_ && drag_) train_->forecast(forecasts_);
-    update_rivals();
-    for (size_t i = 0; i < racers_.size(); ++i) {
-        SimRacer& r = racers_[i];
-        if (out_of_race(i)) {
-            r.knocked_for += step;
-            if (r.knocked_for >= kKnockoutFade) continue;  // verschwunden: keine Fahrphysik mehr
-        }
-        if (r.remote) r.remote->before_step(*r.vehicle, step);
-        // Vor dem Start hält PhysicsMover 0x477e09 jedes Auto über den Impuls fest (Vehicle::set_pre_race); der Spieler
-        // kann dabei Gas geben, der Antrieb läuft frei. Vor den Fahrern setzen: der Prüffahrer plant mit einer Kopie.
-        r.vehicle->set_pre_race(!running);
-        // Race::SetRaceStage 0x434b50 enables the start line for every race mode before the start.
-        r.vehicle->set_start_line(!running);
-        VehicleControls c;
-        VehicleControls& held = player_controls_[human(i) ? i : 0];
-        if (r.remote) {
-            c = r.remote->controls();
-        } else if (drag_) {
-            c = drag_->controls(i, held, running, race_->racer(i).finished, step);
-            if (human(i)) held.shift = 0, held.nitrous = false;
-        } else if (r.ai) {
-            c = to_vehicle(r.ai->update(state_of(i), step, running));
-        } else if (r.pilot) {
-            if (running) c = r.pilot->drive(*r.vehicle);
-        } else {
-            c = held;
-            held.shift = 0;
-            held.nitrous = false;
-        }
-        if (!running) {
-            if (i == 0 && c.nitrous) step_purge_ = true;
-            c.shift = 0;
-            c.nitrous = false;
-            if (r.ai || r.pilot) {
-                // Eigene Regel für KI und Prüffahrer: im Countdown mit der Handbremse stehen. Bremse allein würde bei
-                // Stillstand den Rückwärtsgang einlegen (0x461a60) und in den Freigaben von 0x477e09 rückwärts rollen.
-                c.throttle = 0;
-                c.brake = 0;
-                c.handbrake = 1;
-            }
-        }
-        r.last_controls = c;
-        if (running && r.ai && !human(i)) update_rubber_band(i);
-        // Nitrous of the AI (0x44cac0 with the waiting time 0x462b30): all four wheels on the ground (+0x3cc == 4), at
-        // least second gear ([0x700784] on the street), the waiting time of the skill is over. Not rebuilt: the look
-        // for a wall per contact (0x466500), 0x44cb90 and 0x44cca0 (not read) and the release on the last straight.
-        // While it passes somebody only the waiting time counts (0x44f6c0).
-        if (running && r.ai) {
-            r.nitro_wait += step;
-            const Vehicle& v = *r.vehicle;
-            const bool ready = v.wheels_on_ground() == 4 && v.gear() >= 2;
-            if (v.nitrous_left() > 0 && !v.nitrous_on() && (ready || r.ai->wants_nitrous()) &&
-                r.nitro_wait >= ai_tuning_.nitro_wait(r.skill)) {
-                c.nitrous = true;
-                r.nitro_wait = 0;
-            }
-        }
-        choose_mover(i, running);
-        r.vehicle->step(c, step);
-        if (i == 0 && running) player_meters_ += state_of(0).speed() * step;
-        const float wall = resolve_walls(*r.vehicle);
-        if (human(i) && wall > step_impact_[i]) step_impact_[i] = wall, step_wall_[i] = true;
-        if (drag_) {
-            const bool racing = running && can_crash(i);
-            // 0x465d00: in drag it does not matter what the car ran into, the road counts as well.
-            if (racing) drag_->impact(i, (std::max)(wall, r.vehicle->road_impulse()), CrashInto::Wall);
-            drag_->after_step(i, racing && !race_->racer(i).finished);
-        }
-    }
-    // Auto gegen Auto nach allen Schritten (Vehicle::collide), jedes Paar einmal.
-    for (RoadRacer& r : rivals_) r.touches.clear();
-    for (size_t i = 0; i < racers_.size(); ++i)
-        for (size_t k = i + 1; k < racers_.size(); ++k)
-            // Ausgeschiedene Gegner stoßen nicht mehr an (vermutet, sie sind nur noch ein blinkendes Bild).
-            if (float j = 0;
-                !out_of_race(i) && !out_of_race(k) && Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j)) {
-                ++car_contacts_;
-                rivals_[i].touches.push_back(k);
-                rivals_[k].touches.push_back(i);
-                if (drag_ && running) {
-                    if (can_crash(i)) drag_->impact(i, j, CrashInto::Car);
-                    if (can_crash(k)) drag_->impact(k, j, CrashInto::Car);
-                }
-                if (i == 0 && racers_[k].remote) racers_[k].remote->bumped(j);
-                if (human(i)) racers_[k].mover.full_for_a_while();
-                for (const size_t p : {i, k}) {
-                    if (!human(p)) continue;
-                    player_impact_[p] = (std::max)(player_impact_[p], j);
-                    if (p == 0) step_car_hit_ = (std::max)(step_car_hit_, j);
-                    if (j > step_impact_[p]) step_impact_[p] = j, step_wall_[p] = false;
-                }
-            }
-    if (traffic_) step_traffic(running);
-    if (train_) step_train(*train_, running);
-    if (plane_) step_plane(*plane_);
-    step_props();
-    collect_body_contacts();
-    for (SimRacer& r : racers_) {
-        const EndTouches touched = r.vehicle->take_end_touches();
-        r.front_touch.update(touched.front, step_);
-        r.rear_touch.update(touched.rear, step_);
-    }
-    clock_ += step;
-    for (size_t p = 0; p < humans_; ++p)
-        if (drift_[p]) update_drift(p);
-    update_style();
-    step_impact_ = {};
-}
-
 void RaceSimulation::collect_body_contacts() {
     auto keep = [this](const BodyContacts& c) {
         for (int i = 0; i < c.count && body_contacts_.size() < kKeptContacts; ++i)
@@ -713,7 +618,7 @@ void RaceSimulation::handle_events() {
 void RaceSimulation::update(float dt, double time_scale) {
     step_ = kStep * time_scale;
     const bool running = race_->state() == RaceState::Running;
-    // Höchstens ein Bild Rückstand, mindestens 0,25 s: bei Zeitraffer (-speed) geht keine Zeit verloren.
+    // At most one frame behind, at least 0.25 s: with time lapse (-speed) no time is lost.
     accumulator_ = (std::min)(accumulator_ + dt, (std::max)(0.25f, dt));
     while (accumulator_ >= step_) {
         physics_step(running);
@@ -724,56 +629,59 @@ void RaceSimulation::update(float dt, double time_scale) {
     states.reserve(racers_.size());
     for (size_t i = 0; i < racers_.size(); ++i) states.push_back(state_of(i));
     race_->update(dt, states);
-    // Motorschaden und Totalschaden (nach der Zielwertung: wer im Ziel ist, bleibt gewertet).
+    // Blown engine and wreck (after the finish check: whoever is through stays scored).
     if (drag_)
         for (size_t i = 0; i < racers_.size(); ++i)
             if (drag_->car(i).status) race_->retire(int(i), drag_->car(i).status);
     handle_events();
 
-    for (size_t i = 0; i < racers_.size(); ++i) {
-        SimRacer& r = racers_[i];
-        if (r.remote) continue;  // its own game puts it back
-        // Own rule: a car (the player's too) that fell out of the world comes back to the route. One that lies on the
-        // road does not fall, its body rests there (Vehicle::meet_road).
-        if (running && !race_->racer(i).finished && fell_out(*r.vehicle) &&
-            (r.same_reset > 0 ? reset_ahead(i, states[i], 30.0f) : reset_racer(i, states[i], 0.0f)))
-            continue;
-        const bool computer = r.ai || (drag_ && drag_->car(i).ai);
-        if (!computer || !running || race_->racer(i).finished) {  // der Spieler darf stehen bleiben
-            r.stuck_for = 0;
-            r.anchor = states[i].position;
-            r.best_progress = race_->racer(i).progress;
-            r.no_progress_for = 0;
-            continue;
-        }
-        // Own rule: a computer's car that gains less than kNoProgressDistance on the route in kNoProgressTime (for
-        // example back and forth in a corner) is put back ahead, like one that stands.
-        const float progress_m = race_->racer(i).progress * race_->route().length();
-        if (progress_m > r.best_progress * race_->route().length() + kNoProgressDistance) {
-            r.best_progress = race_->racer(i).progress;
-            r.no_progress_for = 0;
-        } else {
-            r.no_progress_for += dt;
-        }
-        if (r.no_progress_for > kNoProgressTime) {
-            r.stuck_for = kStuckReset + 1;
-            r.no_progress_for = 0;
-            r.best_progress = race_->racer(i).progress;
-        }
-        // Own rule: a computer's car that does not get kStuckDistance away in kStuckReset is put on the node of the
-        // route a little ahead. The closest node (0x4314a0) is often just where it hangs (median, corner of a house).
-        // An opponent on the road network gets itself free (GetUnstuck), for it only kNoProgressTime counts.
-        const Vec3 moved = states[i].position - r.anchor;
-        if (dot(moved, moved) > kStuckDistance * kStuckDistance) {
-            r.anchor = states[i].position;
-            r.stuck_for = 0;
-        } else if (!r.ai || !r.ai->acts()) {
-            r.stuck_for += dt;
-        }
-        if (r.ai && r.ai->wants_reset() && reset_racer(i, states[i], 0.0f)) continue;
-        if (r.stuck_for > kStuckReset && reset_ahead(i, states[i], 30.0f)) r.stuck_for = 0;
-    }
+    for (size_t i = 0; i < racers_.size(); ++i) watch_racer(i, states[i], running, dt);
     handle_events();
+}
+
+// Puts a racer back that fell out of the world or got stuck.
+void RaceSimulation::watch_racer(size_t i, const VehicleState& state, bool running, float dt) {
+    SimRacer& r = racers_[i];
+    if (r.remote) return;  // its own game puts it back
+    // Own rule: a car (the player's too) that fell out of the world comes back to the route. One that lies on the
+    // road does not fall, its body rests there (Vehicle::meet_road).
+    if (running && !race_->racer(i).finished && fell_out(*r.vehicle) &&
+        (r.same_reset > 0 ? reset_ahead(i, state, 30.0f) : reset_racer(i, state, 0.0f)))
+        return;
+    const bool computer = r.ai || (drag_ && drag_->car(i).ai);
+    if (!computer || !running || race_->racer(i).finished) {  // the player may stand still
+        r.stuck_for = 0;
+        r.anchor = state.position;
+        r.best_progress = race_->racer(i).progress;
+        r.no_progress_for = 0;
+        return;
+    }
+    // Own rule: a computer's car that gains less than kNoProgressDistance on the route in kNoProgressTime (for
+    // example back and forth in a corner) is put back ahead, like one that stands.
+    const float progress_m = race_->racer(i).progress * race_->route().length();
+    if (progress_m > r.best_progress * race_->route().length() + kNoProgressDistance) {
+        r.best_progress = race_->racer(i).progress;
+        r.no_progress_for = 0;
+    } else {
+        r.no_progress_for += dt;
+    }
+    if (r.no_progress_for > kNoProgressTime) {
+        r.stuck_for = kStuckReset + 1;
+        r.no_progress_for = 0;
+        r.best_progress = race_->racer(i).progress;
+    }
+    // Own rule: a computer's car that does not get kStuckDistance away in kStuckReset is put on the node of the
+    // route a little ahead. The closest node (0x4314a0) is often just where it hangs (median, corner of a house).
+    // An opponent on the road network gets itself free (GetUnstuck), for it only kNoProgressTime counts.
+    const Vec3 moved = state.position - r.anchor;
+    if (dot(moved, moved) > kStuckDistance * kStuckDistance) {
+        r.anchor = state.position;
+        r.stuck_for = 0;
+    } else if (!r.ai || !r.ai->acts()) {
+        r.stuck_for += dt;
+    }
+    if (r.ai && r.ai->wants_reset() && reset_racer(i, state, 0.0f)) return;
+    if (r.stuck_for > kStuckReset && reset_ahead(i, state, 30.0f)) r.stuck_for = 0;
 }
 
 bool RaceSimulation::reset_ahead(size_t i, VehicleState state, float ahead) {
