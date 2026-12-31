@@ -17,6 +17,7 @@ constexpr int kStepMs = 100;  // a message of a script reaches the others at the
 
 std::vector<TextureImage> load_tip_pictures(const std::string& data_dir) {
     std::vector<uint32_t> wanted;
+    wanted.reserve(kLoadingTips);
     for (size_t i = 0; i < kLoadingTips; ++i) wanted.push_back(string_hash(loading_tip_page(LoadingTip(i)).picture));
     return load_texture_packs(ChunkFile::load(path_join(data_dir, "Global\\DYNTEX.BIN")), &wanted);
 }

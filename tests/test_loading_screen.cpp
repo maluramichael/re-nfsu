@@ -1,5 +1,6 @@
 // The page shown while a race loads and the choice of its tip (Speed.exe 1.4, 0x4dd290 and 0x4df710).
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,13 +37,13 @@ CareerEvent career_event(uint32_t id, uint32_t kind, uint32_t mode) {
     return e;
 }
 
-LoadingTip first_career_tip(const CareerEvent& event, const CareerTipFacts& facts = {}) {
+std::optional<LoadingTip> first_career_tip(const CareerEvent& event, const CareerTipFacts& facts = {}) {
     LoadingTips tips;
     tips.mark_for_career(event, facts);
     const LoadingTipPage* page = tips.choose();
     for (size_t i = 0; i < kLoadingTips; ++i)
         if (is(page, LoadingTip(i))) return LoadingTip(i);
-    return LoadingTip(kLoadingTips);
+    return std::nullopt;
 }
 
 std::string text_of(const LoadingScreen& screen, const char* object) {
@@ -104,7 +105,7 @@ NFSU_TEST(loading_tip_nitrous_limit) {
 }
 
 NFSU_TEST(loading_tip_career) {
-    check(first_career_tip(career_event(0, 0, 0)) == LoadingTip(kLoadingTips), "first race: no tip on the PC page");
+    check(!first_career_tip(career_event(0, 0, 0)), "first race: no tip on the PC page");
     check(first_career_tip(career_event(1, 0, 0)) == LoadingTip::Reputation, "circuit");
     check(first_career_tip(career_event(9, 1, 1)) == LoadingTip::Tournament, "a tournament beats its drag race");
     check(first_career_tip(career_event(9, 2, 0)) == LoadingTip::Junkman, "T.J.");
