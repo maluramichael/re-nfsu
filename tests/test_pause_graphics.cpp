@@ -86,8 +86,8 @@ void customize_graphics(PauseMenu& menu, const Settings& settings) {
     const nfsu::test::TempFolder folder("nfsu_pause_graphics");
     const std::string ini = folder.file("nfsu.ini");
     folder.write("nfsu.ini", "skip_intro = 0\n");
-    constexpr bool automated = false;
-    app::Display display(settings.display, automated, ini);
+    constexpr bool kAutomated = false;
+    app::Display display(settings.display, kAutomated, ini);
     display.save_graphics(settings.graphics);
 
     press(menu, MenuKey::Back);
