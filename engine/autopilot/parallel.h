@@ -11,7 +11,7 @@
 
 namespace nfsu::autopilot {
 
-constexpr unsigned kProbeThreads = 6;  // at most this many cores
+constexpr unsigned kProbeThreads = 12;  // at most this many cores, 16 were no faster (NFS-6534)
 
 // task(i) for i = 0 .. count - 1; returns when all are done.
 template <class Task>
