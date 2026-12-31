@@ -449,12 +449,12 @@ std::string renderer_fallback(const Options& opt, Settings& settings, Display& d
         settings.display.renderer = render::Backend::Auto;
         display.set_renderer(render::Backend::Auto);
     }
-    const std::string notice = std::string("The selected renderer (") + render::backend_label(startup.preferred) +
-                               ") could not be started" +
-                               (startup.reason.empty() ? std::string() : " (" + startup.reason + ")") + ". " +
-                               render::backend_label(startup.used) + " is used instead." +
-                               (renderer_from_cli ? " The renderer setting in nfsu.ini was left unchanged."
-                                                  : " The renderer setting has been reset to Automatic.");
+    std::string notice = std::string("The selected renderer (") + render::backend_label(startup.preferred) +
+                         ") could not be started" +
+                         (startup.reason.empty() ? std::string() : " (" + startup.reason + ")") + ". " +
+                         render::backend_label(startup.used) + " is used instead." +
+                         (renderer_from_cli ? " The renderer setting in nfsu.ini was left unchanged."
+                                            : " The renderer setting has been reset to Automatic.");
     log_line("Renderer: %s", notice.c_str());
     if (display.may_capture_mouse() && !nfsu::background_mode()) return notice;
     return {};
