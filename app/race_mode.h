@@ -67,6 +67,14 @@ private:
     };
     bool split() const { return players_ > 1; }
 
+    // Parts of the constructor.
+    RaceSetup race_setup(const ModeRequest& request, const CareerRun* run, bool repeatable) const;
+    CarOptions racer_look(size_t k, const ModeRequest& request, const CareerRun* run) const;
+    std::vector<std::vector<uint32_t>> load_car_models(const ModeRequest& request, const CareerRun* run);
+    void load_effects(const std::vector<std::vector<uint32_t>>& car_solids);
+    void setup_views(const GameOptions& chosen);
+    void start_race_sounds(const RaceSetup& setup, const ModeRequest& request);
+
     void log_events();
     // Race between games: joins this race to the connection, and one frame of it. Goes on in the pause menu and on the
     // pages after the race, the others do not wait. Returns the seconds the race moved.
@@ -77,6 +85,8 @@ private:
     void update_damage();            // of the cars in a drag race, race_damage.cpp
     void update_feedback(float dt);  // wheel and pad of each player, race_feedback.cpp
     void update_status(float dt);
+    void update_stopped(float dt);
+    void update_world(float game_dt);
     void update_hud(float dt);
     // Parts of update_hud, race_display.cpp.
     void update_hud(size_t player, float dt);

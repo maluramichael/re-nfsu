@@ -33,7 +33,6 @@ namespace {
 
 constexpr float kScriptKeyPause = 0.8f;  // -keys: Abstand zwischen zwei Tasten wie im Menü
 constexpr float kFinishLinger = 4.0f;    // Sekunden nach dem Ziel bis zum Ergebnis
-const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
 CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const CarOptions& options) {
     try {
@@ -45,12 +44,12 @@ CarAssembly assemble(const CarCatalog& catalog, const std::string& car, const Ca
     }
 }
 
-// Two players with the same car and looks: the second one gets another colour to tell them apart. A paint among the
-// parts would win over the colour, so it goes.
-void repaint(std::string& paint, CarPartChoices& parts) {
-    paint = kOpponentPaints[1];
-    const auto is_paint = [](const auto& part) { return part.first == uint8_t(CarSlot::BasePaint); };
-    parts.erase(std::remove_if(parts.begin(), parts.end(), is_paint), parts.end());
+// The solid of every piece, for the effects of the car.
+std::vector<uint32_t> piece_solids(const CarAssembly& assembly) {
+    std::vector<uint32_t> solids;
+    solids.reserve(assembly.pieces.size());
+    for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);
+    return solids;
 }
 
 }  // namespace
@@ -64,50 +63,22 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
       request_(request),
       textures_(ctx.device.get()) {
     const Options& opt = ctx.options;
-    GfxDevice* d3d = ctx.device.get();
     for (bool& k : keys_) k = true;
     ctx.window.set_escape_closes(false);
 
     catalog_ = std::make_unique<CarCatalog>(opt.data_dir);
-    const CarCatalog& catalog = *catalog_;
-    RaceSetup setup;
     const CareerRun* run = request.career && ctx.career ? ctx.career->run.get() : nullptr;
-    if (ctx.net) {
-        setup = netrace::make_race_setup(ctx.net->game());
-    } else if (run) {
-        setup = career_race_setup(*run, request.levels, request.junkman);
-    } else if (request.series) {
-        setup = career_race_setup(*request.series, request.levels, request.junkman);
-    } else {
-        setup = quick_race_setup(opt, request, catalog);
-    }
-    if (request.options) {
-        const bool own_laps = !request.series && !setup.knockout && setup.mode != DriveMode::Drag;
-        apply_quick_race_options(*request.options, own_laps, setup);
-    }
-    setup.autodrive = opt.autodrive;
-    const GameOptions& chosen = ctx.settings.options;  // OPTIONS-Menü bzw. nfsu.ini
+    const GameOptions& chosen = ctx.settings.options;  // OPTIONS menu or nfsu.ini
     for (View& v : views_) {
         v.input.set_automatic(!chosen.manual_transmission);
         v.input.set_shift_assist(chosen.shift_assist);
     }
     // The computer drives with the aids on: its driving is tuned to them.
     computer_drives_ = opt.autodrive || opt.autopilot;
-    setup.stability_control = chosen.stability_control || computer_drives_;
-    if (!ctx.net) setup.over_car = {opt.over_power, opt.over_grip};  // Entwicklerschalter -overcar, nur Spielerauto
-    setup.tune = opt.tune;
-    // -traffic geht vor Event und nfsu.ini; traffic = off lässt nur die Autos weg.
-    if (opt.traffic >= 0 && !ctx.net)
-        setup.traffic_level = race_traffic_level(setup.traffic_level, setup.mode == DriveMode::Drift, opt.traffic);
-    setup.traffic_cars = !ctx.net && (opt.traffic >= 0 || ctx.settings.traffic);
-    setup.street_props = opt.street_props.value_or(ctx.settings.street_props);
-    // Zufall (Startplätze im Drag 0x4b4610, Verkehr): Prüfläufe starten fest. Der Wert kommt nicht aus der Uhr
-    // (core/frame_clock.h ist die einzige Zeitquelle).
-    static uint32_t races = 0;
     const bool repeatable = opt.fixed_dt > 0 || !opt.shot_path.empty() || opt.quit_after > 0;
-    if (!ctx.net) setup.seed = repeatable ? uint32_t(track_id_) : GetCurrentProcessId() * 31u + ++races;
+    RaceSetup setup = race_setup(request, run, repeatable);
     if (setup.mode == DriveMode::Drag)
-        for (View& v : views_) v.input.set_automatic(false);  // im Drag immer Handschaltung (0x4b56ac)
+        for (View& v : views_) v.input.set_automatic(false);  // always manual shifting in drag (0x4b56ac)
     std::optional<Crowd::Parts> people = load_start_people(setup);
     // Computer drivers, races between games and hidden or repeatable runs begin with a countdown of fixed length.
     const bool watched = !ctx.net && !computer_drives_ && !repeatable && !background_mode();
@@ -118,72 +89,73 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     log_line("Rennen: Art %s, Schwierigkeit %d, Verkehrsstufe %d (%u Autos)", event_.c_str(), setup.difficulty,
              setup.traffic_level, sim_->traffic() ? unsigned(sim_->traffic()->size()) : 0u);
 
-    city_ = std::make_unique<City>(d3d, textures_, opt.data_dir, track_id_);
-    catalog.upload_textures(textures_);
+    city_ = std::make_unique<City>(ctx.device.get(), textures_, opt.data_dir, track_id_);
+    catalog_->upload_textures(textures_);
+    const std::vector<std::vector<uint32_t>> car_solids = load_car_models(request, run);
+    if (opt.walls) walls_ = std::make_unique<WallOverlay>(sim_->collision());
+    load_effects(car_solids);
+    car_lod_ = car_detail_lod(ctx_.settings.graphics);
+    load_traffic(ctx.device.get());
+    seed_ = setup.seed;
+    const bool with_scene = !ctx.net && opt.start_scene.value_or(ctx.settings.start_scene && watched);
+    if (people) place_start_crowd(std::move(*people), setup, with_scene);
+    setup_views(chosen);
+    if (ctx.net)
+        start_net_race();
+    else if (!scene_)
+        countdown_begin_ = clock_;  // RaceSimulation starts the countdown in its constructor
+
+    constexpr uint32_t kSeedStep = 0x9e3779b9;  // far apart, neighbouring seeds begin alike
+    for (size_t k = players_; !ctx.net && k < sim_->racer_count(); ++k)
+        start_revs_.emplace_back(setup.seed + uint32_t(k) * kSeedStep);
+
+    add_input_sources();
+    start_race_sounds(setup, request);
+    large_traffic_ = large_traffic(*sim_, catalog_->cars());
+    ctx.window.set_title("nfsu  |  " + sim_->track_info().name);
+    log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
+             track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
+             unsigned(sim_->racer_count()), unsigned(city_->section_count()),
+             unsigned(sim_->collision().data().polygons().size()));
+}
+
+// One model per racer in the order of the simulation; returns the solids of every car for its effects.
+std::vector<std::vector<uint32_t>> RaceSession::load_car_models(const ModeRequest& request, const CareerRun* run) {
     std::vector<std::vector<uint32_t>> car_solids;
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         const SimRacer& r = sim_->racer(k);
-        const bool human = k < players_;
-        const bool first = k == 0;
-        const SecondPlayer* second = human && !first && request.second ? &*request.second : nullptr;
-        const netrace::CarDescription* net_car = ctx.net ? &ctx.net->car_of_racer(k) : nullptr;
-        std::string paint = net_car                           ? net_car->paint
-                            : first && request.car == opt.car ? opt.paint
-                            : human                           ? ""
-                                                              : kOpponentPaints[(k - 1) % 3];
-        const std::string rim = net_car ? net_car->rim : first && request.car == opt.car ? opt.rim : "";
-        // Karrieregegner tragen Lack und Anbauteile ihres Presets.
-        const CarPreset* preset = run && !human && k < run->entrants().size()
-                                      ? find_car_preset(ctx.career->presets, run->entrants()[k].preset)
-                                      : nullptr;
-        CarPartChoices parts = net_car  ? net_car->parts
-                               : first  ? request.car_parts
-                               : second ? second->car_parts
-                               : preset ? preset->parts
-                                        : CarPartChoices();
-        if (second && r.car == sim_->racer(0).car && parts == request.car_parts) repaint(paint, parts);
-        // Upgraded discs come with the brake upgrade of a player's car; the AI wears the part of its preset.
-        const int brake_level = human || net_car ? r.upgrades.level[size_t(kBrakePath)] : 0;
-        CarOptions car_options;
-        if (!paint.empty()) car_options.paint = paint;
-        car_options.rim = rim;
-        car_options.parts = parts;  // preset of the opponent or look from the garage
-        car_options.brake_level = brake_level;
-        car_options.lod = car_detail_lod(ctx_.settings.graphics);
+        const CarOptions car_options = racer_look(k, request, run);
         racer_options_.push_back(car_options);
-        const CarAssembly assembly = assemble(catalog, r.car, car_options);
-        if (first && !parts.empty())
-            log_line("Rennen: Spielerauto mit %u Optikteilen aus der Garage", unsigned(parts.size()));
-        models_.push_back(std::make_unique<CarModel>(d3d, textures_, assembly));
+        const CarAssembly assembly = assemble(*catalog_, r.car, car_options);
+        if (k == 0 && !car_options.parts.empty())
+            log_line("Rennen: Spielerauto mit %u Optikteilen aus der Garage", unsigned(car_options.parts.size()));
+        models_.push_back(std::make_unique<CarModel>(ctx_.device.get(), textures_, assembly));
         if (sim_->drag()) damage_.emplace_back(assembly.breakable);
-        std::vector<uint32_t> solids;
-        solids.reserve(assembly.pieces.size());
-        for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);
-        car_solids.push_back(std::move(solids));
+        car_solids.push_back(piece_solids(assembly));
         const Vec3 p = r.vehicle->position();
         log_line("Rennen: Platz %u %s bei (%.1f, %.1f, %.1f)%s", unsigned(k), r.car.c_str(), p.x, p.y, p.z,
                  r.ai ? " (KI)" : "");
     }
-    if (opt.walls) walls_ = std::make_unique<WallOverlay>(sim_->collision());
+    return car_solids;
+}
 
-    // Effekte: Lichter und Auspuffmarker je Auto. Die Straßenlampen zeichnet City (0x544f30 mit Sektionswahl
-    // 0x544e90), deshalb hier kein set_track, sonst lägen sie doppelt im Bild.
+// Lights and exhaust markers per car. City draws the street lamps (0x544f30 with the choice of sections 0x544e90), so
+// there is no set_track here, else they would be in the picture twice.
+void RaceSession::load_effects(const std::vector<std::vector<uint32_t>>& car_solids) {
     fx::EffectsOptions effects = effects_options(ctx_.settings.graphics);
     // Split screen runs without motion blur and light trails. The enhanced look keeps its post target per view
     // because it needs the target for smooth edges and glow even when both switches are off.
     if (split()) effects.motion_blur = effects.light_streaks = false;
     effects.split_screen = split();
     for (size_t p = 0; p < players_; ++p) {
-        views_[p].fx = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir, effects);
+        views_[p].fx = std::make_unique<fx::RaceEffects>(ctx_.device.get(), ctx_.options.data_dir, effects);
         views_[p].fx->load_world_emitters(track_id_);
         for (size_t k = 0; k < sim_->racer_count(); ++k) views_[p].fx->add_car(k, sim_->racer(k).car, car_solids[k]);
     }
-    car_lod_ = car_detail_lod(ctx_.settings.graphics);
-    load_traffic(d3d);
-    seed_ = setup.seed;
-    const bool with_scene = !ctx.net && opt.start_scene.value_or(ctx.settings.start_scene && watched);
-    if (people) place_start_crowd(std::move(*people), setup, with_scene);
+}
 
+// Camera and HUD of every player.
+void RaceSession::setup_views(const GameOptions& chosen) {
     for (size_t p = 0; p < players_; ++p) {
         View& view = views_[p];
         const Vehicle& car = *sim_->racer(p).vehicle;
@@ -205,19 +177,14 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
         hud_settings.time_style = ctx_.language.time_style;
         hud_settings.split_player = split() ? int(p) + 1 : 0;
         hud::apply_hud_options(chosen, hud_settings);
-        view.hud = std::make_unique<hud::Hud>(d3d, opt.data_dir, track_id_, hud_settings, ctx_.language.name);
+        view.hud = std::make_unique<hud::Hud>(ctx_.device.get(), ctx_.options.data_dir, track_id_, hud_settings,
+                                              ctx_.language.name);
         view.hud->set_car(car.info().engine.max_rpm, car.info().engine.redline_rpm);
     }
-    if (ctx.net)
-        start_net_race();
-    else if (!scene_)
-        countdown_begin_ = clock_;  // RaceSimulation starts the countdown in its constructor
+}
 
-    constexpr uint32_t kSeedStep = 0x9e3779b9;  // far apart, neighbouring seeds begin alike
-    for (size_t k = players_; !ctx.net && k < sim_->racer_count(); ++k)
-        start_revs_.emplace_back(setup.seed + uint32_t(k) * kSeedStep);
-
-    add_input_sources();
+void RaceSession::start_race_sounds(const RaceSetup& setup, const ModeRequest& request) {
+    const CarCatalog& catalog = *catalog_;
     const UpgradeSpec parts = setup.upgrades ? *setup.upgrades : UpgradeSpec::all(setup.tune);
     RaceSoundSetup sounds;
     sounds.car = {catalog.car(sim_->racer(0).car).index,
@@ -235,13 +202,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     sounds.ambience = audio::ambience_track(track_id_, city_->stream(), sim_->track().zones);
     using Direction = SoundSphere::Direction;
     sounds.spheres = sound_spheres(sim_->track(), reverse_ ? Direction::Backwards : Direction::Forwards);
-    ctx.audio.start_race(sounds);
-    large_traffic_ = large_traffic(*sim_, catalog.cars());
-    ctx.window.set_title("nfsu  |  " + sim_->track_info().name);
-    log_line("Rennen: Strecke %d (%s), %d Runde(n)%s, %u Teilnehmer, Stadt %u Sektionen, %u Kollisionspolygone",
-             track_id_, sim_->track_info().name.c_str(), sim_->race().lap_target(), reverse_ ? ", rückwärts" : "",
-             unsigned(sim_->racer_count()), unsigned(city_->section_count()),
-             unsigned(sim_->collision().data().polygons().size()));
+    ctx_.audio.start_race(sounds);
 }
 
 void RaceSession::sync_car_lod() {
@@ -254,9 +215,7 @@ void RaceSession::sync_car_lod() {
         const CarAssembly assembly = assemble(*catalog_, sim_->racer(k).car, options);
         models_[k] = std::make_unique<CarModel>(d3d, textures_, assembly);
         if (k < damage_.size()) models_[k]->set_damage(damage_[k].shown());
-        std::vector<uint32_t> solids;
-        solids.reserve(assembly.pieces.size());
-        for (const CarPiece& piece : assembly.pieces) solids.push_back(assembly.solids[piece.solid].hash);
+        const std::vector<uint32_t> solids = piece_solids(assembly);
         for (size_t p = 0; p < players_; ++p) views_[p].fx->add_car(k, sim_->racer(k).car, solids);
     }
     load_traffic(d3d);
@@ -592,26 +551,7 @@ void RaceSession::update_results(float dt) {
 }
 
 void RaceSession::update(float dt) {
-    if (paused_ || post_) {
-        if (paused_)
-            update_pause(dt);
-        else
-            update_results(dt);
-        if (post_ && scene_) play_scene(dt);
-        if (net_race_) clock_ += update_net_race({}, dt);
-        if (paused_) {
-            audio::RaceSoundInput silent;
-            silent.paused = true;  // the sounds of the race are silent, the music goes on
-            audio::EngineFrame engines;
-            engines.paused = true;
-            ctx_.audio.race_frame(silent, engines, dt);
-        } else {
-            play_end_sounds(dt);
-        }
-        update_feedback(dt);
-        update_hud(dt);
-        return;
-    }
+    if (paused_ || post_) return update_stopped(dt);
     bool pause_key = false;
     for (size_t p = 0; p < players_; ++p) {
         views_[p].input.update();
@@ -639,11 +579,11 @@ void RaceSession::update(float dt) {
         const View& view = views_[p];
         if (view.input.pressed(GameAction::Camera)) view.chase->cycle_pov();
         if (view.input.pressed(GameAction::Respot)) sim_->request_player_reset(p);
-        view.chase->set_look_back(view.input.held(GameAction::LookBack));  // Ereignis 0x76 (0x431ad8), solange gehalten
+        view.chase->set_look_back(view.input.held(GameAction::LookBack));  // event 0x76 (0x431ad8), while held
     }
     const bool back = ctx_.window.key_down(VK_BACK);
     if (back && !back_held_ && from_menu_) {
-        // Rücktaste verlässt das Rennen: in der Karriere eine Niederlage.
+        // Backspace leaves the race: a defeat in the career.
         request(request_.career ? leave_career_race(ctx_) : menu_after_race(ctx_));
     }
     back_held_ = back;
@@ -651,6 +591,44 @@ void RaceSession::update(float dt) {
     for (size_t p = 0; p < players_; ++p) views_[p].controls = views_[p].input.controls();
     const float game_dt = step_race(dt);
     update_feedback(game_dt);
+    update_world(game_dt);
+    // Split screen waits for both players.
+    const bool over = sim_->race().state() == RaceState::Finished || (!split() && sim_->race().racer(0).finished);
+    if (over) {
+        finished_for_ += dt;
+        if (finished_for_ > kFinishLinger) {
+            post_ = std::make_unique<PostRace>(ctx_, *views_[0].hud, *sim_, request_);
+            ctx_.window.take_mouse();
+            begin_end_scene();
+        }
+    }
+    update_hud(dt);
+    update_status(dt);
+}
+
+// The pause menu or the pages after the race.
+void RaceSession::update_stopped(float dt) {
+    if (paused_)
+        update_pause(dt);
+    else
+        update_results(dt);
+    if (post_ && scene_) play_scene(dt);
+    if (net_race_) clock_ += update_net_race({}, dt);
+    if (paused_) {
+        audio::RaceSoundInput silent;
+        silent.paused = true;  // the sounds of the race are silent, the music goes on
+        audio::EngineFrame engines;
+        engines.paused = true;
+        ctx_.audio.race_frame(silent, engines, dt);
+    } else {
+        play_end_sounds(dt);
+    }
+    update_feedback(dt);
+    update_hud(dt);
+}
+
+// Cameras, crowd, effects and sounds after a step of the race of game_dt seconds.
+void RaceSession::update_world(float game_dt) {
     for (size_t p = 0; p < players_; ++p) {
         const float impact = sim_->take_player_impact(p);
         if (impact > 0) views_[p].chase->notify_vehicle_impact(impact);  // 0x465d00
@@ -669,21 +647,7 @@ void RaceSession::update(float dt) {
             if (!c.road) views_[p].fx->contact(c);  // the sparks on the road are not rebuilt yet
     }
     update_damage();
-
     play_sounds(contacts, game_dt);
-
-    // Split screen waits for both players.
-    const bool over = sim_->race().state() == RaceState::Finished || (!split() && sim_->race().racer(0).finished);
-    if (over) {
-        finished_for_ += dt;
-        if (finished_for_ > kFinishLinger) {
-            post_ = std::make_unique<PostRace>(ctx_, *views_[0].hud, *sim_, request_);
-            ctx_.window.take_mouse();
-            begin_end_scene();
-        }
-    }
-    update_hud(dt);
-    update_status(dt);
 }
 
 void RaceSession::collect_fx_cars() {
