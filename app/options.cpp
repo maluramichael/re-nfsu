@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <initializer_list>
 #include <stdexcept>
 
 #include "core/background.h"
@@ -12,7 +13,42 @@ namespace nfsu::app {
 
 namespace {
 
-// "1,2,3" als Zahlen.
+std::runtime_error usage_error(const std::string& text) {
+    return std::runtime_error(text + "\n" + usage());
+}
+
+bool is_one_of(const std::string& value, std::initializer_list<const char*> names) {
+    return std::any_of(names.begin(), names.end(), [&](const char* name) { return value == name; });
+}
+
+// The arguments after the program name, one switch after the other.
+class Arguments {
+public:
+    Arguments(int argc, char** argv) : argc_(argc), argv_(argv) {}
+
+    [[nodiscard]] bool done() const { return next_ >= argc_; }
+
+    // "--walls" counts as "-walls", both spellings are common.
+    std::string next_switch() {
+        std::string a = argv_[next_++];
+        if (a.size() > 2 && a[0] == '-' && a[1] == '-') a.erase(0, 1);
+        return a;
+    }
+
+    std::string value(const std::string& name) {
+        if (next_ >= argc_) throw usage_error(name + " needs a value");
+        return argv_[next_++];
+    }
+    int number(const std::string& name) { return std::atoi(value(name).c_str()); }
+    double real(const std::string& name) { return std::atof(value(name).c_str()); }
+
+private:
+    int argc_ = 0;
+    char** argv_ = nullptr;
+    int next_ = 1;
+};
+
+// "1,2,3" as numbers.
 std::vector<int> int_list(const std::string& list) {
     std::vector<int> out;
     for (size_t start = 0; start < list.size();) {
@@ -24,6 +60,29 @@ std::vector<int> int_list(const std::string& list) {
     return out;
 }
 
+// -cam x,y,z,yaw,pitch
+void read_camera(const std::string& list, std::vector<float>& cam) {
+    for (size_t start = 0; start < list.size();) {
+        cam.push_back(float(std::atof(list.c_str() + start)));
+        const size_t comma = list.find(',', start);
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+    }
+    if (cam.size() != 5) throw usage_error("-cam needs x,y,z,yaw,pitch");
+}
+
+// -keys accept,wait,...: empty names between two commas are skipped.
+void read_keys(const std::string& list, std::vector<std::string>& keys) {
+    size_t start = 0;
+    while (start <= list.size()) {
+        const size_t comma = list.find(',', start);
+        const std::string k = list.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+        if (!k.empty()) keys.push_back(k);
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+    }
+}
+
 // "100,2": 100 ms for one way and 2 % lost.
 void read_net_line(const std::string& text, Options& o) {
     const size_t comma = text.find(',');
@@ -31,23 +90,286 @@ void read_net_line(const std::string& text, Options& o) {
     o.net_loss_percent = comma == std::string::npos ? 0 : std::atof(text.c_str() + comma + 1);
     const auto within = [](double value, double most) { return value >= 0 && value <= most; };
     if (!within(o.net_delay_ms, 1000) || !within(o.net_loss_percent, 50))
-        throw std::runtime_error("-net-line takes 0..1000 ms and 0..50 percent\n" + std::string(usage()));
+        throw usage_error("-net-line takes 0..1000 ms and 0..50 percent");
+}
+
+// "1.5,2": power and grip, one number sets both.
+void read_overcar(const std::string& v, Options& o) {
+    const size_t comma = v.find(',');
+    o.over_power = float(std::atof(v.c_str()));
+    o.over_grip = comma == std::string::npos ? o.over_power : float(std::atof(v.c_str() + comma + 1));
+    if (!(o.over_power >= 1 && o.over_power <= 3 && o.over_grip >= 1 && o.over_grip <= 3))
+        throw usage_error("-overcar takes factors from 1 to 3");
+}
+
+// "1280x960"
+void read_resolution(const std::string& r, Options& o) {
+    const size_t x = r.find_first_of("xX");
+    o.res_width = std::atoi(r.c_str());
+    o.res_height = x == std::string::npos ? 0 : std::atoi(r.c_str() + x + 1);
+    if (o.res_width < 320 || o.res_height < 240) throw usage_error("-res needs WxH, e.g. 1280x960");
+}
+
+bool on_off(const std::string& name, const std::string& value) {
+    if (value != "on" && value != "off") throw usage_error(name + " takes on or off");
+    return value == "on";
+}
+
+int traffic_level(const std::string& level) {
+    if (level.size() != 1 || level[0] < '0' || level[0] > '3') throw usage_error("-traffic takes 0..3");
+    return level[0] - '0';
+}
+
+StreetPropsMode street_props_mode(const std::string& name) {
+    const std::optional<StreetPropsMode> mode = parse_street_props(name);
+    if (!mode) throw usage_error("-street-props takes original, return or off");
+    return *mode;
+}
+
+std::string language_choice(const std::string& name) {
+    const GameLanguage* found = find_language(name);
+    if (!found && name != "auto") throw usage_error("-language takes auto or a language of the game");
+    return found ? found->name : "auto";
+}
+
+std::string lobby_choice(const std::string& lobby) {
+    if (!is_lobby_setting(lobby)) throw usage_error("-lobby takes a server like example.org:26191 or none");
+    return lobby;
+}
+
+// What the race started without the menu looks like.
+bool read_race_switch(const std::string& a, Arguments& args, Options& o) {
+    if (a == "-mode")
+        o.mode = args.value(a);
+    else if (a == "-track")
+        o.track = args.value(a);
+    else if (a == "-car")
+        o.car = args.value(a);
+    else if (a == "-car2")
+        o.car2 = args.value(a);
+    else if (a == "-paint")
+        o.paint = args.value(a);
+    else if (a == "-rim")
+        o.rim = args.value(a);
+    else if (a == "-laps")
+        o.laps = args.number(a);
+    else if (a == "-opponents")
+        o.opponents = args.number(a);
+    else if (a == "-reverse")
+        o.reverse = true;
+    else if (a == "-autodrive")
+        o.autodrive = true;
+    else if (a == "-tune")
+        o.tune = args.number(a);
+    else if (a == "-event")
+        o.event = args.value(a);
+    else if (a == "-difficulty")
+        o.difficulty = args.number(a);
+    else if (a == "-street-props")
+        o.street_props = street_props_mode(args.value(a));
+    else if (a == "-start-scene")
+        o.start_scene = on_off(a, args.value(a));
+    else if (a == "-traffic")
+        o.traffic = traffic_level(args.value(a));
+    else if (a == "-overcar")
+        read_overcar(args.value(a), o);
+    else if (a == "-event-id")
+        o.event_id = args.number(a);
+    else
+        return false;
+    return true;
+}
+
+// Where the game and its saves are, how it looks and sounds.
+bool read_setup_switch(const std::string& a, Arguments& args, Options& o) {
+    if (a == "-data")
+        o.data_dir = args.value(a);
+    else if (a == "-career")
+        o.career_file = args.value(a);
+    else if (a == "-profiles")
+        o.profile_dir = args.value(a);
+    else if (a == "-language")
+        o.language = language_choice(args.value(a));
+    else if (a == "-music-folder")
+        o.music_folder = utf8_argument(args.value(a));
+    else if (a == "-mute")
+        o.mute = true;
+    else if (a == "-skipintro")
+        o.skip_intro = 1;
+    else if (a == "-intro")
+        o.skip_intro = 0;  // movies as in the original (oracle and comparison runs)
+    else if (a == "-movie")
+        o.movie = args.value(a);
+    else if (a == "-window")
+        o.window = args.value(a);
+    else if (a == "-res")
+        read_resolution(args.value(a), o);
+    else if (a == "-integer")
+        o.integer_scale = args.number(a) != 0 ? 1 : 0;
+    else if (a == "-borders")
+        o.borders = args.value(a);
+    else if (a == "-renderer")
+        o.renderer = args.value(a);
+    else if (a == "-look")
+        o.look = args.value(a);
+    else if (a == "-reflections")
+        o.reflections = args.value(a);
+    else if (a == "-gamma")
+        o.gamma = args.value(a);
+    else
+        return false;
+    return true;
+}
+
+// Runs without a player: tests, pictures, the autopilot and the showcase.
+bool read_run_switch(const std::string& a, Arguments& args, Options& o) {
+    if (a == "-background")
+        o.background = true;
+    else if (a == "-debug")
+        o.debug = true;
+    else if (a == "-autopilot")
+        o.autopilot = true;
+    else if (a == "-autopilot-from")
+        o.autopilot_from = args.number(a);
+    else if (a == "-autopilot-to")
+        o.autopilot_to = args.number(a);
+    else if (a == "-showcase")
+        o.showcase = true;
+    else if (a == "-showcase-window")
+        o.showcase_window = int_list(args.value(a));
+    else if (a == "-showcase-speed")
+        o.showcase_speed = float(args.real(a));
+    else if (a == "-showcase-sound")
+        o.showcase_sound = true;
+    else if (a == "-showcase-hold")
+        o.showcase_hold = true;
+    else if (a == "-showcase-nomusic")
+        o.showcase_nomusic = true;
+    else if (a == "-showcase-record")
+        o.record_path = args.value(a);
+    else if (a == "-speed")
+        o.time_scale = float(args.real(a));
+    else if (a == "-turbo")
+        o.turbo = true;
+    else if (a == "-walls")
+        o.walls = true;
+    else if (a == "-cam")
+        read_camera(args.value(a), o.cam);
+    else if (a == "-quit")
+        o.quit_after = args.real(a);
+    else if (a == "-shot")
+        o.shot_path = args.value(a);
+    else if (a == "-shot-at")
+        o.shot_at = args.real(a);
+    else if (a == "-fixed-dt")
+        o.fixed_dt = args.real(a);
+    else if (a == "-keys")
+        read_keys(args.value(a), o.keys);
+    else
+        return false;
+    return true;
+}
+
+bool read_net_switch(const std::string& a, Arguments& args, Options& o) {
+    if (a == "-net-host")
+        o.net_host = args.number(a);
+    else if (a == "-net-join")
+        o.net_join = args.value(a);
+    else if (a == "-net-port")
+        o.net_port = args.number(a);
+    else if (a == "-net-name")
+        o.net_name = args.value(a);
+    else if (a == "-net-line")
+        read_net_line(args.value(a), o);
+    else if (a == "-lobby")
+        o.lobby = lobby_choice(args.value(a));
+    else if (a == "-match-report")
+        o.match_report = on_off(a, args.value(a));
+    else
+        return false;
+    return true;
+}
+
+void check_choices(const Options& o) {
+    if (!o.mode.empty() && !is_one_of(o.mode, {"menu", "race", "track", "car"}))
+        throw usage_error("Unknown mode " + o.mode);
+    if (!o.window.empty() && !is_one_of(o.window, {"windowed", "borderless", "exclusive"}))
+        throw usage_error("Unknown window mode " + o.window);
+    if (!o.borders.empty() && !is_one_of(o.borders, {"blur", "black"}))
+        throw usage_error("-borders takes blur or black");
+    if (!o.renderer.empty() && !render::parse_backend(o.renderer))
+        throw usage_error("-renderer takes auto, d3d9 or opengl");
+    if (!o.look.empty() && !render::parse_look(o.look)) throw usage_error("-look takes original or enhanced");
+    if (!o.reflections.empty() && !render::parse_reflections(o.reflections))
+        throw usage_error("-reflections takes screen or original");
+    if (!o.gamma.empty() && !render::parse_gamma(o.gamma)) throw usage_error("-gamma takes original or console");
+    if (o.event_id < -1 || o.event_id > 255) throw usage_error("-event-id takes 0..255");
+    if (!o.profile_dir.empty() && !o.career_file.empty()) throw usage_error("-career and -profiles exclude each other");
+    // Without -career the result would go into the real save game beside the exe.
+    if (o.event_id >= 0 && o.career_file.empty()) throw usage_error("-event-id needs -career <savegame.txt>");
+}
+
+// -showcase-record and -showcase are runs of the autopilot.
+void apply_recording(Options& o) {
+    if (!o.record_path.empty()) {
+        if (o.showcase || o.turbo || o.mute) throw usage_error("-showcase-record excludes -showcase, -turbo and -mute");
+        o.autopilot = true;
+        o.integer_scale = 0;    // 2x would leave a border all around at 1920x1080, this way the surface is 1440x1080
+        o.fixed_dt = 1.0 / 60;  // one picture per step, the same step as in the check run with -turbo
+    }
+    if (o.showcase) o.autopilot = true;
+}
+
+void check_autopilot(Options& o) {
+    if (o.autopilot_from < 0 || o.autopilot_from > 255 || o.autopilot_to < 0 || o.autopilot_to > 255)
+        throw usage_error("-autopilot-from and -autopilot-to take 0..255");
+    if ((o.autopilot_from || o.autopilot_to) && !o.autopilot)
+        throw usage_error("-autopilot-from and -autopilot-to need -autopilot");
+    if (!o.autopilot) return;
+    // The autopilot begins at the program start and goes the way of a player, with profiles of its own.
+    if (o.event_id >= 0 || !o.career_file.empty() || !o.mode.empty() || !o.keys.empty() || o.autodrive)
+        throw usage_error("-autopilot excludes -mode, -keys, -autodrive, -career and -event-id");
+    if (o.profile_dir.empty()) o.profile_dir = program_file("nfsu-autopilot");
+}
+
+void apply_showcase(Options& o) {
+    if (!o.showcase_window.empty() &&
+        (o.showcase_window.size() != 4 || o.showcase_window[2] < 320 || o.showcase_window[3] < 240))
+        throw usage_error("-showcase-window needs x,y,width,height");
+    if (o.showcase) {
+        o.showcase_speed = (std::min)(20.0f, (std::max)(0.5f, o.showcase_speed));
+        if (!o.showcase_sound) o.mute = true;
+    } else if (o.autopilot) {
+        set_background_mode();
+    }
+}
+
+void apply_background(Options& o) {
+    // Unattended runs always in the background; child processes inherit the variable too.
+    if (o.background || o.turbo || !o.shot_path.empty() || o.quit_after > 0) set_background_mode();
+    if (o.turbo && o.fixed_dt <= 0) o.fixed_dt = 1.0 / 60;  // the step of a smooth game, only without waiting
+    o.background = background_mode();
+}
+
+void clamp_race_values(Options& o) {
+    if (o.time_scale < 0.1f) o.time_scale = 0.1f;
+    if (o.time_scale > 20) o.time_scale = 20;
+    if (o.laps < 1) o.laps = 1;
+    if (o.opponents < 0) o.opponents = 0;
+    if (o.opponents > 3) o.opponents = 3;
+    if (o.tune < 0 || o.tune > 3) o.tune = 0;
+    if (o.difficulty < 0 || o.difficulty > 2) o.difficulty = 1;
 }
 
 void check_net_options(const Options& o) {
     if (o.net_host == 0 && o.net_join.empty()) return;
-    if (o.net_host != 0 && !o.net_join.empty())
-        throw std::runtime_error("-net-host and -net-join exclude each other\n" + std::string(usage()));
-    if (o.net_host != 0 && (o.net_host < 2 || o.net_host > 4))
-        throw std::runtime_error("-net-host takes 2..4 players\n" + std::string(usage()));
-    if (o.net_port < 0 || o.net_port > 65535)
-        throw std::runtime_error("-net-port takes 1..65535\n" + std::string(usage()));
-    if (o.event == "freerun") throw std::runtime_error("-event freerun has no net race\n" + std::string(usage()));
+    if (o.net_host != 0 && !o.net_join.empty()) throw usage_error("-net-host and -net-join exclude each other");
+    if (o.net_host != 0 && (o.net_host < 2 || o.net_host > 4)) throw usage_error("-net-host takes 2..4 players");
+    if (o.net_port < 0 || o.net_port > 65535) throw usage_error("-net-port takes 1..65535");
+    if (o.event == "freerun") throw usage_error("-event freerun has no net race");
     // Every game has to run as fast as the others.
     if (o.fixed_dt > 0 || o.turbo || o.time_scale != 1 || o.autopilot || o.event_id >= 0)
-        throw std::runtime_error(
-            "-net-host and -net-join exclude -fixed-dt, -turbo, -speed, -autopilot and -event-id\n" +
-            std::string(usage()));
+        throw usage_error("-net-host and -net-join exclude -fixed-dt, -turbo, -speed, -autopilot and -event-id");
 }
 
 }  // namespace
@@ -78,7 +400,7 @@ const char* usage() {
 
 Settings effective_settings(const Options& opt, const std::string& ini_path) {
     Settings s;
-    // Zuschauen: nfsu.ini weder lesen noch schreiben, nie Vollbild.
+    // Watching: nfsu.ini is neither read nor written, never full screen.
     if (opt.background || opt.showcase) {
         s.display.width = 1024;
         s.display.height = 768;
@@ -113,252 +435,21 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
 Options parse_options(int argc, char** argv) {
     Options o;
     o.data_dir = program_directory();
-    for (int i = 1; i < argc; ++i) {
-        // "--walls" gilt wie "-walls" (beide Schreibweisen sind üblich).
-        std::string a = argv[i];
-        if (a.size() > 2 && a[0] == '-' && a[1] == '-') a.erase(0, 1);
-        auto value = [&]() -> std::string {
-            if (i + 1 >= argc) throw std::runtime_error(a + " needs a value\n" + usage());
-            return argv[++i];
-        };
-        if (a == "-data")
-            o.data_dir = value();
-        else if (a == "-mode")
-            o.mode = value();
-        else if (a == "-track")
-            o.track = value();
-        else if (a == "-car")
-            o.car = value();
-        else if (a == "-car2")
-            o.car2 = value();
-        else if (a == "-paint")
-            o.paint = value();
-        else if (a == "-rim")
-            o.rim = value();
-        else if (a == "-laps")
-            o.laps = std::atoi(value().c_str());
-        else if (a == "-opponents")
-            o.opponents = std::atoi(value().c_str());
-        else if (a == "-reverse")
-            o.reverse = true;
-        else if (a == "-autodrive")
-            o.autodrive = true;
-        else if (a == "-tune")
-            o.tune = std::atoi(value().c_str());
-        else if (a == "-event")
-            o.event = value();
-        else if (a == "-difficulty")
-            o.difficulty = std::atoi(value().c_str());
-        else if (a == "-street-props") {
-            o.street_props = parse_street_props(value());
-            if (!o.street_props)
-                throw std::runtime_error("-street-props takes original, return or off\n" + std::string(usage()));
-        } else if (a == "-start-scene") {
-            const std::string scene = value();
-            if (scene != "on" && scene != "off")
-                throw std::runtime_error("-start-scene takes on or off\n" + std::string(usage()));
-            o.start_scene = scene == "on";
-        } else if (a == "-traffic") {
-            const std::string level = value();
-            if (level.size() != 1 || level[0] < '0' || level[0] > '3')
-                throw std::runtime_error("-traffic takes 0..3\n" + std::string(usage()));
-            o.traffic = level[0] - '0';
-        } else if (a == "-language") {
-            const std::string name = value();
-            const GameLanguage* found = find_language(name);
-            if (!found && name != "auto")
-                throw std::runtime_error("-language takes auto or a language of the game\n" + std::string(usage()));
-            o.language = found ? found->name : "auto";
-        } else if (a == "-music-folder")
-            o.music_folder = utf8_argument(value());
-        else if (a == "-mute")
-            o.mute = true;
-        else if (a == "-background")
-            o.background = true;
-        else if (a == "-debug")
-            o.debug = true;
-        else if (a == "-autopilot")
-            o.autopilot = true;
-        else if (a == "-autopilot-from")
-            o.autopilot_from = std::atoi(value().c_str());
-        else if (a == "-autopilot-to")
-            o.autopilot_to = std::atoi(value().c_str());
-        else if (a == "-showcase")
-            o.showcase = true;
-        else if (a == "-showcase-window")
-            o.showcase_window = int_list(value());
-        else if (a == "-showcase-speed")
-            o.showcase_speed = float(std::atof(value().c_str()));
-        else if (a == "-showcase-sound")
-            o.showcase_sound = true;
-        else if (a == "-showcase-hold")
-            o.showcase_hold = true;
-        else if (a == "-showcase-nomusic")
-            o.showcase_nomusic = true;
-        else if (a == "-showcase-record")
-            o.record_path = value();
-        else if (a == "-overcar") {
-            const std::string v = value();
-            const size_t comma = v.find(',');
-            o.over_power = float(std::atof(v.c_str()));
-            o.over_grip = comma == std::string::npos ? o.over_power : float(std::atof(v.c_str() + comma + 1));
-            if (!(o.over_power >= 1 && o.over_power <= 3 && o.over_grip >= 1 && o.over_grip <= 3))
-                throw std::runtime_error("-overcar takes factors from 1 to 3\n" + std::string(usage()));
-        } else if (a == "-speed")
-            o.time_scale = float(std::atof(value().c_str()));
-        else if (a == "-turbo")
-            o.turbo = true;
-        else if (a == "-walls")
-            o.walls = true;
-        else if (a == "-cam") {
-            const std::string list = value();
-            size_t start = 0;
-            while (start < list.size()) {
-                o.cam.push_back(float(std::atof(list.c_str() + start)));
-                const size_t comma = list.find(',', start);
-                if (comma == std::string::npos) break;
-                start = comma + 1;
-            }
-            if (o.cam.size() != 5) throw std::runtime_error("-cam needs x,y,z,yaw,pitch\n" + std::string(usage()));
-        } else if (a == "-quit")
-            o.quit_after = std::atof(value().c_str());
-        else if (a == "-shot")
-            o.shot_path = value();
-        else if (a == "-shot-at")
-            o.shot_at = std::atof(value().c_str());
-        else if (a == "-fixed-dt")
-            o.fixed_dt = std::atof(value().c_str());
-        else if (a == "-window")
-            o.window = value();
-        else if (a == "-res") {
-            const std::string r = value();
-            const size_t x = r.find_first_of("xX");
-            o.res_width = std::atoi(r.c_str());
-            o.res_height = x == std::string::npos ? 0 : std::atoi(r.c_str() + x + 1);
-            if (o.res_width < 320 || o.res_height < 240)
-                throw std::runtime_error("-res needs WxH, e.g. 1280x960\n" + std::string(usage()));
-        } else if (a == "-integer")
-            o.integer_scale = std::atoi(value().c_str()) != 0 ? 1 : 0;
-        else if (a == "-borders")
-            o.borders = value();
-        else if (a == "-renderer")
-            o.renderer = value();
-        else if (a == "-look")
-            o.look = value();
-        else if (a == "-reflections")
-            o.reflections = value();
-        else if (a == "-gamma")
-            o.gamma = value();
-        else if (a == "-skipintro")
-            o.skip_intro = 1;
-        else if (a == "-intro")
-            o.skip_intro = 0;  // Filme wie im Original (Orakel- und Vergleichsläufe)
-        else if (a == "-movie")
-            o.movie = value();
-        else if (a == "-career")
-            o.career_file = value();
-        else if (a == "-profiles")
-            o.profile_dir = value();
-        else if (a == "-net-host")
-            o.net_host = std::atoi(value().c_str());
-        else if (a == "-net-join")
-            o.net_join = value();
-        else if (a == "-net-port")
-            o.net_port = std::atoi(value().c_str());
-        else if (a == "-net-name")
-            o.net_name = value();
-        else if (a == "-lobby") {
-            o.lobby = value();
-            if (!is_lobby_setting(o.lobby))
-                throw std::runtime_error("-lobby takes a server like example.org:26191 or none\n" +
-                                         std::string(usage()));
-        } else if (a == "-match-report") {
-            const std::string report = value();
-            if (report != "on" && report != "off")
-                throw std::runtime_error("-match-report takes on or off\n" + std::string(usage()));
-            o.match_report = report == "on";
-        } else if (a == "-net-line")
-            read_net_line(value(), o);
-        else if (a == "-event-id")
-            o.event_id = std::atoi(value().c_str());
-        else if (a == "-keys") {
-            const std::string list = value();
-            size_t start = 0;
-            while (start <= list.size()) {
-                const size_t comma = list.find(',', start);
-                const std::string k =
-                    list.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
-                if (!k.empty()) o.keys.push_back(k);
-                if (comma == std::string::npos) break;
-                start = comma + 1;
-            }
-        } else {
-            throw std::runtime_error("Unknown option " + a + "\n" + usage());
-        }
+    Arguments args(argc, argv);
+    while (!args.done()) {
+        const std::string a = args.next_switch();
+        if (!read_race_switch(a, args, o) && !read_setup_switch(a, args, o) && !read_run_switch(a, args, o) &&
+            !read_net_switch(a, args, o))
+            throw usage_error("Unknown option " + a);
     }
-    if (!o.mode.empty() && o.mode != "menu" && o.mode != "race" && o.mode != "track" && o.mode != "car")
-        throw std::runtime_error("Unknown mode " + o.mode + "\n" + usage());
-    if (!o.window.empty() && o.window != "windowed" && o.window != "borderless" && o.window != "exclusive")
-        throw std::runtime_error("Unknown window mode " + o.window + "\n" + usage());
-    if (!o.borders.empty() && o.borders != "blur" && o.borders != "black")
-        throw std::runtime_error("-borders takes blur or black\n" + std::string(usage()));
-    if (!o.renderer.empty() && !render::parse_backend(o.renderer))
-        throw std::runtime_error("-renderer takes auto, d3d9 or opengl\n" + std::string(usage()));
-    if (!o.look.empty() && !render::parse_look(o.look))
-        throw std::runtime_error("-look takes original or enhanced\n" + std::string(usage()));
-    if (!o.reflections.empty() && !render::parse_reflections(o.reflections))
-        throw std::runtime_error("-reflections takes screen or original\n" + std::string(usage()));
-    if (!o.gamma.empty() && !render::parse_gamma(o.gamma))
-        throw std::runtime_error("-gamma takes original or console\n" + std::string(usage()));
-    if (o.event_id < -1 || o.event_id > 255)
-        throw std::runtime_error("-event-id takes 0..255\n" + std::string(usage()));
-    if (!o.profile_dir.empty() && !o.career_file.empty())
-        throw std::runtime_error("-career and -profiles exclude each other\n" + std::string(usage()));
-    // Ohne -career ginge das Ergebnis in den echten Spielstand neben der exe.
-    if (o.event_id >= 0 && o.career_file.empty())
-        throw std::runtime_error("-event-id needs -career <savegame.txt>\n" + std::string(usage()));
-    if (!o.record_path.empty()) {
-        if (o.showcase || o.turbo || o.mute)
-            throw std::runtime_error("-showcase-record excludes -showcase, -turbo and -mute\n" + std::string(usage()));
-        o.autopilot = true;
-        o.integer_scale = 0;    // 2x ließe bei 1920x1080 ringsum Rand, so ist die Oberfläche 1440x1080
-        o.fixed_dt = 1.0 / 60;  // ein Bild je Schritt, derselbe Schritt wie im Prüflauf mit -turbo
-    }
-    if (o.showcase) o.autopilot = true;
-    if (o.autopilot_from < 0 || o.autopilot_from > 255 || o.autopilot_to < 0 || o.autopilot_to > 255)
-        throw std::runtime_error("-autopilot-from and -autopilot-to take 0..255\n" + std::string(usage()));
-    if ((o.autopilot_from || o.autopilot_to) && !o.autopilot)
-        throw std::runtime_error("-autopilot-from and -autopilot-to need -autopilot\n" + std::string(usage()));
-    if (o.autopilot) {
-        // Der Autopilot beginnt beim Programmstart und geht den Weg eines Spielers, mit eigenen Profilen.
-        if (o.event_id >= 0 || !o.career_file.empty() || !o.mode.empty() || !o.keys.empty() || o.autodrive)
-            throw std::runtime_error("-autopilot excludes -mode, -keys, -autodrive, -career and -event-id\n" +
-                                     std::string(usage()));
-        if (o.profile_dir.empty()) o.profile_dir = program_file("nfsu-autopilot");
-    }
-    if (!o.showcase_window.empty() &&
-        (o.showcase_window.size() != 4 || o.showcase_window[2] < 320 || o.showcase_window[3] < 240))
-        throw std::runtime_error("-showcase-window needs x,y,width,height\n" + std::string(usage()));
-    if (o.showcase) {
-        o.showcase_speed = (std::min)(20.0f, (std::max)(0.5f, o.showcase_speed));
-        if (!o.showcase_sound) o.mute = true;
-    } else if (o.autopilot) {
-        set_background_mode();
-    }
-    // Unbeaufsichtigte Läufe immer im Hintergrund; die Variable erben auch Kindprozesse.
-    if (o.background || o.turbo || !o.shot_path.empty() || o.quit_after > 0) set_background_mode();
-    if (o.turbo && o.fixed_dt <= 0) o.fixed_dt = 1.0 / 60;  // Schritt wie ein flüssiges Spiel, nur ohne Warten
-    o.background = background_mode();
-    if (o.time_scale < 0.1f) o.time_scale = 0.1f;
-    if (o.time_scale > 20) o.time_scale = 20;
-    if (o.laps < 1) o.laps = 1;
-    if (o.opponents < 0) o.opponents = 0;
-    if (o.opponents > 3) o.opponents = 3;
-    if (o.tune < 0 || o.tune > 3) o.tune = 0;
-    if (o.difficulty < 0 || o.difficulty > 2) o.difficulty = 1;
-    if (o.event != "circuit" && o.event != "sprint" && o.event != "knockout" && o.event != "freerun" &&
-        o.event != "drag" && o.event != "drift")
-        throw std::runtime_error("Unknown event type " + o.event + "\n" + usage());
+    check_choices(o);
+    apply_recording(o);
+    check_autopilot(o);
+    apply_showcase(o);
+    apply_background(o);
+    clamp_race_values(o);
+    if (!is_one_of(o.event, {"circuit", "sprint", "knockout", "freerun", "drag", "drift"}))
+        throw usage_error("Unknown event type " + o.event);
     check_net_options(o);
     return o;
 }
