@@ -15,7 +15,7 @@
 namespace nfsu::app {
 namespace {
 
-const char* const kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
+constexpr const char* kOpponentPaints[] = {"GLOSS_L1_COLOR01", "GLOSS_L1_COLOR03", "GLOSS_L1_COLOR07"};
 
 // Two players with the same car and looks: the second one gets another colour to tell them apart. A paint among the
 // parts would win over the colour, so it goes.
