@@ -68,7 +68,6 @@ NFSU_TEST_DATA(drift_pilot_two_levels) {
     setup.track_id = 1308;
     setup.laps = 1;
     setup.mode = DriveMode::Drift;
-    setup.over_car = autopilot_car(setup.mode);
     for (int attempt = 0; attempt < 3; ++attempt) {
         RaceSimulation sim(game_dir, setup);
         float furthest = 0, back = 0;

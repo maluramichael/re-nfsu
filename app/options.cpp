@@ -204,7 +204,6 @@ Options parse_options(int argc, char** argv) {
             o.over_grip = comma == std::string::npos ? o.over_power : float(std::atof(v.c_str() + comma + 1));
             if (!(o.over_power >= 1 && o.over_power <= 3 && o.over_grip >= 1 && o.over_grip <= 3))
                 throw std::runtime_error("-overcar takes factors from 1 to 3\n" + std::string(usage()));
-            o.over_car_given = true;
         } else if (a == "-speed")
             o.time_scale = float(std::atof(value().c_str()));
         else if (a == "-turbo")
@@ -336,7 +335,6 @@ Options parse_options(int argc, char** argv) {
             throw std::runtime_error("-autopilot excludes -mode, -keys, -autodrive, -career and -event-id\n" +
                                      std::string(usage()));
         if (o.profile_dir.empty()) o.profile_dir = program_file("nfsu-autopilot");
-        if (!o.over_car_given) o.over_power = kAutopilotCar.power, o.over_grip = kAutopilotCar.grip;
     }
     if (!o.showcase_window.empty() &&
         (o.showcase_window.size() != 4 || o.showcase_window[2] < 320 || o.showcase_window[3] < 240))

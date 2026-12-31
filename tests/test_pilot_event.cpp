@@ -3,7 +3,7 @@
 // Ohne NFSU_PILOT_EVENT tut der Fall nichts.
 //   NFSU_PILOT_EVENT=7,15   internal event ids: 1..84 and 86..113 (there is no 85), 113 is the finale
 //   NFSU_PILOT_ATTEMPTS=4   höchstens so viele Fahrweisen je Etappe (Vorgabe 1)
-//   NFSU_PILOT_CAR=3,2.2    Über-Auto Leistung,Griff (Vorgabe autopilot_car(mode))
+//   NFSU_PILOT_CAR=3,2.2    over-car power,grip (default none, as the autopilot drives)
 //   NFSU_PILOT_MODEL=MIATA  the player's car (default GOLF, the one the autopilot buys in a run from the start)
 //   NFSU_PILOT_SEED=5       added to the seed of the race (default 0 = as in the game): is a win robust or luck?
 //   NFSU_PILOT_FIRST=2      first way of driving (default 0), to measure a single one
@@ -92,7 +92,7 @@ NFSU_TEST_DATA(pilot_event) {
             for (int attempt = first; attempt < first + attempts && !won; ++attempt) {
                 const auto start = std::chrono::steady_clock::now();
                 RaceSetup setup = career_race_setup(run, career.levels());
-                setup.over_car = car ? over : autopilot_car(setup.mode);
+                setup.over_car = over;
                 setup.seed = uint32_t(setup.track_id + seed);  // wie app/race_mode mit festem Zeitschritt
                 RaceSimulation sim(game_dir, setup);
                 float next_trace = 0;

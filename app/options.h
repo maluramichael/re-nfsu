@@ -57,9 +57,8 @@ struct Options {
     std::string career_file;            // -career <datei>: Spielstand der Karriere (app/career_store.h)
     std::string profile_dir;            // -profiles <ordner>: Spielerprofile aus diesem Ordner, auch in Testläufen
     int event_id = -1;                  // -event-id <n>: Karriererennen n ohne Menü, dann Ende (app/career_direct.h)
-    // Über-Auto (-overcar <leistung>[,<griff>]), nur Spielerauto; Vorgabe mit -autopilot: kAutopilotCar
+    // -overcar <power>[,<grip>]: a stronger car, only the player's
     float over_power = 1, over_grip = 1;
-    bool over_car_given = false;  // -overcar on the command line, else -autopilot picks autopilot_car(mode)
     bool autopilot = false;       // -autopilot: der Autopilot spielt das Spiel (engine/autopilot), immer im Hintergrund
     // -autopilot-from <n>: mit dem Spielstand vor Event n beginnen (Schnappschuss eines früheren Laufs in
     // <profiles>/snapshots), -autopilot-to <n>: nach Event n aufhören; 0 = Anfang bzw. Abspann

@@ -95,7 +95,6 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
     computer_drives_ = opt.autodrive || opt.autopilot;
     setup.stability_control = chosen.stability_control || computer_drives_;
     if (!ctx.net) setup.over_car = {opt.over_power, opt.over_grip};  // Entwicklerschalter -overcar, nur Spielerauto
-    if (opt.autopilot && !opt.over_car_given) setup.over_car = autopilot_car(setup.mode);
     setup.tune = opt.tune;
     // -traffic geht vor Event und nfsu.ini; traffic = off lässt nur die Autos weg.
     if (opt.traffic >= 0 && !ctx.net)

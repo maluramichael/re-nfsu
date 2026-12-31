@@ -13,7 +13,8 @@ window, no focus, no sound. Build first (tools/build.py, build-mac.sh or build-l
 .local/autopilot/, with --record in .local/video/. With --record the game and ffmpeg may use 4096 MB each
 (NFSU_TEST_MEM_MB changes it; x264 fails with 1536 MB).
 
-Exit 0: goal reached with no help except the over-car. Otherwise 1 (check), 2 (stuck), 124 (time limit).
+Exit 0: goal reached without help, or with the over-car alone if --overcar asked for it. Otherwise 1 (check), 2 (stuck),
+124 (time limit).
 """
 from __future__ import annotations
 
@@ -34,11 +35,11 @@ from machine import PROGRAM, REPO, game_folder, git, minimised
 CHECK_S = 30  # between two looks at the time limit and the screen saver
 
 
-def problems(result: str, part: bool) -> list[str]:
+def problems(result: str, part: bool, over_car: bool) -> list[str]:
     """What the result line of the engine lacks. A part run does not have to reach finale and credits."""
     found = []
-    if not re.search(r"Hilfen: 0 \(keine\)|Hilfen: 1 \(Über-Auto [^)]*\)", result):
-        found.append("andere Hilfen als das Über-Auto")
+    if not re.search(r"Hilfen: 1 \(Über-Auto [^)]*\)" if over_car else r"Hilfen: 0 \(keine\)", result):
+        found.append("andere Hilfen als verlangt")
     if not part:
         found += [f"{goal} nicht erreicht" for goal in ("Finale", "Abspann") if f"{goal} ja" not in result]
     return found
@@ -120,7 +121,7 @@ def options(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--to", type=int, default=int(os.environ.get("NFSU_PLAY_TO") or 0), metavar="EVENT")
     p.add_argument("--timeout-minutes", type=float, default=240)
     p.add_argument("--difficulty", type=int, choices=(0, 1, 2), default=1)
-    p.add_argument("--overcar", metavar="3,2.2")
+    p.add_argument("--overcar", metavar="3,2.2", help="stronger car (power,grip), counts as a help; without it the car is as the game has it")
     p.add_argument("--game", type=Path, metavar="FOLDER")
     p.add_argument("--bin", type=Path, metavar="FOLDER", help="folder of the program, for example a copy so that you can build meanwhile")
     p.add_argument("--record", type=Path, metavar="FOLDER")
@@ -177,7 +178,7 @@ def main() -> int:
     if code or not result:
         print(f"ABBRUCH: Exit {code}")
         return code or 1
-    if found := problems(result, bool(o.start or o.to)):
+    if found := problems(result, bool(o.start or o.to), bool(o.overcar)):
         print("NICHT BESTANDEN: " + ", ".join(found))
         return 1
     if video:

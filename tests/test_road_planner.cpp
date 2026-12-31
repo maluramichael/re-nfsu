@@ -33,7 +33,7 @@ double seconds_to_leave(const std::string& game_dir, float speed) {
     setup.player_car = "GOLF";
     setup.opponent_cars = {"GOLF"};  // alone on the track the driver tries more plans
     setup.traffic_cars = false;
-    setup.over_car = kAutopilotCar;
+    setup.over_car = test::kOverCar;
     RaceSimulation sim(game_dir, setup);
     enum class Step { Driving, InZone, OnNode, Away } step = Step::Driving;
     double since = 0;

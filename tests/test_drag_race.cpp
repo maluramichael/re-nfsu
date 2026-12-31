@@ -213,11 +213,10 @@ NFSU_TEST_DATA(drag_jump_is_no_fall) {
 
 NFSU_TEST_DATA(drag_career_pilot) {
     const Fpu24 fpu;
-    // Der Autopilot (Über-Auto) muss den Drag mit Spureingaben und eigenem Schalten gewinnen.
+    // Der Autopilot muss den Drag mit Spureingaben und eigenem Schalten gewinnen.
     for (const int track : kDragTracks) {
         RaceSetup setup = drag_setup(track);
         setup.career = true;
-        setup.over_car = nfsu::test::kPilotCar;
         std::string tried;
         bool won = false;
         for (int attempt = 0; attempt < nfsu::test::kAttempts && !won; ++attempt) {

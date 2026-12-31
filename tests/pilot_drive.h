@@ -16,8 +16,8 @@ struct PilotDrive {
     int respots = 0;
 };
 
-// Über-Auto, mit dem die Tests und der Autopilot fahren (tools/autopilot.py), im Drift autopilot_car(mode).
-constexpr OverCar kPilotCar = kAutopilotCar;
+// A strong over-car (-overcar 3,2.2), for the tests of what only such a car reaches. The autopilot drives without one.
+constexpr OverCar kOverCar{3.0f, 2.2f};
 
 // Wiederholungen, die ein Test dem Fahrer zugesteht (wie der Autopilot, der ein verlorenes Rennen neu startet).
 constexpr int kAttempts = 6;

@@ -24,7 +24,7 @@ public:
     bool done() const { return pilot_.done(); }
     // Ergebnis ins Log (einmal); Exit-Code des Programms.
     int finish();
-    // Einblendung "Rennen n/112, Hilfen: 1" oben links.
+    // Einblendung "Rennen n/112, Hilfen: 0" oben links.
     // Zähler und aktueller Schritt oben rechts, mit dem Bild skaliert.
     void draw(GfxDevice* device, int screen_w, int screen_h);
 

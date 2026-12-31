@@ -18,6 +18,7 @@
 #include "physics/roll_watch.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
+#include "pilot_drive.h"
 
 using namespace nfsu;
 using nfsu::test::check;
@@ -38,7 +39,7 @@ RampRun drive_ramp(const TrackCollision& collision, const CarInfo& car, float ta
                         {648, 40, 56},   {664, 63, 55},   {695, 80, 55},   {720, 106, 55}};
     Vehicle v(car, collision);
     v.reset({360, -576, 28}, 0);
-    v.set_boost(kAutopilotCar.power, kAutopilotCar.grip);
+    v.set_boost(test::kOverCar.power, test::kOverCar.grip);
     std::vector<SphereContact> scratch;
     int contacts = 0;
     size_t next = 0;

@@ -16,6 +16,7 @@
 #include "physics/car_info.h"
 #include "physics/ground.h"
 #include "physics/vehicle.h"
+#include "pilot_drive.h"
 #include "scene/chase_camera.h"
 
 using namespace nfsu;
@@ -527,12 +528,11 @@ static float corner_roll(const CarInfo& car, OverCar over, float target) {
     return roll;
 }
 
-// Kein Auto legt sich in der Kurve auf die Seite, auch nicht mit dem Über-Auto des Autopiloten (#3991). Das
-// Serienauto rollt höchstens 2,3 Grad.
+// No car tips over in a corner, not even the over-car (#3991). The stock car rolls 2.3 degrees at most.
 NFSU_TEST_DATA(vehicle_corner_roll) {
     for (const char* name : {"PEUGOT", "RX7", "SKYLINE", "GOLF"}) {
         const CarInfo& car = find_car_info(cars(game_dir), name);
-        for (const OverCar over : {OverCar{1.0f, 1.0f}, kAutopilotCar}) {
+        for (const OverCar over : {OverCar{1.0f, 1.0f}, test::kOverCar}) {
             for (const float target : {25.0f, 45.0f}) {
                 const float roll = corner_roll(car, over, target);
                 check(roll < 5.0f, std::string(name) + " Griff " + std::to_string(over.grip) + " ab " +
@@ -555,7 +555,7 @@ NFSU_TEST_DATA(vehicle_boosted_rear_kick) {
     };
     Kick ground;
     Vehicle v(find_car_info(cars(game_dir), "GOLF"), ground);
-    v.set_boost(kAutopilotCar.power, kAutopilotCar.grip);
+    v.set_boost(test::kOverCar.power, test::kOverCar.grip);
     v.reset({0, 0, 0}, 0);
     v.glide(v.position(), 0, 44, true);
     VehicleControls c;

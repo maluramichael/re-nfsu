@@ -76,7 +76,7 @@ public:
     bool done() const { return done_; }
     bool failed() const { return !failure_.empty(); }
     const Tally& tally() const { return tally_; }
-    // Zeile für die Einblendung ("Rennen 7/112, Hilfen: 1").
+    // Zeile für die Einblendung ("Rennen 7/112, Hilfen: 0").
     std::string overlay() const;
     // Ergebniszeile für das Log.
     std::string summary() const;

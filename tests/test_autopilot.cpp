@@ -18,6 +18,7 @@
 #include "game/profiles.h"
 #include "game/race_simulation.h"
 #include "physics/vehicle.h"
+#include "pilot_drive.h"
 #include "temp_folder.h"
 
 using namespace nfsu;
@@ -229,7 +230,7 @@ float flight_height(const std::string& game_dir, const CrestCase& spot) {
     setup.reverse = spot.way == Way::Backward;
     setup.player_car = "GOLF";
     setup.upgrades = UpgradeSpec::all(3);
-    setup.over_car = kAutopilotCar;
+    setup.over_car = test::kOverCar;
     RaceSimulation sim(game_dir, setup);
     const Vehicle& car = *sim.racer(0).vehicle;
     autopilot::RacePilot pilot(sim);

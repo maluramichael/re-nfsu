@@ -169,14 +169,13 @@ NFSU_TEST_DATA(drift_race_sim) {
     check(d->leaderboard()[0].points > 0, "Drift: Wertungsgegner haben Punkte aus den Zonen");
 }
 
-// Der Autopilot (Über-Auto) sammelt mit Eingaben wie ein Spieler mehr Punkte als die Wertungsgegner.
+// Der Autopilot sammelt mit Eingaben wie ein Spieler mehr Punkte als die Wertungsgegner.
 NFSU_TEST_DATA(drift_autopilot) {
     const Fpu24 fpu;
     RaceSetup setup;
     setup.track_id = 1301;
     setup.laps = 2;
     setup.mode = DriveMode::Drift;
-    setup.over_car = autopilot_car(setup.mode);
     setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
     RaceSimulation sim(game_dir, setup);
     nfsu::test::drive_with_pilot(sim, 300);
