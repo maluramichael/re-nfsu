@@ -4,6 +4,7 @@
 
 #include "assets/track_stream.h"
 #include "core/math.h"
+#include "re/frustum.h"
 
 namespace nfsu {
 
@@ -84,7 +85,7 @@ public:
     bool intersects(Vec3 box_min, Vec3 box_max) const;
 
 private:
-    float planes_[6][4];
+    re::Frustum planes_;
 };
 
 }  // namespace nfsu

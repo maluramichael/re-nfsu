@@ -62,27 +62,10 @@ Mat4 world_view_matrix(Vec3 eye, Vec3 target) {
     return r;
 }
 
-Frustum::Frustum(const Mat4& m) {
-    // Ebenen nach Gribb/Hartmann für Zeilenvektoren: Spalte 4 +- Spalte 1/2, nah = Spalte 3 (D3D z 0..w).
-    auto col = [&](int c, int r) { return m.m[r][c]; };
-    for (int r = 0; r < 4; ++r) {
-        planes_[0][r] = col(3, r) + col(0, r);
-        planes_[1][r] = col(3, r) - col(0, r);
-        planes_[2][r] = col(3, r) + col(1, r);
-        planes_[3][r] = col(3, r) - col(1, r);
-        planes_[4][r] = col(2, r);
-        planes_[5][r] = col(3, r) - col(2, r);
-    }
-}
+Frustum::Frustum(const Mat4& m) : planes_(re::Frustum::from_row_vectors(m.m, re::ClipDepth::ZeroToOne)) {}
 
 bool Frustum::intersects(Vec3 lo, Vec3 hi) const {
-    for (const float* p : planes_) {
-        const float x = p[0] >= 0 ? hi.x : lo.x;
-        const float y = p[1] >= 0 ? hi.y : lo.y;
-        const float z = p[2] >= 0 ? hi.z : lo.z;
-        if (p[0] * x + p[1] * y + p[2] * z + p[3] < 0) return false;
-    }
-    return true;
+    return planes_.intersects_box({lo.x, lo.y, lo.z}, {hi.x, hi.y, hi.z});
 }
 
 }  // namespace nfsu
