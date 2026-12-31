@@ -39,6 +39,7 @@ void Autopilot::mode_changed() {
     driver_.reset();
     pad_ = {};
     restarting_ = false;
+    answered_ = false;
     stalled_race_ = 0;
     best_progress_ = -1;
     unchanged_for_ = 0;
@@ -228,7 +229,7 @@ Input Autopilot::pause(const Scene& scene) {
 PostRaceAction Autopilot::after_race(const Scene& scene) const {
     const CareerRun& run = *scene.run;
     const bool may_retry = attempt_ + 1 < kMaxAttempts;
-    if (wants_weaker_car(scene))
+    if (weaker_car(scene))
         return run.is_tournament() && run.has_next_stage() ? PostRaceAction::QuitTournament : PostRaceAction::Continue;
     if (!run.is_tournament())
         return !run.player_won() && may_retry ? PostRaceAction::Restart : PostRaceAction::Continue;
@@ -239,17 +240,17 @@ PostRaceAction Autopilot::after_race(const Scene& scene) const {
     return run.has_next_stage() ? PostRaceAction::NextRace : PostRaceAction::Continue;
 }
 
-bool Autopilot::wants_weaker_car(const Scene& scene) const {
+std::optional<UpgradeSpec> Autopilot::weaker_car(const Scene& scene) const {
     const CareerRun& run = *scene.run;
     const bool last = run.stage_index() + 1 >= run.stage_count();
     const bool lost = last ? !run.player_won() : !career_stage_won(run, run.rows(run.stage_index()));
     const bool road = !scene.race->drag() && !scene.race->drift() && scene.race->racer_count() > 1;
-    return lost && road && attempt_ + 1 >= kTriesPerCar &&
-           one_class_lower(scene.race->stock_car(0), scene.race->racer(0).upgrades);
+    if (!lost || !road || attempt_ + 1 < kTriesPerCar) return std::nullopt;
+    return one_class_lower(scene.race->stock_car(0), scene.race->racer(0).upgrades);
 }
 
 Input Autopilot::results(const Scene& scene) {
-    if (wait_ > 0) return {};
+    if (wait_ > 0 || answered_) return {};
     wait_ = 0.5f;
     const frontend::ResultsFlow& flow = *scene.results;
     if (flow.page() != frontend::ResultsFlow::Page::Menu || !scene.run) return {MenuKey::Accept};
@@ -261,6 +262,7 @@ Input Autopilot::results(const Scene& scene) {
     if (index < 0) return {MenuKey::Accept};
     const int focus = flow.focused();
     if (focus != index) return {focus < index ? MenuKey::Up : MenuKey::Down};  // the first button is at the bottom
+    const std::optional<UpgradeSpec> weaker = weaker_car(scene);               // before attempt_ counts on
     if (wanted == PostRaceAction::Restart || wanted == PostRaceAction::RestartRace) {
         ++attempt_;
         ++retries_;
@@ -268,8 +270,8 @@ Input Autopilot::results(const Scene& scene) {
         log_line("Autopilot: Event %u verloren, Versuch %d", event_, attempt_ + 1);
     }
     if (wanted == PostRaceAction::NextRace) attempt_ = 0;
-    if (wants_weaker_car(scene)) {
-        const auto weaker = one_class_lower(scene.race->stock_car(0), scene.race->racer(0).upgrades);
+    answered_ = true;
+    if (weaker) {
         menu_.fit_for(event_, weaker->level);
         to_garage_ = true;
         attempt_ = 0;

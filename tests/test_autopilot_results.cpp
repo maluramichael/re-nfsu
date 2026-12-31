@@ -42,7 +42,11 @@ std::optional<ResultsExit> autopilot_answers(const RaceSimulation& sim, const Re
         keys.up = in.key == MenuKey::Up;
         keys.down = in.key == MenuKey::Down;
         keys.accept = in.key == MenuKey::Accept;
-        if (const std::optional<ResultsExit> exit = flow.update(keys, 0.6f)) return exit;
+        if (const std::optional<ResultsExit> exit = flow.update(keys, 0.6f)) {
+            // The menu stays in the picture for a moment, he must not decide again.
+            for (int k = 0; k < 4; ++k) check(!pilot.update(scene, 0.6f).key, "one decision per race");
+            return exit;
+        }
     }
     return std::nullopt;
 }
@@ -85,4 +89,19 @@ NFSU_TEST_DATA(autopilot_drives_lost_tournament_race_again) {
     run.record_stage(player_first);
     check(answer() == ResultsExit::LeaveEvent && run.player_won(), "then the tournament is won");
     check(pilot.tally().repeated == 2 && !pilot.failed(), "two repeats");
+
+    // A car just above the limit of its class: after two lost races he leaves to take parts off.
+    setup.player_car = "GOLF";
+    setup.upgrades = UpgradeSpec::all(2);
+    const RaceSimulation strong(game_dir, setup);
+    CareerRun again = tournament();
+    autopilot::Autopilot second{autopilot::Settings{}};
+    std::vector<std::optional<ResultsExit>> exits;
+    for (int i = 0; i < 2; ++i) {
+        again.record_stage(player_last);
+        exits.push_back(autopilot_answers(strong, show, again, language, second));
+        second.mode_changed();
+    }
+    check(exits[0] == ResultsExit::RunStage && exits[1] == ResultsExit::LeaveEvent && !second.failed(),
+          "to the garage after the second lost race");
 }
