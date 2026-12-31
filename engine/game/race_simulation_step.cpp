@@ -95,7 +95,7 @@ void RaceSimulation::step_racer(size_t i, bool running, float step) {
 
 // What racer i drives with in this step: the other game, the drag rules, the AI, the check driver or the player.
 VehicleControls RaceSimulation::racer_controls(size_t i, bool running, float step) {
-    SimRacer& r = racers_[i];
+    const SimRacer& r = racers_[i];
     VehicleControls c;
     VehicleControls& held = player_controls_[human(i) ? i : 0];
     if (r.remote) {
