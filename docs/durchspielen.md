@@ -76,6 +76,8 @@ Eine: das Über-Auto, nur das Spielerauto, Motormoment mal 3 und Griff mal 2,2 (
 
 ## Stand
 
+**31.12.2026 (NFS-6482):** Run from the start on Windows with the drift search (see "Wie er fährt"), `tools/autopilot.py`, MEDIUM, over-car, 64 minutes real time beside a full test run, builds and other load: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 0 lost, 0 repeated, every event on the first attempt, 139 stages, 0 resets, one help (the over-car).
+
 **31.12.2026 (NFS-6481):** Run from the start on Windows with the new drag driver (see "Wie er fährt"), `tools/autopilot.py`, MEDIUM, over-car, 58 minutes real time beside a full test run and builds: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 0 lost, 0 repeated, every event on the first attempt, 139 stages, 1 reset, one help (the over-car).
 
 **30.12.2026 (NFS-7663):** Run from the start with a fresh profile and the car body on the road (`module-dynamics/contacts.md`, "The body on the road"), `tools/autopilot.py` on a Mac, MEDIUM, over-car, 13 minutes real time beside a full test run: **prologue and all 112 events won, finale and credits reached, result BESTANDEN (exit 0).** 1 lost (drag event 106), 1 repeated, 140 stages, 1 reset, one help (the over-car).
