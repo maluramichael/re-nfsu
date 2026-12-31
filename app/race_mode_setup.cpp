@@ -25,6 +25,15 @@ void repaint(std::string& paint, CarPartChoices& parts) {
     parts.erase(std::remove_if(parts.begin(), parts.end(), is_paint), parts.end());
 }
 
+// The parts of a racer that is not of the other game: the first player's, the second player's, the preset of a career
+// opponent or none.
+CarPartChoices own_parts(const ModeRequest& request, bool first, const SecondPlayer* second, const CarPreset* preset) {
+    if (first) return request.car_parts;
+    if (second) return second->car_parts;
+    if (preset) return preset->parts;
+    return {};
+}
+
 }  // namespace
 
 // What the simulation is told: the race between games, the career, a series or the quick race of the switches.
@@ -77,11 +86,7 @@ CarOptions RaceSession::racer_look(size_t k, const ModeRequest& request, const C
     const CarPreset* preset = run && !human && k < run->entrants().size()
                                   ? find_car_preset(ctx_.career->presets, run->entrants()[k].preset)
                                   : nullptr;
-    CarPartChoices parts = net_car  ? net_car->parts
-                           : first  ? request.car_parts
-                           : second ? second->car_parts
-                           : preset ? preset->parts
-                                    : CarPartChoices();
+    CarPartChoices parts = net_car ? net_car->parts : own_parts(request, first, second, preset);
     if (second && r.car == sim_->racer(0).car && parts == request.car_parts) repaint(paint, parts);
     // Upgraded discs come with the brake upgrade of a player's car; the AI wears the part of its preset.
     const int brake_level = human || net_car ? r.upgrades.level[size_t(kBrakePath)] : 0;
