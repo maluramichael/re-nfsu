@@ -132,7 +132,7 @@ Career | Unique parts and reward screens | reward_offers,reward_junkman_screen,r
 Career | Rankings | rank_roster_and_places,rank_screen_pages
 Career | Magazine covers (the original has no DVD covers) | career_magazines,career_magazine_popup,record_magazines,magazine_cover_tables,magazine_cover_choice,magazine_cover_textures,magazine_screen_icons,magazine_screen_grid,magazine_screen_cover,magazine_screen_sound,career_no_dvd_covers
 Career | Statistics screens | stats_counters_and_save,stats_screen_pages
-Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,launcher_command_line_reaches_the_engine
+Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,autopilot_drives_lost_tournament_race_again,launcher_command_line_reaches_the_engine
 Career | Trade the career car: price, parts and rating carried over, saved | car_trade_cost,car_trade_parts,car_trade_save_and_reload,garage_trade_screens
 Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
 Customise | Bars for acceleration, top speed and handling | performance_bar_fields,car_performance_values,garage_performance_bars,garage_trade_screens

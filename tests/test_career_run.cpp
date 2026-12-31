@@ -180,6 +180,7 @@ NFSU_TEST_DATA(career_tournament_drive) {
     int stages = 0;
     for (;;) {
         RaceSetup setup = career_race_setup(run, {});
+        setup.over_car = nfsu::test::kOverCar;  // about the tournament, not about the driver
         check(setup.track_id == e->stages[size_t(stages)].track && setup.opponent_cars.size() == 3,
               "Etappe " + std::to_string(stages + 1) + ": Strecke und drei Gegner");
         ++stages;
