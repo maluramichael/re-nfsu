@@ -10,43 +10,25 @@
 namespace nfsu::autopilot {
 namespace {
 
-constexpr float kReplan = 0.2f;             // s zwischen zwei Entscheidungen
-constexpr float kProbeStep = 1.0f / 60.0f;  // wie das Rennen (RaceSimulation::kStep)
-constexpr int kHoldSteps = 24;              // 0,4 s die erste Eingabe
-constexpr int kFollowSteps = 72;            // 1,2 s zurück zur Linie (bei 0,6 s fuhr er sich auf 1306 fest, Karte 3816)
-constexpr float kMinPlanSpeed = 6.0f;       // m/s, darunter nur der Linie nach
-constexpr float kMinSlip = 0.09f;           // rad, ab hier zählt die Wertung
-constexpr float kSpinSlip = 1.25f;          // rad, darüber dreht sich das Auto
-constexpr float kLineRoom = 8.0f;           // m neben der Linie ohne Abzug (with 3 m event 3 was lost, NFS-6391)
-constexpr float kPointWeight = 0.02f;       // Wertungspunkte gegen die Abzüge für Lage und Richtung
-
-float wrap_angle(float a) {
-    while (a > 3.14159265f) a -= 6.28318531f;
-    while (a < -3.14159265f) a += 6.28318531f;
-    return a;
-}
+constexpr float kReplan = 0.2f;  // s zwischen zwei Entscheidungen
+constexpr float kProbeStep = RaceSimulation::kStep;
+constexpr int kHoldSteps = 24;         // 0,4 s die erste Eingabe
+constexpr int kFollowSteps = 72;       // 1,2 s zurück zur Linie (bei 0,6 s fuhr er sich auf 1306 fest, Karte 3816)
+constexpr float kMinPlanSpeed = 6.0f;  // m/s, darunter nur der Linie nach
+constexpr float kMinSlip = 0.09f;      // rad, ab hier zählt die Wertung
+constexpr float kSpinSlip = 1.25f;     // rad, darüber dreht sich das Auto
+constexpr float kLineRoom = 8.0f;      // m neben der Linie ohne Abzug (with 3 m event 3 was lost, NFS-6391)
+constexpr float kPointWeight = 0.02f;  // Wertungspunkte gegen die Abzüge für Lage und Richtung
 
 }  // namespace
 
-DriftPlanner::DriftPlanner(const Route& route, const TrackCollision& collision, const AiDriver& line, float max_speed,
-                           const RaceSimulation& sim, bool score)
-    : route_(route), collision_(collision), line_(line), max_speed_(max_speed), sim_(sim), score_(score) {}
-
-VehicleControls DriftPlanner::follow(const Vehicle& car, float distance) const {
-    const Vec3 p = car.position();
-    const float speed = car.speed();
-    Vec3 target;
-    float heading = 0;
-    line_.line_pose(distance + 9.0f + speed * 0.45f, target, heading);
-    // Auf die Fahrtrichtung regeln, nicht auf die Blickrichtung: im Drift zeigt das Auto absichtlich daneben.
-    const Vec3 v = car.velocity();
-    const float course = speed > 3.0f ? sim::atan2(v.y, v.x) : car.heading();
-    const float to = sim::atan2(target.y - p.y, target.x - p.x);
-    VehicleControls c;
-    c.steer = std::clamp(wrap_angle(to - course) * 2.0f + wrap_angle(course - car.heading()) * 0.8f, -1.0f, 1.0f);
-    c.throttle = speed < max_speed_ ? 1.0f : 0.0f;
-    return c;
-}
+DriftPlanner::DriftPlanner(const AiDriver& line, const RaceSimulation& sim, float max_speed, bool score)
+    : route_(sim.race().route()),
+      collision_(sim.collision()),
+      line_(line),
+      sim_(sim),
+      max_speed_(max_speed),
+      score_(score) {}
 
 float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
     std::vector<SphereContact> scratch;
@@ -57,17 +39,11 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
     DriftScoring points = *sim_.drift();
     const float banked = points.total();
     const float pending = points.current();
-    const RacerStatus& me = sim_.race().racer(0);
     // From the place the race knows: tracks 1306 and 1308 cross over themselves, a global search finds the other level.
-    RouteSample here = me.sample;
+    RouteSample here = sim_.race().racer(0).sample;
     RouteCursor cursor(here, car.position());
     float distance = here.distance;
-    DriftFrame f;
-    f.dt = kProbeStep;
-    f.now = sim_.drift_clock();
-    f.progress = me.progress;
-    f.lap = (std::max)(me.max_lap, 0);
-    f.top_speed = car.theoretical_top_speed();
+    DriftFrame f = probe_frame(sim_, car);
     float last = distance;
     for (int i = 0; i < kHoldSteps + kFollowSteps; ++i) {
         if (i == 0) {
@@ -76,7 +52,7 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
             c.brake = first.brake;
             c.handbrake = first.handbrake;
         } else if (i >= kHoldSteps && (i - kHoldSteps) % 6 == 0) {
-            c = follow(car, here.distance);
+            c = follow_drift_line(line_, car, here.distance, max_speed_);
         }
         car.step(c, kProbeStep);
         const float hit = resolve_track_contacts(collision_, car, scratch, contacts);
@@ -84,19 +60,8 @@ float DriftPlanner::evaluate(Vehicle car, const Plan& first) const {
         const float slip = std::fabs(car.slip_angle());
         const float speed = car.speed();
         if (score_) {
-            f.progress += route_.wrap_distance(here.distance, last) / route_.length();
+            advance_probe_frame(f, car, hit, route_.wrap_distance(here.distance, last) / route_.length());
             last = here.distance;
-            f.now += kProbeStep;
-            f.speed = speed;
-            f.forward_speed = car.forward_speed();
-            f.slip = f.forward_speed < 1.0f ? 0.0f : car.slip_angle();
-            f.yaw_rate = car.yaw_rate();
-            f.impact = hit;
-            f.wall = hit > 0;
-            f.x = car.position().x;
-            f.y = car.position().y;
-            f.bonus_wheels = 0;
-            for (int k = 0; k < 4; ++k) f.bonus_wheels += car.wheel(k).grounded && car.wheel(k).surface == 3;
             points.update(f);
         } else {
             if (hit > 1.0f) score -= 4.0f + hit;  // ab 5 verfällt die laufende Drift (0x43fbb0)
@@ -129,7 +94,7 @@ VehicleControls DriftPlanner::drive(const Vehicle& car, float dt) {
     hold_ = kReplan - 0.001f;
     const float speed = car.speed();
     // Fast im Stand bewertet die Probefahrt alles gleich schlecht und bliebe bei Gas mit Handbremse stehen.
-    const VehicleControls f = follow(car, sim_.race().racer(0).sample.distance);
+    const VehicleControls f = follow_drift_line(line_, car, sim_.race().racer(0).sample.distance, max_speed_);
     if (speed < kMinPlanSpeed) return current_ = f;
     Plan best{0, 1, 0, 0};
     float best_score = -1e30f;

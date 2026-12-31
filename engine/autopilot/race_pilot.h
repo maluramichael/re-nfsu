@@ -4,11 +4,11 @@
 // Eingaben gehen über PlayerInput denselben Weg wie Tastatur und Pad des Spielers.
 //   Straße: Folgen der fahrbaren Linie mit Probefahrten (autopilot/road_planner)
 //   Drag:   Probefahrten mit der Spurwahl des Spiels (autopilot/drag_planner)
-//   Drift:  vorausschauende Suche mit Kopien des Autos (autopilot/drift_planner)
+//   Drift:  a search ahead with copies of the car (autopilot/drift_search), further attempts autopilot/drift_planner
 #include <memory>
 
 #include "autopilot/drag_planner.h"
-#include "autopilot/drift_planner.h"
+#include "autopilot/drift_driver.h"
 #include "autopilot/road_planner.h"
 #include "game/ai_driver.h"
 #include "game/player_input.h"
@@ -38,7 +38,7 @@ private:
     const RaceSimulation& sim_;
     std::unique_ptr<RoadPlanner> road_;
     std::unique_ptr<AiDriver> line_;  // nur Drift: Linie für drift_
-    std::unique_ptr<DriftPlanner> drift_;
+    std::unique_ptr<DriftDriver> drift_;
     std::unique_ptr<RoadPlanner> rescue_;  // Drift: holt das festgefahrene Auto heraus
     bool rescuing_ = false;
     float rescue_until_ = 0;      // gefahrene Meter auf der Route, bis dahin fährt rescue_

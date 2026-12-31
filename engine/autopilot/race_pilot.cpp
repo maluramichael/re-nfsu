@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
+#include "autopilot/drift_planner.h"
+#include "autopilot/drift_search.h"
 #include "game/ai_line.h"
 
 namespace nfsu::autopilot {
@@ -13,15 +16,23 @@ constexpr float kStallTime = 6.0f;        // s, dann "Zurücksetzen"
 constexpr float kRescueAfter = 3.0f;      // Drift: s ohne Fortschritt, dann fährt der Straßenfahrer
 constexpr float kRescueDistance = 40.0f;  // Drift: m, die er weiterbringt, dann wieder driften
 constexpr float kRespotPause = 3.0f;      // s zwischen zwei Mal Zurücksetzen (das Rennen sperrt 2 s)
-// Drift per attempt: the speed (m/s) above which the driver lifts off, and whether the probe runs are judged by the
-// game's drift scoring or by the planner's own estimate. The first two win all 18 drift events, each on its own, and
-// the first one hardly touches a wall (NFS-6950). The others are the retries.
+// Drift: the first attempt is the search (DriftSearch). It wins all 19 drift events without the over-car (NFS-6482).
+// Every further attempt drives another way with DriftPlanner: the speed (m/s) above which it lifts off, and whether the
+// probe runs are judged by the game's drift scoring or by its own estimate. The first of these wins 17 of the 19, and
+// with the over-car all of them with hardly a wall touched (NFS-6950).
 struct DriftTry {
     float speed;
     bool game_score;
 };
 constexpr DriftTry kDriftTries[] = {{36.0f, false}, {33.0f, false}, {42.0f, true}, {30.0f, false},
                                     {24.0f, true},  {20.0f, false}, {27.0f, true}};
+
+std::unique_ptr<DriftDriver> drift_driver(const AiDriver& line, const RaceSimulation& sim, int attempt) {
+    const size_t way = static_cast<size_t>(attempt) % (1 + std::size(kDriftTries));
+    if (way == 0) return std::make_unique<DriftSearch>(line, sim);
+    const DriftTry& t = kDriftTries[way - 1];
+    return std::make_unique<DriftPlanner>(line, sim, t.speed, t.game_score);
+}
 
 void set(ActionState& s, GameAction a, bool on) {
     s.value[static_cast<size_t>(a)] = on ? 1.0f : 0.0f;
@@ -77,8 +88,7 @@ RacePilot::RacePilot(const RaceSimulation& sim, int attempt) : sim_(sim) {
     const float from = route.project(car.position()).distance;
     line_->follow_line(build_ai_corridor(route, sim.collision(), sim.track().zones, car.position(), from), from,
                        ai_ground_probe(sim.collision()));
-    const DriftTry& way = kDriftTries[size_t(attempt) % std::size(kDriftTries)];
-    drift_ = std::make_unique<DriftPlanner>(route, sim.collision(), *line_, way.speed, sim, way.game_score);
+    drift_ = drift_driver(*line_, sim, attempt);
     // Built at the start: from a stuck car its line can begin on the wrong level of a track that crosses itself (1308).
     rescue_ = std::make_unique<RoadPlanner>(sim, 0);
 }
