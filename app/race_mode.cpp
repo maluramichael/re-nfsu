@@ -345,7 +345,7 @@ void RaceSession::add_input_sources() {
     const ControlBindings* bindings[2] = {&o.bindings, &o.second_bindings};
     // Split screen: player 2 has the second controller. With only one connected it is theirs, player 1 has the
     // keyboard.
-    std::array<int, 2> pads = {0, -1};
+    int pads[2] = {0, -1};
     if (split()) {
         std::array<std::vector<KeyBinding>, 2> keys = split_screen_keys(o.bindings, o.second_bindings);
         for (size_t p = 0; p < 2; ++p)
@@ -361,7 +361,7 @@ void RaceSession::add_input_sources() {
         views_[0].input.add_source(std::make_unique<PadSource>(*ctx_.pad));
         return;
     }
-    for (size_t p = 0; p < std::min(players_, pads.size()); ++p)
+    for (size_t p = 0; p < 2; ++p)
         if (pads[p] >= 0)
             views_[p].input.add_source(std::make_unique<JoystickSource>(ctx_.window.handle(), *bindings[p], pads[p]));
 }
