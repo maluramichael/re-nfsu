@@ -213,62 +213,15 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
         choose_lane(i, may ? key : 0, here.distance, here.lateral, look);
     } else {
         // While it races, an opponent may also stay between two lanes.
-        if (!running || done || (v.speed() < kLaneKeyMinSpeed && !c.stopping)) {
+        if (!running || done || (v.speed() < kLaneKeyMinSpeed && !c.stopping))
             choose_lane(i, 0, here.distance, here.lateral, look);
-        } else {
-            c.change_wait -= dt;
-            if (c.change_wait <= 0) {
-                const DragWay way = best_way(i);
-                c.lane = way.lane;
-                c.blocked = way.brake;
-                c.stopping = way.stop;
-                c.change_wait = kDecideEvery;
-            }
-        }
-        if (!running) {
-            const float e = (v.shift_up_rpm(0) + c.launch_rpm - v.rpm()) / 800.0f;
-            c.launch_gas = std::clamp(c.launch_gas + e * dt * 3.0f, 0.0f, 1.0f);
-            out.throttle = std::clamp(c.launch_gas + e, 0.0f, 1.0f);
-        } else {
-            out.throttle = kAiThrottle[settings_.pedal_limit_row];
-            // Own rule: full throttle at the launch of a quick race. With 0.93 and the clutch factor 0.4 small cars
-            // (GOLF, CIVIC) stall and stay stuck. The career has no clutch factor and does not need the rule.
-            if (!settings_.career && v.speed() < kLaunchSpeed) out.throttle = 1.0f;
-            if (v.engine_heat() >= kAiHeatLift) out.throttle = 0, v.stop_nitrous();
-            // Eigene Regel: im höchsten Gang knapp unter der Redline bleiben. Nach dem Gaswegnehmen bei 0.7 allein
-            // fällt die Drehzahl hier zu langsam, die Gegner verlören auf der Meile ihre Motoren.
-            if (v.gear() >= v.info().transmission.gear_count && v.rpm() >= v.info().engine.redline_rpm - kTopGearMargin)
-                out.throttle = 0, v.stop_nitrous();
-            if (c.blocked && v.forward_speed() > 15.0f) out.throttle = 0, out.brake = 1;  // eigene Regel: keine Lücke
-            if (c.stopping) out.throttle = 0, out.brake = v.forward_speed() > kStanding ? 1.0f : 0.0f, v.stop_nitrous();
-            c.nitro_wait += dt;
-            // Wie im Straßenrennen (race_simulation), im ersten Gang noch nicht.
-            if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
-                v.engine_heat() < kAiHeatLift && !c.blocked && !c.stopping &&
-                c.nitro_wait >= tuning_.nitro_wait(c.skill)) {
-                out.nitrous = true;
-                c.nitro_wait = 0;
-            }
-        }
+        else
+            decide_way(i, dt);
+        out = running ? race_pedals(i, dt) : launch_pedals(i, dt);
     }
-
-    // Lenkung auf die Spur.
-    const Vec3 target = route_.at(here.distance + look, c.lane).point;
-    const Vec3 pos = v.position();
-    const float error = wrap_angle(sim::atan2(target.y - pos.y, target.x - pos.x) - v.heading());
-    // Gierdämpfung gegen Ausschaukeln nach Stößen. Bei hohem Tempo liegt unter 1 Grad Radeinschlag nichts an
-    // (0x460970), kleine Korrekturen bekommen deshalb einen Sockel.
-    float steer = error / kFullSteerAngle - v.yaw_rate() * kYawDamping;
-    if (std::fabs(steer) > kSteerQuiet) {
-        const float base = kSteerBase * std::clamp((v.speed() - 20.0f) / 30.0f, 0.0f, 1.0f);
-        steer = std::copysign(base + (1.0f - base) * (std::min)(std::fabs(steer), 1.0f), steer);
-    } else {
-        steer = 0;
-    }
-    out.steer = std::clamp(steer, -1.0f, 1.0f);
-
+    out.steer = steer_to_lane(v, here.distance + look, c.lane);
     if (done) {
-        // Ausrollen. Bremse im Stand würde den Rückwärtsgang einlegen, dann hält die Handbremse.
+        // Roll out. The brake at a standstill would put in reverse, then the handbrake holds.
         const bool moving = v.forward_speed() > 3.0f;
         out.throttle = 0;
         out.brake = moving ? 1.0f : 0.0f;
@@ -283,6 +236,70 @@ VehicleControls DragRace::controls(size_t i, const VehicleControls& player, bool
         out.nitrous = false;
     }
     return out;
+}
+
+void DragRace::decide_way(size_t i, float dt) {
+    DragCar& c = cars_.at(i);
+    c.change_wait -= dt;
+    if (c.change_wait > 0) return;
+    const DragWay way = best_way(i);
+    c.lane = way.lane;
+    c.blocked = way.brake;
+    c.stopping = way.stop;
+    c.change_wait = kDecideEvery;
+}
+
+// Before the start: gas towards the launch rpm.
+VehicleControls DragRace::launch_pedals(size_t i, float dt) {
+    DragCar& c = cars_.at(i);
+    const Vehicle& v = *vehicles_[i];
+    VehicleControls out;
+    const float e = (v.shift_up_rpm(0) + c.launch_rpm - v.rpm()) / 800.0f;
+    c.launch_gas = std::clamp(c.launch_gas + e * dt * 3.0f, 0.0f, 1.0f);
+    out.throttle = std::clamp(c.launch_gas + e, 0.0f, 1.0f);
+    return out;
+}
+
+VehicleControls DragRace::race_pedals(size_t i, float dt) {
+    DragCar& c = cars_.at(i);
+    Vehicle& v = *vehicles_[i];
+    VehicleControls out;
+    out.throttle = kAiThrottle[settings_.pedal_limit_row];
+    // Own rule: full throttle at the launch of a quick race. With 0.93 and the clutch factor 0.4 small cars
+    // (GOLF, CIVIC) stall and stay stuck. The career has no clutch factor and does not need the rule.
+    if (!settings_.career && v.speed() < kLaunchSpeed) out.throttle = 1.0f;
+    if (v.engine_heat() >= kAiHeatLift) out.throttle = 0, v.stop_nitrous();
+    // Own rule: stay just below the redline in the top gear. Lifting off at 0.7 alone lets the rpm fall too slowly
+    // here, the opponents would lose their engines on the mile.
+    if (v.gear() >= v.info().transmission.gear_count && v.rpm() >= v.info().engine.redline_rpm - kTopGearMargin)
+        out.throttle = 0, v.stop_nitrous();
+    if (c.blocked && v.forward_speed() > 15.0f) out.throttle = 0, out.brake = 1;  // own rule: no gap
+    if (c.stopping) out.throttle = 0, out.brake = v.forward_speed() > kStanding ? 1.0f : 0.0f, v.stop_nitrous();
+    c.nitro_wait += dt;
+    // As in the street race (race_simulation), not yet in first gear.
+    if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
+        v.engine_heat() < kAiHeatLift && !c.blocked && !c.stopping && c.nitro_wait >= tuning_.nitro_wait(c.skill)) {
+        out.nitrous = true;
+        c.nitro_wait = 0;
+    }
+    return out;
+}
+
+// Steering onto the lane at distance on the route.
+float DragRace::steer_to_lane(const Vehicle& v, float distance, float lane) const {
+    const Vec3 target = route_.at(distance, lane).point;
+    const Vec3 pos = v.position();
+    const float error = wrap_angle(sim::atan2(target.y - pos.y, target.x - pos.x) - v.heading());
+    // Yaw damping against rocking after bumps. At high speed nothing happens below 1 degree of wheel angle
+    // (0x460970), so small corrections get a base.
+    float steer = error / kFullSteerAngle - v.yaw_rate() * kYawDamping;
+    if (std::fabs(steer) > kSteerQuiet) {
+        const float base = kSteerBase * std::clamp((v.speed() - 20.0f) / 30.0f, 0.0f, 1.0f);
+        steer = std::copysign(base + (1.0f - base) * (std::min)(std::fabs(steer), 1.0f), steer);
+    } else {
+        steer = 0;
+    }
+    return std::clamp(steer, -1.0f, 1.0f);
 }
 
 void DragRace::after_step(size_t i, bool racing) {

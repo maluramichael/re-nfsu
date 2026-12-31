@@ -109,6 +109,10 @@ private:
     LaneUser lane_user(size_t i) const;
     const std::vector<ObstacleForecast>* traffic_ = nullptr;
     void choose_lane(size_t i, int key, float distance, float lateral, float look);
+    void decide_way(size_t i, float dt);
+    VehicleControls launch_pedals(size_t i, float dt);
+    VehicleControls race_pedals(size_t i, float dt);
+    float steer_to_lane(const Vehicle& v, float distance, float lane) const;
     bool reachable(const Vehicle& v, float distance, float lateral) const;
 
     const Route& route_;
