@@ -89,6 +89,8 @@ private:
     void finish_event(const Career& career);
     Input race(const Scene& scene, float dt);
     Input pause(const Scene& scene);
+    // The button he wants in the menu after a race.
+    PostRaceAction after_race(const CareerRun& run) const;
     Input results(const Scene& scene);
 
     Settings settings_;
@@ -102,7 +104,8 @@ private:
     std::string failure_;
 
     uint32_t event_ = 0;  // laufendes Event, 0 = keins
-    int attempt_ = 0;     // Versuche an diesem Event
+    int attempt_ = 0;     // lost attempts at this race, the next one drives another way
+    int retries_ = 0;     // the same for the whole event
     uint32_t event_start_ = 0;
     bool stage_counted_ = false;
     bool restarting_ = false;  // über die Pause neu starten

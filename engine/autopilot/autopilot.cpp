@@ -19,7 +19,7 @@ constexpr float kEventHang = 3600.0f;  // s Spielzeit ohne Ergebnis eines Events
 constexpr float kRaceStall = 120.0f;   // s ohne Fortschritt im Rennen: neu starten
 constexpr float kRaceLimit = 900.0f;   // s Rennzeit
 constexpr float kPauseHang = 30.0f;
-constexpr int kMaxAttempts = 8;  // je Event, dann gilt es als nicht lösbar
+constexpr int kMaxAttempts = 8;  // je Rennen, dann gilt es als nicht lösbar
 
 const char* mode_name(const CareerEvent& e) {
     static const char* const kModes[] = {"Rundkurs", "Drag", "Sprint", "Drift", "Zeitfahrt", "Knockout"};
@@ -143,7 +143,7 @@ void Autopilot::finish_event(const Career& career) {
         if (e && e->kind != 8) ++next_number_;
     }
     log_line("Autopilot: Event %u (%s, %u Etappe(n)) %s nach %d Versuch(en), Bargeld %.0f, %d von %d", event_,
-             e ? mode_name(*e) : "?", e ? unsigned(e->stages.size()) : 0u, won ? "gewonnen" : "verloren", attempt_ + 1,
+             e ? mode_name(*e) : "?", e ? unsigned(e->stages.size()) : 0u, won ? "gewonnen" : "verloren", retries_ + 1,
              career.cash(), next_number_ - 1, total_events_);
     if (won) menu_.request_reload();
     event_ = 0;
@@ -211,6 +211,7 @@ Input Autopilot::pause(const Scene& scene) {
     if (const frontend::PackagePlayer* question = scene.pause->dialog()) {
         if (!frontend::answer_is_ok(*question)) return {MenuKey::Left};
         ++attempt_;
+        ++retries_;
         ++tally_.repeated;
         restarting_ = false;
         return {MenuKey::Accept};
@@ -221,41 +222,40 @@ Input Autopilot::pause(const Scene& scene) {
     return {on_restart ? MenuKey::Accept : MenuKey::Down};
 }
 
+// A lost race is driven again, also one of a tournament: the button is there after every stage.
+PostRaceAction Autopilot::after_race(const CareerRun& run) const {
+    const bool may_retry = attempt_ + 1 < kMaxAttempts;
+    if (!run.is_tournament())
+        return !run.player_won() && may_retry ? PostRaceAction::Restart : PostRaceAction::Continue;
+    const bool last = run.stage_index() + 1 >= run.stage_count();
+    const bool enough = last ? run.player_won() : career_stage_won(run, run.rows(run.stage_index()));
+    if (!enough && may_retry) return PostRaceAction::RestartRace;
+    // Ohne Zieleinlauf gibt es kein "Next Race".
+    return run.has_next_stage() ? PostRaceAction::NextRace : PostRaceAction::Continue;
+}
+
 Input Autopilot::results(const Scene& scene) {
     if (wait_ > 0) return {};
     wait_ = 0.5f;
     const frontend::ResultsFlow& flow = *scene.results;
     if (flow.page() != frontend::ResultsFlow::Page::Menu || !scene.run) return {MenuKey::Accept};
     const CareerRun& run = *scene.run;
-    const bool stage_won = run.stage_recorded() && career_stage_won(run, run.rows(run.stage_index()));
-    const bool may_retry = attempt_ + 1 < kMaxAttempts;
-    const bool last = run.stage_index() + 1 >= run.stage_count();
-    PostRaceAction wanted = PostRaceAction::Continue;
-    if (!run.is_tournament()) {
-        if (!stage_won && may_retry) wanted = PostRaceAction::Restart;
-    } else if (!last) {
-        // Ohne Zieleinlauf gibt es kein "Next Race".
-        wanted = run.has_next_stage() ? PostRaceAction::NextRace : PostRaceAction::RestartRace;
-    } else if (!run.player_won() && may_retry) {
-        wanted = PostRaceAction::RestartEvent;
-    }
+    const PostRaceAction wanted = after_race(run);
     int index = -1;
     for (size_t i = 0; i < flow.buttons().size(); ++i)
         if (flow.buttons()[i].action == wanted) index = int(i);
     if (index < 0) return {MenuKey::Accept};
     const int focus = flow.focused();
-    if (focus != index) return {focus < index ? MenuKey::Down : MenuKey::Up};
-    if (wanted == PostRaceAction::Restart || wanted == PostRaceAction::RestartRace ||
-        wanted == PostRaceAction::RestartEvent) {
+    if (focus != index) return {focus < index ? MenuKey::Up : MenuKey::Down};  // the first button is at the bottom
+    if (wanted == PostRaceAction::Restart || wanted == PostRaceAction::RestartRace) {
         ++attempt_;
+        ++retries_;
         ++tally_.repeated;
         log_line("Autopilot: Event %u verloren, Versuch %d", event_, attempt_ + 1);
     }
-    if (wanted == PostRaceAction::Continue) {
-        const bool won = run.player_won();
-        if (!won && run.is_tournament()) ++tally_.lost;  // Einzelrennen sind beim Zieleinlauf gezählt
-        if (!won && !may_retry) fail(scene, "Event nach " + std::to_string(kMaxAttempts) + " Versuchen nicht gewonnen");
-    }
+    if (wanted == PostRaceAction::NextRace) attempt_ = 0;
+    if (wanted == PostRaceAction::Continue && !run.player_won())
+        fail(scene, "Event nach " + std::to_string(kMaxAttempts) + " Versuchen nicht gewonnen");
     return {MenuKey::Accept};
 }
 
@@ -267,7 +267,7 @@ Input Autopilot::race(const Scene& scene, float dt) {
             const RacerStatus& me = scene.race->race().racer(0);
             if (const CareerRun* run = scene.run; run && run->stage_recorded()) {
                 const bool won = career_stage_won(*run, run->rows(run->stage_index()));
-                if (!won && !run->is_tournament()) ++tally_.lost;
+                if (!won) ++tally_.lost;
                 log_line("Autopilot: Event %u Etappe %d: %s, Platz %d, %.1f s%s", event_, run->stage_index() + 1,
                          won ? "vorn" : "nicht vorn", run->row(run->stage_index(), 0)->place, me.finish_time,
                          me.finished ? "" : " (nicht im Ziel)");
@@ -284,6 +284,7 @@ Input Autopilot::race(const Scene& scene, float dt) {
         event_ = id;
         event_start_ = id;
         attempt_ = 0;
+        retries_ = 0;
         ++tally_.events;
     }
     if (!driver_) {

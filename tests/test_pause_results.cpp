@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "assets/chunk.h"
+#include "autopilot/autopilot.h"
 #include "check.h"
 #include "config/settings.h"
 #include "core/file.h"
@@ -706,6 +707,59 @@ NFSU_TEST_DATA(results_tournament_pages) {
     last.update(accept(), 0.1f);
     exit = last.update(accept(), 0.1f);  // Fokus auf Button1 = Continue
     check(exit && *exit == ResultsExit::LeaveEvent, "letzte Etappe: Continue verlässt das Event");
+}
+
+namespace {
+
+// The keys of the autopilot from the first page to the end of the menu. Nothing: he does not get out.
+std::optional<ResultsExit> autopilot_answers(const RaceSimulation& sim, Screens& screens, CareerRun& run,
+                                             const LanguageTable& language, autopilot::Autopilot& pilot) {
+    ResultsFlow flow(screens.show(), sim, &run, {language});
+    autopilot::Scene scene;
+    scene.race = &sim;
+    scene.results = &flow;
+    scene.run = &run;
+    for (int i = 0; i < 40; ++i) {
+        const autopilot::Input in = pilot.update(scene, 0.6f);
+        ResultsKeys keys;
+        keys.up = in.key == MenuKey::Up;
+        keys.down = in.key == MenuKey::Down;
+        keys.accept = in.key == MenuKey::Accept;
+        if (const std::optional<ResultsExit> exit = flow.update(keys, 0.6f)) return exit;
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+// Without the over-car he lost a tournament for the first time and went up and down in the menu for an hour of game
+// time, the first button is at the bottom (NFS-6534).
+NFSU_TEST_DATA(autopilot_drives_lost_tournament_race_again) {
+    const LanguageTable language = english(game_dir);
+    RaceSetup setup;
+    setup.track_id = 1001;
+    setup.laps = 1;
+    setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
+    const RaceSimulation sim(game_dir, setup);
+    Screens screens(game_dir);
+    CareerRun run = tournament();
+    autopilot::Autopilot pilot{autopilot::Settings{}};
+    const std::vector<StageRow> player_last = {
+        {100, 1, true, 90.0}, {101, 2, true, 91.0}, {102, 3, true, 92.0}, {0, 4, true, 93.0}};
+    const auto answer = [&] {
+        const std::optional<ResultsExit> exit = autopilot_answers(sim, screens, run, language, pilot);
+        pilot.mode_changed();
+        return exit;
+    };
+    run.record_stage(player_last);
+    check(answer() == ResultsExit::RunStage && run.stage_index() == 0, "a lost race is driven again");
+    run.record_stage(player_first());
+    check(answer() == ResultsExit::RunStage && run.stage_index() == 1, "after a win comes the next race");
+    run.record_stage(player_last);
+    check(answer() == ResultsExit::RunStage && run.stage_index() == 1, "the last race too is driven again");
+    run.record_stage(player_first());
+    check(answer() == ResultsExit::LeaveEvent && run.player_won(), "then the tournament is won");
+    check(pilot.tally().repeated == 2 && !pilot.failed(), "two repeats");
 }
 
 namespace {
