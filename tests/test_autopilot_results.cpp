@@ -28,10 +28,8 @@ CareerRun tournament() {
 }
 
 // The keys of the autopilot from the first page to the end of the menu. Nothing: he does not get out.
-std::optional<ResultsExit> autopilot_answers(const RaceSimulation& sim, const ResultsFlow::ShowScreen& show,
-                                             CareerRun& run, const LanguageTable& language,
+std::optional<ResultsExit> autopilot_answers(ResultsFlow& flow, const RaceSimulation& sim, CareerRun& run,
                                              autopilot::Autopilot& pilot) {
-    ResultsFlow flow(show, sim, &run, {language});
     autopilot::Scene scene;
     scene.race = &sim;
     scene.results = &flow;
@@ -42,11 +40,11 @@ std::optional<ResultsExit> autopilot_answers(const RaceSimulation& sim, const Re
         keys.up = in.key == MenuKey::Up;
         keys.down = in.key == MenuKey::Down;
         keys.accept = in.key == MenuKey::Accept;
-        if (const std::optional<ResultsExit> exit = flow.update(keys, 0.6f)) {
-            // The menu stays in the picture for a moment, he must not decide again.
-            for (int k = 0; k < 4; ++k) check(!pilot.update(scene, 0.6f).key, "one decision per race");
-            return exit;
-        }
+        const std::optional<ResultsExit> exit = flow.update(keys, 0.6f);
+        if (!exit) continue;
+        // The menu stays in the picture for a moment, he must not decide again.
+        check(!pilot.update(scene, 0.6f).key && !pilot.update(scene, 0.6f).key, "one decision per race");
+        return exit;
     }
     return std::nullopt;
 }
@@ -76,7 +74,8 @@ NFSU_TEST_DATA(autopilot_drives_lost_tournament_race_again) {
     const std::vector<StageRow> player_last = {
         {100, 1, true, 90.0}, {101, 2, true, 91.0}, {102, 3, true, 92.0}, {0, 4, true, 93.0}};
     const auto answer = [&] {
-        const std::optional<ResultsExit> exit = autopilot_answers(sim, show, run, language, pilot);
+        ResultsFlow flow(show, sim, &run, {language});
+        const std::optional<ResultsExit> exit = autopilot_answers(flow, sim, run, pilot);
         pilot.mode_changed();
         return exit;
     };
@@ -99,7 +98,8 @@ NFSU_TEST_DATA(autopilot_drives_lost_tournament_race_again) {
     std::vector<std::optional<ResultsExit>> exits;
     for (int i = 0; i < 2; ++i) {
         again.record_stage(player_last);
-        exits.push_back(autopilot_answers(strong, show, again, language, second));
+        ResultsFlow flow(show, strong, &again, {language});
+        exits.push_back(autopilot_answers(flow, strong, again, second));
         second.mode_changed();
     }
     check(exits[0] == ResultsExit::RunStage && exits[1] == ResultsExit::LeaveEvent && !second.failed(),

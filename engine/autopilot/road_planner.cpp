@@ -44,10 +44,9 @@ constexpr float kReverseBelow = 10.0f;  // m/s, faster than a car rolls after a 
 
 }  // namespace
 
-RoadPlanner::RoadPlanner(const RaceSimulation& sim, int attempt) : sim_(sim) {
+RoadPlanner::RoadPlanner(const RaceSimulation& sim, int attempt) : sim_(sim), random_(0x1234567u + uint32_t(attempt)) {
     const Style style = kStyles[size_t(attempt) % (sizeof(kStyles) / sizeof(kStyles[0]))];
     tail_ = style.tail;
-    random_ = 0x1234567u + uint32_t(attempt);
     const Route& route = sim.race().route();
     const Vehicle& car = *sim.racer(0).vehicle;
     closed_ = route.closed();

@@ -126,6 +126,27 @@ void parts_for_one_event(Menu& m) {
           "all parts are back for the next one " + m.pilot.problem());
 }
 
+// Tournaments that ask for reputation stars.
+void parts_for_stars(Menu& m) {
+    // Turnier 14 verlangt einen Rufstern: er kauft Optikteile über CUSTOMIZE, VISUAL.
+    m.win_up_to(13);
+    m.start.reset();
+    check(autopilot::wanted_stars(m.career) == 1 && m.career.car_stars() < 1.0f, "Event 14 verlangt einen Stern");
+    m.flow.open_underground_menu();
+    check(m.run([&] { return m.start.has_value(); }, 1500) && m.start->event_id == 14,
+          "Optikteile im Menü gekauft, dann Event 14 " + m.pilot.problem());
+    check(m.career.car_stars() >= 1.0f && !autopilot::wanted_stars(m.career),
+          "Rufsterne " + std::to_string(m.career.car_stars()) + " mit Bargeld " + std::to_string(int(m.career.cash())));
+
+    // Turnier 30 verlangt zwei Sterne: dafür braucht er auch Felgen.
+    m.win_up_to(29);
+    m.start.reset();
+    m.flow.open_underground_menu();
+    const bool started = m.run([&] { return m.start.has_value(); }, 3000);
+    check(started && m.start->event_id == 30 && m.career.car_stars() >= 2.0f,
+          "zwei Sterne, dann Event 30 (" + std::to_string(m.career.car_stars()) + " Sterne) " + m.pilot.problem());
+}
+
 }  // namespace
 
 NFSU_TEST_DATA(autopilot_menus) {
@@ -166,23 +187,7 @@ NFSU_TEST_DATA(autopilot_menus) {
 
     parts_for_one_event(m);
 
-    // Turnier 14 verlangt einen Rufstern: er kauft Optikteile über CUSTOMIZE, VISUAL.
-    m.win_up_to(13);
-    m.start.reset();
-    check(autopilot::wanted_stars(m.career) == 1 && m.career.car_stars() < 1.0f, "Event 14 verlangt einen Stern");
-    m.flow.open_underground_menu();
-    check(m.run([&] { return m.start.has_value(); }, 1500) && m.start->event_id == 14,
-          "Optikteile im Menü gekauft, dann Event 14 " + m.pilot.problem());
-    check(m.career.car_stars() >= 1.0f && !autopilot::wanted_stars(m.career),
-          "Rufsterne " + std::to_string(m.career.car_stars()) + " mit Bargeld " + std::to_string(int(m.career.cash())));
-
-    // Turnier 30 verlangt zwei Sterne: dafür braucht er auch Felgen.
-    m.win_up_to(29);
-    m.start.reset();
-    m.flow.open_underground_menu();
-    const bool started = m.run([&] { return m.start.has_value(); }, 3000);
-    check(started && m.start->event_id == 30 && m.career.car_stars() >= 2.0f,
-          "zwei Sterne, dann Event 30 (" + std::to_string(m.career.car_stars()) + " Sterne) " + m.pilot.problem());
+    parts_for_stars(m);
 
     // Nach dem Finale: Glückwunsch, OPTIONS, CREDITS bis zur letzten Zeile.
     m.win_up_to(113);
