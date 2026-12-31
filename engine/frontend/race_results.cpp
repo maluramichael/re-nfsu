@@ -91,60 +91,78 @@ std::vector<ResultRow> split_drift_rows(const RaceSimulation& sim, const Languag
     return rows;
 }
 
-}  // namespace
+std::string entrant_name(const CareerRun* run, int id, const std::string& fallback) {
+    const CareerEntrant* e = run ? run->entrant(id) : nullptr;
+    return e ? e->name : fallback;
+}
 
-std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const ResultTexts& texts) {
-    const LanguageTable& language = texts.language;
-    const std::string& player = texts.player;
-    auto name_of = [&](int id, const std::string& fallback) {
-        const CareerEntrant* e = run ? run->entrant(id) : nullptr;
-        return e ? e->name : fallback;
-    };
-    auto car_of = [&](int id, const std::string& fallback) {
-        const CareerEntrant* e = run ? run->entrant(id) : nullptr;
-        return e ? e->car : fallback;
-    };
-    if (sim.drift() && sim.between_games()) return remote_drift_rows(sim, language, player);
+std::string entrant_car(const CareerRun* run, int id, const std::string& fallback) {
+    const CareerEntrant* e = run ? run->entrant(id) : nullptr;
+    return e ? e->car : fallback;
+}
+
+// Drift: the leaderboard of the scoring.
+std::vector<ResultRow> drift_rows(const RaceSimulation& sim, const DriftScoring& d, const CareerRun* run,
+                                  const std::string& player) {
     std::vector<ResultRow> rows;
-    const bool split = sim.humans() > 1;
-    if (sim.drift() && split) return split_drift_rows(sim, language);
-    if (const DriftScoring* d = sim.drift()) {
-        for (const DriftScore& s : d->leaderboard()) {
-            ResultRow r;
-            r.name = s.human ? player : name_of(s.id, s.name);
-            r.car = s.human ? sim.racer(0).car : car_of(s.id, s.name);
-            r.time = std::to_string(int(s.points));
-            if (s.human && d->best() > 0) r.best = "Best " + std::to_string(int(d->best()));
-            rows.push_back(std::move(r));
-        }
-        return rows;
+    for (const DriftScore& s : d.leaderboard()) {
+        ResultRow r;
+        r.name = s.human ? player : entrant_name(run, s.id, s.name);
+        r.car = s.human ? sim.racer(0).car : entrant_car(run, s.id, s.name);
+        r.time = std::to_string(int(s.points));
+        if (s.human && d.best() > 0) r.best = "Best " + std::to_string(int(d.best()));
+        rows.push_back(std::move(r));
     }
+    return rows;
+}
+
+// The time of a racer, or why there is none.
+std::string result_time(const RacerStatus& s, const LanguageTable& language, TimeStyle style) {
+    std::string time = s.finished ? format_race_time(race_ticks(s.finish_time), 0, style)  // 0x49a2d3
+                                  : no_time_text(language);
+    if (s.knocked_out) {  // 0x49d5b0, state 3: "Knocked Out" instead of the time
+        const std::u16string* text = language.find(0x5d82dba2);
+        time = text ? to_utf8(*text) : "Knocked Out";
+    }
+    if (s.retired) time = retired_text(s.retired, language);  // the reason instead of the time
+    return time;
+}
+
+// Every other race: the racers by place.
+std::vector<ResultRow> placed_rows(const RaceSimulation& sim, const CareerRun* run, const ResultTexts& texts) {
+    const bool split = sim.humans() > 1;
     const Race& race = sim.race();
     std::vector<size_t> order(sim.racer_count());
     std::iota(order.begin(), order.end(), size_t(0));
     std::stable_sort(order.begin(), order.end(),
                      [&](size_t a, size_t b) { return race.racer(a).position < race.racer(b).position; });
     const double winner = !order.empty() && race.racer(order[0]).finished ? race.racer(order[0]).finish_time : 0;
+    std::vector<ResultRow> rows;
     for (size_t place = 0; place < order.size(); ++place) {
         const size_t k = order[place];
         const RacerStatus& s = race.racer(k);
         const int id = k == 0 ? 0 : 100 + int(k) - 1;
         ResultRow r;
-        r.name = split ? split_player_name(language, k) : k == 0 ? player : name_of(id, racer_name(sim.racer(k)));
+        r.name = split    ? split_player_name(texts.language, k)
+                 : k == 0 ? texts.player
+                          : entrant_name(run, id, racer_name(sim.racer(k)));
         r.car = sim.racer(k).car;
-        r.time = s.finished ? format_race_time(race_ticks(s.finish_time), 0, texts.time_style)  // 0x49a2d3
-                            : no_time_text(language);
+        r.time = result_time(s, texts.language, texts.time_style);
         if (s.finished && !s.knocked_out && !s.retired && place > 0 && winner > 0)
-            r.lead = gap_text(s.finish_time, winner, texts.time_style);  // 0x49a327
-        if (s.knocked_out) {  // 0x49d5b0, Zustand 3: "Knocked Out" statt der Zeit
-            const std::u16string* text = language.find(0x5d82dba2);
-            r.time = text ? to_utf8(*text) : "Knocked Out";
-        }
-        if (s.retired) r.time = retired_text(s.retired, language);                                   // Grund statt Zeit
+            r.lead = gap_text(s.finish_time, winner, texts.time_style);                              // 0x49a327
         if (s.best_lap > 0) r.best = format_race_time(race_ticks(s.best_lap), 0, texts.time_style);  // 0x49a174
         rows.push_back(std::move(r));
     }
     return rows;
+}
+
+}  // namespace
+
+std::vector<ResultRow> race_result_rows(const RaceSimulation& sim, const CareerRun* run, const ResultTexts& texts) {
+    if (sim.drift() && sim.between_games()) return remote_drift_rows(sim, texts.language, texts.player);
+    if (sim.drift() && sim.humans() > 1) return split_drift_rows(sim, texts.language);
+    if (const DriftScoring* d = sim.drift()) return drift_rows(sim, *d, run, texts.player);
+    return placed_rows(sim, run, texts);
 }
 
 DragStats race_drag_stats(const RaceSimulation& sim, const CareerRun* run, size_t racer, const ResultTexts& texts) {
@@ -361,55 +379,14 @@ std::optional<ResultsExit> ResultsFlow::update(const ResultsKeys& keys, float dt
     if (question_) return answer(keys);
     shown_for_ += dt;
     const bool pilot = auto_advance_ > 0 && shown_for_ > auto_advance_;
-    if (page_ == Page::Style) {
-        // Posten laufen nacheinander ein, je so lange wie ihr Blinken (Skript "Flashy", vermutet 0,6 s); eine Taste
-        // springt ans Ende (0x49f7a0), die nächste blättert weiter.
-        const size_t n = style_.rows.size();
-        const bool key = keys.accept || keys.back;
-        if (style_shown_ < n) {
-            style_clock_ += dt;
-            const size_t next = key ? n : (std::min)(n, size_t(style_clock_ / 0.6f));
-            if (next != style_shown_) {
-                style_shown_ = next;
-                shown_for_ = 0;
-                fill_style_animator(*screen_, style_, style_shown_, texts_.player);
-            }
-            return std::nullopt;
-        }
-        if (!key && !pilot) return std::nullopt;
-        if (style_.unlocked.empty()) return leave();
-        show_reward(0);
-        return std::nullopt;
-    }
+    if (page_ == Page::Style) return update_style_page(keys, dt, pilot);
     if (page_ == Page::Reward) {
         if (!keys.accept && !keys.back && !pilot) return std::nullopt;
         if (reward_ + 1 >= style_.unlocked.size()) return leave();
         show_reward(reward_ + 1);
         return std::nullopt;
     }
-    if (page_ != Page::Menu) {
-        if (page_ == Page::DragStats) {
-            const size_t n = sim_.racer_count();
-            if (keys.left) show_drag_stats((stats_racer_ + n - 1) % n);
-            if (keys.right) show_drag_stats((stats_racer_ + 1) % n);
-        }
-        if (!keys.accept && !keys.back && !pilot) return std::nullopt;
-        if (page_ == Page::Results && sim_.drag()) {
-            show_drag_stats(0);
-            return std::nullopt;
-        }
-        if (page_ == Page::Results && reputation_) {
-            show_reputation();
-            return std::nullopt;
-        }
-        if (run_ && page_ != Page::Standings && run_->is_tournament())
-            show_standings();
-        else if (style_.sum() != 0)
-            show_style();
-        else
-            return leave();
-        return std::nullopt;
-    }
+    if (page_ != Page::Menu) return update_result_page(keys, pilot);
     if (keys.up) screen_->move_focus(0, -1);
     if (keys.down) screen_->move_focus(0, 1);
     if (!keys.accept && !pilot) return std::nullopt;
@@ -417,6 +394,52 @@ std::optional<ResultsExit> ResultsFlow::update(const ResultsKeys& keys, float dt
     if (i < 0 || size_t(i) >= buttons_.size()) return std::nullopt;
     shown_for_ = 0;
     return choose(buttons_[size_t(i)].action);
+}
+
+// The rows come in one after the other, each as long as its flashing (script "Flashy", 0.6 s is a guess); a key jumps
+// to the end (0x49f7a0), the next one turns the page.
+std::optional<ResultsExit> ResultsFlow::update_style_page(const ResultsKeys& keys, float dt, bool pilot) {
+    const size_t n = style_.rows.size();
+    const bool key = keys.accept || keys.back;
+    if (style_shown_ < n) {
+        style_clock_ += dt;
+        const size_t next = key ? n : (std::min)(n, size_t(style_clock_ / 0.6f));
+        if (next != style_shown_) {
+            style_shown_ = next;
+            shown_for_ = 0;
+            fill_style_animator(*screen_, style_, style_shown_, texts_.player);
+        }
+        return std::nullopt;
+    }
+    if (!key && !pilot) return std::nullopt;
+    if (style_.unlocked.empty()) return leave();
+    show_reward(0);
+    return std::nullopt;
+}
+
+// Results, the statistics of a drag race, reputation and standings: on to the next page or to the menu.
+std::optional<ResultsExit> ResultsFlow::update_result_page(const ResultsKeys& keys, bool pilot) {
+    if (page_ == Page::DragStats) {
+        const size_t n = sim_.racer_count();
+        if (keys.left) show_drag_stats((stats_racer_ + n - 1) % n);
+        if (keys.right) show_drag_stats((stats_racer_ + 1) % n);
+    }
+    if (!keys.accept && !keys.back && !pilot) return std::nullopt;
+    if (page_ == Page::Results && sim_.drag()) {
+        show_drag_stats(0);
+        return std::nullopt;
+    }
+    if (page_ == Page::Results && reputation_) {
+        show_reputation();
+        return std::nullopt;
+    }
+    if (run_ && page_ != Page::Standings && run_->is_tournament())
+        show_standings();
+    else if (style_.sum() != 0)
+        show_style();
+    else
+        return leave();
+    return std::nullopt;
 }
 
 }  // namespace nfsu::frontend

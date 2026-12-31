@@ -97,6 +97,8 @@ private:
     void open_screen(const std::string& package);
     void make_bar();
     std::optional<ResultsExit> answer(const ResultsKeys& keys);
+    std::optional<ResultsExit> update_style_page(const ResultsKeys& keys, float dt, bool pilot);
+    std::optional<ResultsExit> update_result_page(const ResultsKeys& keys, bool pilot);
     void show_results();
     void fill_results();
     void show_drag_stats(size_t racer);
