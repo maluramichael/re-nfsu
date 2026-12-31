@@ -175,6 +175,7 @@ private:
     std::optional<MenuKey> point_list(const MenuMouse& mouse, PackagePlayer& player, const LanguageTable& language);
     std::optional<MenuKey> point_controls(const MenuMouse& mouse, PackagePlayer& player);
     std::optional<Screen> press_selector(MenuKey key, PackagePlayer& player);
+    std::optional<Screen> accept_row(const Row& row);
     std::optional<Screen> press_list(MenuKey key, PackagePlayer& player, const LanguageTable& language);
     SongList& trax_list();
     void keep_own_song();
@@ -183,6 +184,8 @@ private:
     void setup_graphics(PackagePlayer& player);
     void show_graphics(PackagePlayer& player);
     std::optional<Screen> press_graphics(MenuKey key, PackagePlayer& player);
+    void step_details(int step);
+    void step_resolution(int step);
     std::optional<MenuKey> point_graphics(const MenuMouse& mouse, PackagePlayer& player);
     void setup_customize(PackagePlayer& player);
     void show_customize(PackagePlayer& player);

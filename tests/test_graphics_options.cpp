@@ -153,46 +153,9 @@ NFSU_TEST(graphics_wiring_live_levels) {
           "effect options follow every live switch");
 }
 
-NFSU_TEST_DATA(graphics_screens_flow) {
-    using Screen = FrontEndFlow::Screen;
-    FrontEndFlow flow = FrontEndFlow::load(game_dir);
-    Settings settings;
-    settings.display.width = 1024;
-    settings.display.height = 768;
-    flow.set_settings(&settings);
-    flow.update(3000);
+namespace {
 
-    press(flow, MenuKey::Down, 3);
-    press(flow, MenuKey::Accept);
-    press(flow, MenuKey::Down, 4);
-    press(flow, MenuKey::Accept);
-    press(flow, MenuKey::Down, 3);
-    press(flow, MenuKey::Accept);
-    check(flow.screen() == Screen::OptionsGraphics && flow.player().package().name == "PC_graphics.fng",
-          "Configure Graphics Card: PC_graphics.fng");
-    check(focused(flow) == "ResolutionOption" && shown(flow, "ResolutionOption_text"), "top row is Resolution");
-    check(
-        shown(flow, "CardetailOption_text") && shown(flow, "CardetailSlider_1_1") && shown(flow, "CardetailSlider_1_3"),
-        "Details has the three blocks of the original");
-    check(shown(flow, "Res_03") && text_of(flow, "Res_03") == "1024 x 768", "1024 x 768 in Res_03");
-    check(!shown(flow, "Res_01") && !shown(flow, "Res_05"), "other resolution texts are hidden");
-
-    // Details: three positions, as Screen_PC_Graphics (value - 1 -> GraphicsQuality_Set).
-    press(flow, MenuKey::Down);
-    check(focused(flow) == "CardetailOption", "Details focused");
-    press(flow, MenuKey::Left);
-    check(settings.graphics == graphics_preset(1) && shown(flow, "CardetailSlider_1_2") &&
-              !shown(flow, "CardetailSlider_1_3"),
-          "left from high: medium (two blocks)");
-    press(flow, MenuKey::Right);
-    check(settings.graphics == graphics_preset(2) && shown(flow, "CardetailSlider_1_3"), "right: high again");
-    check(flow.take_option_changes().save, "graphics change is saved");
-    press(flow, MenuKey::Up);
-    press(flow, MenuKey::Right);
-    check(settings.display.width == 1280 && settings.display.height == 960 && text_of(flow, "Res_04") == "1280 x 960",
-          "next resolution");
-    check(flow.take_option_changes().save, "resolution is saved");
-
+void default_settings_ask(FrontEndFlow& flow, const Settings& settings) {
     // Default Settings asks first and resets on OK, Cancel keeps the current values.
     press(flow, MenuKey::Up);  // Resolution wraps to Default Settings
     check(focused(flow) == "DefaultSetting", "Default Settings focused");
@@ -206,6 +169,10 @@ NFSU_TEST_DATA(graphics_screens_flow) {
     press(flow, MenuKey::Accept);
     check(!flow.dialog() && settings.graphics == GraphicsSettings{} && shown(flow, "CardetailSlider_1_3"),
           "Default Settings reset");
+}
+
+void customize_car_rows(FrontEndFlow& flow, const Settings& settings) {
+    using Screen = FrontEndFlow::Screen;
     // Customize Display Settings on PC_customize_graphics.fng.
     press(flow, MenuKey::Up);
     check(focused(flow) == "Customize", "Customize focused");
@@ -247,6 +214,9 @@ NFSU_TEST_DATA(graphics_screens_flow) {
     check(settings.graphics.car_shadow == 2 && shown(flow, "car_shadow_Slider_1_1") &&
               shown(flow, "car_shadow_Slider_1_2"),
           "Car Shadow wraps back to two blocks");
+}
+
+void customize_world_rows(FrontEndFlow& flow, const Settings& settings) {
     // Road Reflection Detail (row 7): two blocks.
     press(flow, MenuKey::Down, 5);
     check(focused(flow) == "reflect_frequency_option", "Road Reflection Detail focused");
@@ -262,6 +232,53 @@ NFSU_TEST_DATA(graphics_screens_flow) {
               !shown(flow, "WorldGeometrySlider_1_3"),
           "World Detail medium");
     check(flow.take_option_changes().save, "custom change is saved");
+}
+
+}  // namespace
+
+NFSU_TEST_DATA(graphics_screens_flow) {
+    using Screen = FrontEndFlow::Screen;
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    Settings settings;
+    settings.display.width = 1024;
+    settings.display.height = 768;
+    flow.set_settings(&settings);
+    flow.update(3000);
+
+    press(flow, MenuKey::Down, 3);
+    press(flow, MenuKey::Accept);
+    press(flow, MenuKey::Down, 4);
+    press(flow, MenuKey::Accept);
+    press(flow, MenuKey::Down, 3);
+    press(flow, MenuKey::Accept);
+    check(flow.screen() == Screen::OptionsGraphics && flow.player().package().name == "PC_graphics.fng",
+          "Configure Graphics Card: PC_graphics.fng");
+    check(focused(flow) == "ResolutionOption" && shown(flow, "ResolutionOption_text"), "top row is Resolution");
+    check(
+        shown(flow, "CardetailOption_text") && shown(flow, "CardetailSlider_1_1") && shown(flow, "CardetailSlider_1_3"),
+        "Details has the three blocks of the original");
+    check(shown(flow, "Res_03") && text_of(flow, "Res_03") == "1024 x 768", "1024 x 768 in Res_03");
+    check(!shown(flow, "Res_01") && !shown(flow, "Res_05"), "other resolution texts are hidden");
+
+    // Details: three positions, as Screen_PC_Graphics (value - 1 -> GraphicsQuality_Set).
+    press(flow, MenuKey::Down);
+    check(focused(flow) == "CardetailOption", "Details focused");
+    press(flow, MenuKey::Left);
+    check(settings.graphics == graphics_preset(1) && shown(flow, "CardetailSlider_1_2") &&
+              !shown(flow, "CardetailSlider_1_3"),
+          "left from high: medium (two blocks)");
+    press(flow, MenuKey::Right);
+    check(settings.graphics == graphics_preset(2) && shown(flow, "CardetailSlider_1_3"), "right: high again");
+    check(flow.take_option_changes().save, "graphics change is saved");
+    press(flow, MenuKey::Up);
+    press(flow, MenuKey::Right);
+    check(settings.display.width == 1280 && settings.display.height == 960 && text_of(flow, "Res_04") == "1280 x 960",
+          "next resolution");
+    check(flow.take_option_changes().save, "resolution is saved");
+
+    default_settings_ask(flow, settings);
+    customize_car_rows(flow, settings);
+    customize_world_rows(flow, settings);
     press(flow, MenuKey::Back);
     check(flow.screen() == Screen::OptionsGraphics && focused(flow) == "Customize", "back on Customize");
     press(flow, MenuKey::Back);

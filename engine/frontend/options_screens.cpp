@@ -485,8 +485,8 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
             const render::BuiltBackends backends = render::built_backends();
             if (backends.count <= 1) {
                 const render::Backend only = backends.count == 1 ? backends.data[0] : render::default_backend();
-                Row renderer = own("Renderer*:", widen(render::backend_label(only)), Setting::None);
-                r.push_back(renderer);  // disabled row with its value still visible
+                // disabled row with its value still visible
+                r.push_back(own("Renderer*:", widen(render::backend_label(only)), Setting::None));
             } else {
                 r.push_back(own("Renderer*:", widen(render::backend_label(render::effective_backend(d.renderer))),
                                 Setting::Renderer));
@@ -711,6 +711,47 @@ void OptionsScreens::focus_row(PackagePlayer& player, int row) {
     light(row + 1, message::Highlight);
 }
 
+std::optional<Screen> OptionsScreens::accept_row(const Row& row) {
+    if (!row.available()) {
+        if (row.setting != Setting::None) dialog_ = kFeatureDisabledText;
+        return std::nullopt;
+    }
+    if (row.setting == Setting::ControllerSetup || row.setting == Setting::SecondControllerSetup) {
+        second_player_ = row.setting == Setting::SecondControllerSetup;
+        row_ = 0, column_ = 0, joypad_ = false;
+        return Screen::OptionsControls;
+    }
+    if (row.setting == Setting::SetupHud) {
+        return Screen::OptionsHud;
+    }
+    if (row.setting == Setting::ConfigureGraphics) {
+        if (race_) {
+            customize_back_ = Screen::OptionsList;
+            customize_back_row_ = row_;
+            customize_back_category_ = category_;
+            customize_row_ = 0;
+            return Screen::OptionsGraphicsCustomize;
+        }
+        graphics_back_ = Screen::OptionsList;
+        graphics_back_row_ = row_;
+        graphics_back_category_ = category_;
+        graphics_row_ = 0;
+        return Screen::OptionsGraphics;
+    }
+    if (row.setting == Setting::ConfigureWindow) {
+        category_ = OptionsCategory::Graphics;
+        row_ = 0;
+        return Screen::OptionsList;
+    }
+    if (row.setting == Setting::SaveGame || row.setting == Setting::LoadGame) {
+        return Screen::LoadSave;  // saving: the first row, save_chosen()
+    }
+    if (row.setting == Setting::Trailer) {
+        trailer_ = kTrailers[trailers_[size_t(row_)]].file;
+    }
+    return std::nullopt;
+}
+
 std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& player, const LanguageTable& language) {
     const std::vector<Row> list = rows(language);
     if (list.empty()) return std::nullopt;
@@ -731,37 +772,7 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
             show_list(player, language);
             break;
         case MenuKey::Accept:
-            if (!row.available()) {
-                if (row.setting != Setting::None) dialog_ = kFeatureDisabledText;
-            } else if (row.setting == Setting::ControllerSetup || row.setting == Setting::SecondControllerSetup) {
-                second_player_ = row.setting == Setting::SecondControllerSetup;
-                row_ = 0, column_ = 0, joypad_ = false;
-                return Screen::OptionsControls;
-            } else if (row.setting == Setting::SetupHud) {
-                return Screen::OptionsHud;
-            } else if (row.setting == Setting::ConfigureGraphics) {
-                if (race_) {
-                    customize_back_ = Screen::OptionsList;
-                    customize_back_row_ = row_;
-                    customize_back_category_ = category_;
-                    customize_row_ = 0;
-                    return Screen::OptionsGraphicsCustomize;
-                }
-                graphics_back_ = Screen::OptionsList;
-                graphics_back_row_ = row_;
-                graphics_back_category_ = category_;
-                graphics_row_ = 0;
-                return Screen::OptionsGraphics;
-            } else if (row.setting == Setting::ConfigureWindow) {
-                category_ = OptionsCategory::Graphics;
-                row_ = 0;
-                return Screen::OptionsList;
-            } else if (row.setting == Setting::SaveGame || row.setting == Setting::LoadGame) {
-                return Screen::LoadSave;  // saving: the first row, save_chosen()
-            } else if (row.setting == Setting::Trailer) {
-                trailer_ = kTrailers[trailers_[size_t(row_)]].file;
-            }
-            break;
+            return accept_row(row);
         case MenuKey::Back:
             changes_.save = true;
             if (category_ == OptionsCategory::Graphics) {

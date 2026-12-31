@@ -122,22 +122,26 @@ bool is_on_off(const std::string& key) {
     return key.compare(0, 4, "hud_") == 0;
 }
 
+const char* flag_text(bool on) {
+    return on ? "1" : "0";
+}
+
 std::string read_value(const Settings& s, const std::string& key) {
     const DisplaySettings& d = s.display;
     if (key == "window") return window_mode_name(d.mode);
     if (key == "fullscreen") return window_mode_name(d.fullscreen);
-    if (key == "integer") return d.integer_scale ? "1" : "0";
+    if (key == "integer") return flag_text(d.integer_scale);
     if (key == "borders") return d.blur_borders ? "blur" : "black";
-    if (key == "vsync") return d.vsync ? "1" : "0";
-    if (key == "skip_intro") return s.skip_intro ? "1" : "0";
+    if (key == "vsync") return flag_text(d.vsync);
+    if (key == "skip_intro") return flag_text(s.skip_intro);
     if (key == re::perf::kLevelKey) return re::perf::kLevelNames[int(s.performance_display)];
     if (key == re::perf::kCornerKey) return re::perf::kCornerNames[int(s.performance_corner)];
     if (key == "traffic") return s.traffic ? "original" : "off";
     if (key == "street_props") return street_props_name(s.street_props);
-    if (key == "start_scene") return s.start_scene ? "1" : "0";
+    if (key == "start_scene") return flag_text(s.start_scene);
     if (is_binding_key(key)) return key_name(binding_key(s.options, key, 0));
     std::string v = option_value(s.options, key);
-    if (is_on_off(key)) return v == "on" ? "1" : "0";
+    if (is_on_off(key)) return flag_text(v == "on");
     return v;
 }
 

@@ -35,17 +35,6 @@ constexpr const char* backend_label(Backend backend) {
     return "";
 }
 
-// True when the backend's sources were compiled into this game (engine/CMakeLists.txt sets NFSU_RENDER_*).
-constexpr bool backend_built(Backend backend) {
-#ifdef NFSU_RENDER_D3D9
-    if (backend == Backend::Direct3D9) return true;
-#endif
-#ifdef NFSU_RENDER_OPENGL
-    if (backend == Backend::OpenGl) return true;
-#endif
-    return false;
-}
-
 struct BuiltBackends {
     std::array<Backend, 2> data{};
     size_t count = 0;
@@ -63,6 +52,14 @@ constexpr BuiltBackends built_backends() {
     out.data[out.count++] = Backend::OpenGl;
 #endif
     return out;
+}
+
+// True when the backend's sources were compiled into this game (engine/CMakeLists.txt sets NFSU_RENDER_*).
+constexpr bool backend_built(Backend backend) {
+    const BuiltBackends built = built_backends();
+    for (size_t i = 0; i < built.count; ++i)
+        if (built.data[i] == backend) return true;
+    return false;
 }
 
 // What Automatic resolves to in this build (Direct3D 9 if built in, else OpenGL).

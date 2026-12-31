@@ -37,7 +37,37 @@ void press(PauseMenu& menu, MenuKey key, int times = 1) {
     }
 }
 
-static void display_rows(PauseMenu& menu, const Settings& settings) {
+// The row Renderer* of the Window Settings, focused.
+void renderer_row(PauseMenu& menu, const Settings& settings) {
+    const render::BuiltBackends built = render::built_backends();
+    const render::Backend renderer_before = settings.display.renderer;
+    const render::Backend active_renderer = render::effective_backend(renderer_before);
+    check(text_of(menu.player(), "OptionNametext_5") == "Renderer*:" &&
+              text_of(menu.player(), "OptionData_5") == render::backend_label(active_renderer),
+          "Window Settings: Renderer* row");
+    if (built.count <= 1) {
+        press(menu, MenuKey::Right);
+        check(!menu.dialog() && settings.display.renderer == renderer_before && !menu.take_changes().save,
+              "single renderer row is disabled");
+    } else {
+        const render::Backend next = built.data[0] == active_renderer ? built.data[1] : built.data[0];
+        press(menu, MenuKey::Right);
+        check(menu.dialog() && focused(*menu.dialog()) == "button2" && settings.display.renderer == renderer_before &&
+                  text_of(*menu.dialog(), "message_blurb").find("restart") != std::string::npos,
+              "renderer change asks with the quit dialog");
+        press(menu, MenuKey::Accept);
+        check(!menu.dialog() && settings.display.renderer == renderer_before && !menu.take_changes().save,
+              "Cancel keeps the renderer");
+        press(menu, MenuKey::Right);
+        press(menu, MenuKey::Left);
+        press(menu, MenuKey::Accept);
+        const OptionsChanges confirmed = menu.take_changes();
+        check(!menu.dialog() && settings.display.renderer == next && confirmed.save && confirmed.display,
+              "confirmed renderer change is saved");
+    }
+}
+
+void display_rows(PauseMenu& menu, const Settings& settings) {
     // DISPLAY: Gauges, Customize (PC_customize_graphics.fng), Window Settings, Track Map Modes.
     press(menu, MenuKey::Accept);
     menu.take_effects();
@@ -72,32 +102,7 @@ static void display_rows(PauseMenu& menu, const Settings& settings) {
     const OptionsChanges vsync_changes = menu.take_changes();
     check(!settings.display.vsync && vsync_changes.live_display && !vsync_changes.display, "VSync off at once");
     press(menu, MenuKey::Down);
-    const render::BuiltBackends built = render::built_backends();
-    const render::Backend renderer_before = settings.display.renderer;
-    const render::Backend active_renderer = render::effective_backend(renderer_before);
-    check(text_of(menu.player(), "OptionNametext_5") == "Renderer*:" &&
-              text_of(menu.player(), "OptionData_5") == render::backend_label(active_renderer),
-          "Window Settings: Renderer* row");
-    if (built.count <= 1) {
-        press(menu, MenuKey::Right);
-        check(!menu.dialog() && settings.display.renderer == renderer_before && !menu.take_changes().save,
-              "single renderer row is disabled");
-    } else {
-        const render::Backend next = built.data[0] == active_renderer ? built.data[1] : built.data[0];
-        press(menu, MenuKey::Right);
-        check(menu.dialog() && focused(*menu.dialog()) == "button2" && settings.display.renderer == renderer_before &&
-                  text_of(*menu.dialog(), "message_blurb").find("restart") != std::string::npos,
-              "renderer change asks with the quit dialog");
-        press(menu, MenuKey::Accept);
-        check(!menu.dialog() && settings.display.renderer == renderer_before && !menu.take_changes().save,
-              "Cancel keeps the renderer");
-        press(menu, MenuKey::Right);
-        press(menu, MenuKey::Left);
-        press(menu, MenuKey::Accept);
-        const OptionsChanges confirmed = menu.take_changes();
-        check(!menu.dialog() && settings.display.renderer == next && confirmed.save && confirmed.display,
-              "confirmed renderer change is saved");
-    }
+    renderer_row(menu, settings);
     press(menu, MenuKey::Back);
     check(menu.take_changes().display && focused(menu.player()) == "OptionName_3", "back on Window Settings");
     press(menu, MenuKey::Down);

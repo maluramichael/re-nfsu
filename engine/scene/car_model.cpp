@@ -1067,13 +1067,13 @@ void CarModel::draw_shadow(GfxDevice* device, const TextureCache& textures, cons
         for (const Vec3& p : outer) ramp.push_back({p.x, p.y, p.z, ramp_color, 1.0f, 0.0f});
         for (size_t i = 0; i < hn; ++i) {
             const uint16_t a = uint16_t(1 + i), b = uint16_t(1 + (i + 1) % hn);
-            for (uint16_t q : {uint16_t(0), a, b}) ramp_idx.push_back(q);
+            for (const uint16_t q : {uint16_t(0), a, b}) ramp_idx.push_back(q);
         }
         for (size_t i = 0; i < hn; ++i) {
             const size_t j = (i + 1) % hn;
             const uint16_t in0 = uint16_t(hull_base + i), in1 = uint16_t(hull_base + j);
             const uint16_t out0 = uint16_t(outer_base + i), out1 = uint16_t(outer_base + j);
-            for (uint16_t q : {in0, in1, out0, in1, out1, out0}) ramp_idx.push_back(q);
+            for (const uint16_t q : {in0, in1, out0, in1, out1, out0}) ramp_idx.push_back(q);
         }
     }
 

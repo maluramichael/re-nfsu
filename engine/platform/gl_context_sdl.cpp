@@ -50,7 +50,7 @@ GlContextInfo current_gl_context() {
 }
 
 void* gl_proc_address(const char* name) {
-    return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
+    return SDL_GL_GetProcAddress(name);
 }
 
 void gl_set_swap_interval(bool enabled) {

@@ -206,7 +206,7 @@ NFSU_TEST(renderer_startup_report) {
     nfsu::set_background_mode();
     const BuiltBackends built = built_backends();
     const nfsu::Window window("nfsu renderer startup", 64, 64, kHidden);
-    DeviceDesc desc{window.handle(), window.width(), window.height(), Backend::Auto};
+    const DeviceDesc desc{window.handle(), window.width(), window.height(), Backend::Auto};
     DeviceStartup report;
     const std::unique_ptr<Device> device = create_device(desc, &report);
     check(report.requested == Backend::Auto && report.preferred == default_backend() &&

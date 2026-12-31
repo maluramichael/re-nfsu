@@ -57,8 +57,7 @@ public:
     const PackagePlayer& player() const { return *player_; }
     // Package below the screen or nullptr (mark 1 in the registry 0x6f94d8, Caliko06 gameflow.md section 4).
     const PackagePlayer* background() const { return background_.get(); }
-    // Second one above it (the bar of the garage) or nullptr.
-    const PackagePlayer* middle() const { return middle_.get(); }
+    const PackagePlayer* middle() const { return middle_.get(); }  // above it (the bar of the garage) or nullptr
     // Bar with BACK, NEXT and QUIT (menu_bar.h) or nullptr.
     const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
     // Window over the screen or nullptr: a message (Accept and Back close it) or a question (Left and Right choose).
@@ -219,6 +218,7 @@ private:
     void cue_key(UiSound key);                                          // the sound of a key on the open screen
     void open_question(Question question, const std::u16string& text);  // OK and Cancel, the cursor on Cancel
     void press_dialog(MenuKey key);
+    void confirm(Question question);
     void press_profile(MenuKey key);
     void press_splash(MenuKey key);
     bool song_waits() const { return screen_ == Screen::Splash && splash_.locked(); }  // the popup, not the music

@@ -143,7 +143,7 @@ struct RowBinding {
     void (*set)(GraphicsSettings&, int);
 };
 
-const RowBinding kBindings[] = {
+constexpr RowBinding kBindings[] = {
     {"car_env_option",
      "Carenvmap",
      nullptr,
@@ -304,6 +304,13 @@ const RowBinding kBindings[] = {
 
 constexpr int kBindingCount = int(sizeof(kBindings) / sizeof(kBindings[0]));
 
+// Left and Right step and wrap around, Accept goes up and starts again at the lowest value.
+int stepped(const RowBinding& row, int value, MenuKey key) {
+    value += key == MenuKey::Left ? -1 : 1;
+    if (value < row.min) return row.max;
+    return value > row.max ? row.min : value;
+}
+
 }  // namespace
 
 void OptionsScreens::show_graphics(PackagePlayer& player) {
@@ -357,27 +364,34 @@ std::optional<Screen> OptionsScreens::press_graphics(MenuKey key, PackagePlayer&
         }
         return std::nullopt;
     }
-    if (graphics_row_ == kDetailsRow && (key == MenuKey::Left || key == MenuKey::Right)) {
-        const int step = key == MenuKey::Left ? -1 : 1;
-        int value = detail_value(settings().graphics);
-        if (value < 1 || value > 3)
-            value = step > 0 ? 1 : 3;
-        else
-            value = ((value - 1 + step + 3) % 3) + 1;
-        settings().graphics = graphics_preset(value - 1);
-        changes_.save = true;
-        show_graphics(player);
-    } else if (graphics_row_ == kResolutionRow && (key == MenuKey::Left || key == MenuKey::Right)) {
-        const int step = key == MenuKey::Left ? -1 : 1;
-        int i = resolution_index(settings().display);
-        if (i < 0) i = step > 0 ? kDisplaySizeCount - 1 : 0;
-        i = ((i + step) % kDisplaySizeCount + kDisplaySizeCount) % kDisplaySizeCount;
-        settings().display.width = kDisplaySizes[i][0];
-        settings().display.height = kDisplaySizes[i][1];
-        changes_.save = true;
-        show_graphics(player);
-    }
+    if (key != MenuKey::Left && key != MenuKey::Right) return std::nullopt;
+    const int step = key == MenuKey::Left ? -1 : 1;
+    if (graphics_row_ == kDetailsRow)
+        step_details(step);
+    else if (graphics_row_ == kResolutionRow)
+        step_resolution(step);
+    else
+        return std::nullopt;
+    changes_.save = true;
+    show_graphics(player);
     return std::nullopt;
+}
+
+void OptionsScreens::step_details(int step) {
+    int value = detail_value(settings().graphics);
+    if (value < 1 || value > 3)
+        value = step > 0 ? 1 : 3;
+    else
+        value = ((value - 1 + step + 3) % 3) + 1;
+    settings().graphics = graphics_preset(value - 1);
+}
+
+void OptionsScreens::step_resolution(int step) {
+    int i = resolution_index(settings().display);
+    if (i < 0) i = step > 0 ? kDisplaySizeCount - 1 : 0;
+    i = ((i + step) % kDisplaySizeCount + kDisplaySizeCount) % kDisplaySizeCount;
+    settings().display.width = kDisplaySizes[i][0];
+    settings().display.height = kDisplaySizes[i][1];
 }
 
 std::optional<MenuKey> OptionsScreens::point_graphics(const MenuMouse& mouse, PackagePlayer& player) {
@@ -456,19 +470,7 @@ std::optional<Screen> OptionsScreens::press_customize(MenuKey key, PackagePlayer
     }
     const RowBinding& b = kBindings[customize_row_];
     if (key == MenuKey::Left || key == MenuKey::Right || key == MenuKey::Accept) {
-        int value = b.get(settings().graphics);
-        if (key == MenuKey::Accept) {
-            if (b.max <= 1 && b.min == 0)
-                value = value ? 0 : 1;
-            else
-                value = (value + 1 > b.max) ? b.min : value + 1;
-        } else {
-            const int step = key == MenuKey::Left ? -1 : 1;
-            value = value + step;
-            if (value < b.min) value = b.max;
-            if (value > b.max) value = b.min;
-        }
-        b.set(settings().graphics, value);
+        b.set(settings().graphics, stepped(b, b.get(settings().graphics), key));
         changes_.save = true;
         show_customize(player);
     }

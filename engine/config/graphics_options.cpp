@@ -34,7 +34,7 @@ struct GraphicsKey {
     bool (*set)(GraphicsSettings&, const std::string&);
 };
 
-const GraphicsKey kKeys[] = {
+const GraphicsKey key_table[] = {
     {"gfx_car_reflection", [](const GraphicsSettings& g) { return number(g.car_reflection); },
      [](GraphicsSettings& g, const std::string& v) { return parse_level(v, 0, 3, g.car_reflection); }},
     {"gfx_world_env_map", [](const GraphicsSettings& g) { return flag(g.world_env_map); },
@@ -129,8 +129,8 @@ int parse_road_reflection(const std::string& name) {
 const std::vector<const char*>& graphics_keys() {
     static const std::vector<const char*> keys = [] {
         std::vector<const char*> out;
-        out.reserve(sizeof(kKeys) / sizeof(kKeys[0]));
-        for (const GraphicsKey& k : kKeys) out.push_back(k.name);
+        out.reserve(sizeof(key_table) / sizeof(key_table[0]));
+        for (const GraphicsKey& k : key_table) out.push_back(k.name);
         return out;
     }();
     return keys;
@@ -143,13 +143,13 @@ bool is_graphics_key(const std::string& key) {
 }
 
 std::optional<std::string> graphics_key_value(const GraphicsSettings& g, const std::string& key) {
-    for (const GraphicsKey& k : kKeys)
+    for (const GraphicsKey& k : key_table)
         if (key == k.name) return k.value(g);
     return std::nullopt;
 }
 
 bool set_graphics_key(GraphicsSettings& g, const std::string& key, const std::string& value) {
-    for (const GraphicsKey& k : kKeys)
+    for (const GraphicsKey& k : key_table)
         if (key == k.name) return k.set(g, value);
     return false;
 }

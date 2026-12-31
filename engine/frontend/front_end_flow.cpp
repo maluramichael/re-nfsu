@@ -524,7 +524,11 @@ void FrontEndFlow::press_dialog(MenuKey key) {
         if (screen_ == Screen::OptionsGraphics || screen_ == Screen::OptionsList) show(screen_);
         return;
     }
-    if (!yes) return;
+    if (yes) confirm(question);
+}
+
+// OK on a question that only does something then.
+void FrontEndFlow::confirm(Question question) {
     switch (question) {
         case Question::DeleteProfile:
             profile_result(profiles_.remove(question_profile_, *player_));

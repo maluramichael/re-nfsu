@@ -76,7 +76,7 @@ std::unique_ptr<Device> create_device(const DeviceDesc& desc, DeviceStartup* sta
         try {
             auto device = create_backend(attempt);
             finish_startup(report, startup, device, reason);
-            if (report.fell_back || report.used != report.preferred)
+            if (report.fell_back)
                 log_line("Renderer: %s does not start (%s), %s draws instead", backend_name(report.preferred),
                          reason.c_str(), backend_name(report.used));
             return device;
