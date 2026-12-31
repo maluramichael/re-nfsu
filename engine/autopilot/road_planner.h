@@ -44,7 +44,7 @@ private:
         int at = 0;           // point of the line
         float travelled = 0;  // m
         float penalty = 0;
-        float time = 0;     // s
+        int steps = 0;      // physics steps driven
         bool lost = false;  // in a reset zone or out of the world
     };
     VehicleControls controls(const Vehicle& car, int index, const Plan& plan) const;

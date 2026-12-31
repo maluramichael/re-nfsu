@@ -130,7 +130,8 @@ std::vector<RoadPlanner::Other> RoadPlanner::others() const {
 
 void RoadPlanner::judge_place(Run& run, const std::vector<Other>& others) const {
     const Vec3 p = run.car.position();
-    const bool zones_on = run.time >= static_cast<float>(sim_.race().reset_hold(0));
+    const double driven = run.steps * static_cast<double>(kStep);  // s
+    const bool zones_on = driven >= sim_.race().reset_hold(0);
     if ((zones_on && in_reset_zone(p)) || (run.car.velocity().z < -25.0f && run.car.wheels_on_ground() == 0)) {
         run.penalty += kLost;
         run.lost = true;
@@ -140,12 +141,13 @@ void RoadPlanner::judge_place(Run& run, const std::vector<Other>& others) const 
     run.penalty += 0.15f * (std::max)(0.0f, sim::hypot(d.x, d.y) - kLineRoom);
     // Verkehr und die anderen Rennautos, mit gleichem Tempo auf der Route weitergedacht.
     const Route& route = sim_.race().route();
+    const auto later = static_cast<float>(driven);
     const RouteSample me = run.cursor.update(route, p);
     for (const Other& o : others) {
         if (std::fabs(o.height - p.z) > 4.0f) continue;
-        const float along = route.wrap_distance(o.distance + o.speed * run.time, me.distance);
+        const float along = route.wrap_distance(o.distance + o.speed * later, me.distance);
         if (std::fabs(along) > o.half_length + 3.0f) continue;
-        const float beside = o.lateral + o.lateral_speed * run.time - me.lateral;
+        const float beside = o.lateral + o.lateral_speed * later - me.lateral;
         if (std::fabs(beside) < o.half_width + 1.2f) run.penalty += 12.0f;
     }
 }
@@ -165,7 +167,7 @@ void RoadPlanner::advance(Run& run, const Plan& plan, int steps, const std::vect
         if (closed_ && ahead > n / 2) ahead -= n;
         run.at = next;
         run.travelled += float(ahead) * kStation;
-        run.time += kStep;
+        ++run.steps;
         if (i % kPlaceSteps == kPlaceSteps - 1) judge_place(run, others);
     }
 }
