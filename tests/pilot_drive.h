@@ -23,13 +23,13 @@ constexpr OverCar kPilotCar = kAutopilotCar;
 constexpr int kAttempts = 6;
 
 // watch: nach jedem Schritt (Messfahrten).
-inline PilotDrive drive_with_pilot(RaceSimulation& sim, bool drag, double limit_seconds = 600, int attempt = 0,
+inline PilotDrive drive_with_pilot(RaceSimulation& sim, double limit_seconds = 600, int attempt = 0,
                                    const std::function<void(const RaceSimulation&)>& watch = {}) {
     autopilot::RacePilot pilot(sim, attempt);
     ActionState pad;
     PlayerInput input;
     input.add_source(std::make_unique<PadSource>(pad));
-    input.set_automatic(!drag);  // im Drag immer Handschaltung
+    input.set_automatic(!sim.drag());  // a drag is always shifted by hand
     PilotDrive out;
     int steps = 0;
     // Der Zeitschritt wie im Spiel mit -turbo (app/main.cpp): die Differenz einer mitlaufenden Uhr. Er schwankt in der

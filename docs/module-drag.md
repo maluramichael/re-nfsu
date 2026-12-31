@@ -30,7 +30,7 @@ Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
 
 Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_shift`, `drag_engine_blows`),
 `tests/test_drag_race.cpp` (`drag_setup`, `drag_lane_change`, `drag_player_race`, `drag_ai_race`, `drag_ai_setups`,
-`drag_career_pilot`, `drag_event_pedal_limit`, `drag_way_around_obstacles`), `tests/test_traffic_race.cpp` (`traffic_drag_race`,
+`drag_career_pilot`, `drag_pilot_stock_car`, `drag_event_pedal_limit`, `drag_way_around_obstacles`), `tests/test_traffic_race.cpp` (`traffic_drag_race`,
 `traffic_drag_crossing`), `tests/test_drag_camera.cpp`, `tests/test_drag_hud.cpp` (`drag_hud_model`, `drag_track_line`,
 `drag_track_line_cars`), `tests/test_pause_results.cpp` (`pause_menu_drag_cameras`,
 `pause_menu_drag_damage`), `tests/test_car_damage.cpp`.

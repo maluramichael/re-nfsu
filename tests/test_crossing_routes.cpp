@@ -69,11 +69,10 @@ NFSU_TEST_DATA(drift_pilot_two_levels) {
     setup.laps = 1;
     setup.mode = DriveMode::Drift;
     setup.over_car = autopilot_car(setup.mode);
-    const bool drag = false;
     for (int attempt = 0; attempt < 3; ++attempt) {
         RaceSimulation sim(game_dir, setup);
         float furthest = 0, back = 0;
-        test::drive_with_pilot(sim, drag, 120, attempt, [&](const RaceSimulation& race) {
+        test::drive_with_pilot(sim, 120, attempt, [&](const RaceSimulation& race) {
             const float progress = race.race().racer(0).progress;
             furthest = std::max(furthest, progress);
             back = std::max(back, furthest - progress);

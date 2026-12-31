@@ -7,50 +7,34 @@
 
 re-nfsu is a from-scratch engine for Need for Speed Underground (PC, 2003). You need your own copy of the game.
 
-## New since 0.6.0
+## New since 0.7.0
 
-**A livelier city**
-- Cones, signs, barrels and other street props fall over, fly and come back, with their own sounds
-- People at the start line move, and the crowd cheers at the finish after a won race
-- The start scene with camera cuts and rolling cars plays before the countdown (Enter skips it), and the computer's cars rev their engines
-- After a race the won or lost scene plays at the finish line
-- The freight train crosses 14th and Vine Construction and can wreck your car, the plane takes off at Terminal
-
-**Opponents and traffic**
-- Opponents drive on the racing lines of the original, with its speeds, pedals and steering
-- They pass, block, draft and back out like in the original, and react to crossing traffic, hits and accidents
-- Opponents in Quick Race are tuned to your car
-- Traffic follows the street rules and the junctions of the original
-
-**Driving**
-- Walls, car crashes and resets behave closer to the original: cars slide along walls and no longer tip over in a crash
-- Backing up with the wheel turned no longer stands the car on its nose
-- A totaled car in a drag race loses windows and mirrors, and the pause menu shows the damage
+**Menus and garage, closer to the original**
+- Turn the garage car with the mouse, the mouse wheel leaves the view of a part, help texts follow the pointer
+- Customize Ride has the Performance entry and the Restore and Store Custom Car pages with ten slots
+- Performance parts come with their brands also outside the career, and each car keeps the brand of its turbo
+- The garage marks what your last race unlocked and shows the level of parts, rims, vinyls and decal zones
+- Restart and Leave Race in the pause menu ask first, and the HUD page shows only the options of the running race
+- The title splash screen is in the start sequence
+- The road behind the menu slows down while you choose rims or paint
+- The word Laps sits right beside the lap number on open routes
 
 **Sound**
-- Tyres, road, wind, turbo, landing, bottoming out, tunnels, passing objects and scraping along walls
-- Hits on walls, cars and the ground sound different by side and speed
-- A blown engine and a totaled car are heard in drag races
+- The garage, car lists, first career car and EA Trax have their own menu sounds
+- The song popup and the EA Trax screen show the album of each song
+- Hits on the roof and floor and scraping along the road are heard
 
-**Career, garage and menus**
-- The performance shop offers part brands (the turbo's brand picks its sound), and a level needs the one below it
-- A bought part unlocks the decals of its brands, each with its own colour
-- Ready-made cars and your career car are at the end of the car selection
-- Car lists, reputation stars and menu fades as in the original
-- Result times are written in the style of your language
-- The drift display shows the right total at any frame rate, with the original colours
+**Driving and racing**
+- The car body now touches the road: roof, sides and floor
+- Drag opponents keep to the throttle limit of the event, as in the original
 
-**Play together**
-- Split screen: player 2 can change keys and controller, each half has speed blur, light trails and glow, and both share one track map
-- Online: games of another version are listed in red, a running race stays registered, a slow track load no longer drops a player, and the reputation gets its track bonus
-- After a network race the host can send an anonymous match report. It is off by default.
-
-**Picture, display and extras**
-- Your own music: a folder of MP3s instead of the songs of the game, with title and artist
-- Road reflection and rear view mirror grow with the screen
-- Optional darker picture of the Xbox 360 (launcher, Picture page, Gamma)
-- Ctrl+F11 shows frames per second and, in a network race, the latency to each player
-- Fixes for the setup on deep folders and for the uninstaller, and for short key presses getting lost at low frame rates
+**Picture and extras**
+- Car lights show in the wet road and in the paint, the menu road included
+- The car's shadow grows and fades with its height in a jump
+- Nitrous fired before the start blows off
+- A centring spring for force feedback wheels in the main menu
+- Force feedback wheels now work on macOS and Linux
+- A portable zip for Windows beside the setup
 
 Network games connect copies of the same version only.
 
@@ -60,6 +44,6 @@ No installer wanted? Unpack `re-nfsu-<version>-portable.zip` into a folder you c
 
 ## Not there yet
 
-The loading screen with tips, the splash screen, cheat codes and a number of smaller menu and garage details. The full list is in [progress.md](https://github.com/maluramichael/re-nfsu/blob/master/docs/progress.md). Tried with automated runs, not yet by people: online play between two computers, split screen with two real controllers, and force feedback on a real wheel. The Linux programs were only tried with software rendering in containers, not on a real desktop or a Steam Deck. The Windows version is built for XP SP3, this state has not been run on XP hardware. The files are not signed.
+The loading screen with tips, cheat codes and a number of smaller menu and graphics details. The full list is in [progress.md](https://github.com/maluramichael/re-nfsu/blob/master/docs/progress.md). Tried with automated runs, not yet by people: online play between two computers, split screen with two real controllers, and force feedback on a real wheel. The Linux programs were only tried with software rendering in containers, not on a real desktop or a Steam Deck. The Windows version is built for XP SP3, this state has not been run on XP hardware. The files are not signed.
 
 Need for Speed Underground is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).

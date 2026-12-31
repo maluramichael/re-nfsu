@@ -74,10 +74,8 @@ Interface | Light streaks in the scene behind the menu | -
 # NFS-7662
 Interface | Platform under the car in the magazine screen | -
 Interface | Splash screen of the start sequence | frontend_splash_before_profiles,frontend_splash_waits
-# NFS-7669
-Interface | Drift display: colours of the running points, total never behind | -
-# NFS-7670
-Interface | Loading screen with tips before a race | -
+Interface | Drift display: colours of the running points, total never behind | hud_drift_points,hud_drift_colours
+Interface | Loading screen with tips before a race | loading_tip_quick_race_turns,loading_tip_quick_race_modes,loading_tip_nitrous_limit,loading_tip_career,loading_page_tips,loading_page_picture
 # NFS-7671
 Interface | Tuned Skyline behind the profile page and the main menu | -
 Career | Movie before the briefing of events 7, 15 and 92 | movie_order_around_briefing

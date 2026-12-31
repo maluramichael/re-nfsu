@@ -5,11 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "assets/texture_pack.h"
 #include "frontend/feng_package.h"
 #include "frontend/feng_player.h"
-#include "frontend/font.h"
-#include "frontend/language.h"
+#include "frontend/page_assets.h"
 
 namespace nfsu::frontend {
 
@@ -29,16 +27,14 @@ public:
     bool finished() const { return shown_ > kSeconds; }
 
     const PackagePlayer& player() const { return *player_; }
-    const std::vector<Font>& fonts() const { return fonts_; }
-    const LanguageTable& language() const { return language_; }
+    const std::vector<Font>& fonts() const { return assets_.fonts; }
+    const LanguageTable& language() const { return assets_.language; }
     // Only the pictures and fonts of this page, not those of the whole menu.
-    const std::vector<TextureImage>& images() const { return images_; }
+    const std::vector<TextureImage>& images() const { return assets_.images; }
 
 private:
     FengPackage package_;
-    LanguageTable language_;
-    std::vector<Font> fonts_;
-    std::vector<TextureImage> images_;
+    PageAssets assets_;
     std::unique_ptr<PackagePlayer> player_;
     double shown_ = 0;
 };

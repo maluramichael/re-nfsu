@@ -79,6 +79,7 @@ The repository holds no game files. Rules and data are read from the installatio
 | Part of the city to ambience (NFS-6433) | 0x6f4f78 to 0x6f6ec8, 0x704e50 | `audio/ambience_data.cpp` |
 | Online reputation bonus per track (NFS-6683) | 0x438b60 | `game/online_reputation.cpp` |
 | Ids of the menu sounds (30 values) and which screens change them (NFS-7654) | 0x4ccd20 to 0x4cd0d0, 0x505f32, 0x50a2bc, 0x746c04, 0x746c90 | `audio/race_sounds.cpp`, `frontend/screen_sounds.cpp` |
+| Tips of the loading page, 15 of 22 rows with 5 values each: picture, two texts, priority, limit (NFS-7670) | 0x6fa290 | `frontend/loading_tips.cpp` |
 
 Each has its address in a comment and a test. Only the columns the engine uses are kept.
 

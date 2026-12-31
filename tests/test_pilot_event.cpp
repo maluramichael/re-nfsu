@@ -19,6 +19,7 @@
 
 #include "assets/car_parts.h"
 #include "assets/chunk.h"
+#include "career_before.h"
 #include "check.h"
 #include "core/file.h"
 #include "fpu24.h"
@@ -78,19 +79,12 @@ NFSU_TEST_DATA(pilot_event) {
         while (*p && *p != ',') ++p;
         if (*p) ++p;
 
-        Career career(load_career_events(frontb), load_upgrade_prices(frontb));
-        career.new_game(type->name, 1, type->price);
-        uint32_t id = 0;
-        while ((id = career.next_event()) != 0 && id != target) {
-            career.start_event(id);
-            career.win_event(id, 1);
-        }
-        if (id != target) {
+        Career career = test::career_before(frontb, *type, target);
+        if (career.next_event() != target) {
             check(false,
                   "Event " + std::to_string(target) + (career.event(target) ? " not reachable" : " does not exist"));
             continue;
         }
-        career.buy_unlocked_upgrades();
         const CareerEvent& e = *career.event(target);
         CareerRun run(e, difficulty, career_entrants(e, career.car(), presets));
         for (;;) {
@@ -103,8 +97,8 @@ NFSU_TEST_DATA(pilot_event) {
                 RaceSimulation sim(game_dir, setup);
                 float next_trace = 0;
                 RollWatch roll;
-                const test::PilotDrive d = test::drive_with_pilot(
-                    sim, setup.mode == DriveMode::Drag, kRaceLimit, attempt, [&](const RaceSimulation& s) {
+                const test::PilotDrive d =
+                    test::drive_with_pilot(sim, kRaceLimit, attempt, [&](const RaceSimulation& s) {
                         if (roll.update(*s.racer(0).vehicle, float(s.race().race_time()))) print_roll(roll.spot());
                         if (trace <= 0 || float(s.race().race_time()) < next_trace) return;
                         next_trace += trace;
@@ -130,9 +124,20 @@ NFSU_TEST_DATA(pilot_event) {
                             won ? "vorn" : "nicht vorn", run.row(run.stage_index(), 0)->place, me.finish_time,
                             me.finished ? "" : " (nicht im Ziel)");
                 if (e.mode == 4) std::printf(", Limit %.0f s", double(e.time_limit[run.difficulty()]));
-                if (sim.drift() && !sim.drift()->leaderboard().empty())
-                    std::printf(", %.0f Punkte (Sieger %.0f)", sim.drift()->total(),
-                                double(sim.drift()->leaderboard().front().points));
+                if (const DriftScoring* drift = sim.drift()) {
+                    float rival = 0;  // points of the best opponent
+                    for (const DriftScore& s : drift->leaderboard())
+                        if (!s.human) rival = (std::max)(rival, s.points);
+                    std::printf(", %.0f Punkte (best rival %.0f)", drift->total(), rival);
+                }
+                if (const DragRace* drag = sim.drag()) {
+                    double rival = 0;  // s, the fastest opponent at the finish so far, 0: none yet
+                    for (size_t k = 1; k < sim.racer_count(); ++k)
+                        if (const RacerStatus& r = sim.race().racer(k);
+                            r.finished && (rival == 0 || r.finish_time < rival))
+                            rival = r.finish_time;
+                    std::printf(", rival %.2f s, status %d", rival, drag->car(0).status);
+                }
                 std::printf(", Wand %d, Verkehr %d, Autos %d", sim.wall_contacts(), sim.traffic_contacts(),
                             sim.car_contacts());
                 std::printf(", Fortschritt %.2f, %d mal zurückgesetzt, %.0f s echt\n", me.progress, d.respots, wall);

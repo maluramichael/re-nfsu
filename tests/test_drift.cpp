@@ -4,12 +4,15 @@
 #include <cstdio>
 #include <string>
 
+#include "assets/car_presets.h"
 #include "assets/chunk.h"
 #include "assets/collision.h"
 #include "assets/track_data.h"
+#include "career_before.h"
 #include "check.h"
 #include "core/file.h"
 #include "fpu24.h"
+#include "game/career_race.h"
 #include "game/drift_scoring.h"
 #include "game/race_simulation.h"
 #include "game/rubber_band.h"
@@ -176,12 +179,33 @@ NFSU_TEST_DATA(drift_autopilot) {
     setup.over_car = autopilot_car(setup.mode);
     setup.opponent_cars = {"FOCUS", "CIVIC", "ECLIPSE"};
     RaceSimulation sim(game_dir, setup);
-    nfsu::test::drive_with_pilot(sim, false, 300);
+    nfsu::test::drive_with_pilot(sim, 300);
     const DriftScoring* d = sim.drift();
     check(sim.race().racer(0).finished, "Autopilot fährt beide Runden zu Ende");
     // Er driftet, gewinnt aber noch nicht jede Wertung (docs/durchspielen.md).
     check(d->total() > 4000, "Autopilot sammelt Driftpunkte: " + std::to_string(int(d->total())) + ", Platz " +
                                  std::to_string(d->player_place()));
+}
+
+// Event 18 with the GOLF as it comes, without the over-car. The best rival has 24221 points, the search 55571 and the
+// driver before it 31301 (NFS-6482).
+NFSU_TEST_DATA(drift_pilot_stock_car) {
+    constexpr float kLead = 1.6f;
+    const Fpu24 fpu;
+    const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
+    const Career career = nfsu::test::career_before(game_dir, "GOLF", 18);
+    const CareerEvent& event = *career.event(18);
+    const CareerRun run(event, 1, career_entrants(event, career.car(), load_car_presets(frontb)));
+    RaceSetup setup = career_race_setup(run, career.levels());
+    setup.seed = uint32_t(setup.track_id);
+    RaceSimulation sim(game_dir, setup);
+    nfsu::test::drive_with_pilot(sim, 300);
+    float rival = 0;  // points of the best opponent
+    for (const DriftScore& s : sim.drift()->leaderboard())
+        if (!s.human) rival = std::max(rival, s.points);
+    check(sim.race().racer(0).finished && rival > 0 && sim.drift()->total() > kLead * rival,
+          "event 18 won on the first attempt, " + std::to_string(int(sim.drift()->total())) + " points against " +
+              std::to_string(int(rival)));
 }
 
 NFSU_TEST_DATA(drift_bonus_surface) {

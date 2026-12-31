@@ -188,7 +188,7 @@ NFSU_TEST_DATA(career_tournament_drive) {
         bool first = false;
         for (; attempt < nfsu::test::kAttempts && !first; ++attempt) {
             RaceSimulation sim(game_dir, setup);
-            nfsu::test::drive_with_pilot(sim, false, 600, attempt);
+            nfsu::test::drive_with_pilot(sim, 600, attempt);
             const std::vector<StageRow> rows = career_stage_rows(sim, run);
             for (const StageRow& row : rows)
                 if (row.id == 0) first = row.finished && row.place == 1;
