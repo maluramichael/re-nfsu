@@ -1,4 +1,5 @@
 // The probe runs of the autopilot compute the same in every thread (autopilot/parallel.h).
+#include <atomic>
 #include <chrono>
 #include <string>
 #include <thread>
@@ -35,3 +36,18 @@ NFSU_TEST(parallel_probes_precision) {
     check(helped > 0 || std::thread::hardware_concurrency() < 2, "helpers took " + std::to_string(helped));
 }
 
+// The helpers live on between the batches of a planner: every batch runs each of its tasks once, also when the one
+// before was larger or smaller, and no helper still works on a batch when run returns.
+NFSU_TEST(parallel_probes_batches) {
+    autopilot::ProbeThreads probes;
+    for (const size_t tasks : {size_t{40}, size_t{3}, size_t{0}, size_t{25}, size_t{1}}) {
+        std::vector<std::atomic<int>> runs(tasks);
+        probes.run(tasks, [&](size_t i) {
+            std::this_thread::sleep_for(std::chrono::microseconds(200));
+            ++runs[i];
+        });
+        int wrong = 0;
+        for (const std::atomic<int>& r : runs) wrong += r.load() != 1;
+        check(wrong == 0, std::to_string(tasks) + " tasks, not run exactly once: " + std::to_string(wrong));
+    }
+}
