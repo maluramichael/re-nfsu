@@ -18,6 +18,7 @@
 #include "core/frame_clock.h"
 #include "core/language.h"
 #include "frontend/menu_mouse.h"
+#include "game_copy.h"
 #include "gfx/viewport.h"
 #include "media/ea_movie.h"
 #include "media/movie_names.h"
@@ -32,13 +33,7 @@ namespace fs = std::filesystem;
 // A folder that passes check_game_folder, without movies, speech or a language other than English.
 class GameCopy {
 public:
-    GameCopy() : folder_("nfsu_test_report_game") {
-        for (const char* rel : required_game_files()) {
-            const fs::path path = fs::u8path(native_path(path_join(folder_.path(), rel)));
-            fs::create_directories(path.parent_path());
-            std::ofstream(path) << "x";
-        }
-    }
+    GameCopy() : folder_("nfsu_test_report_game") { fill_game_copy(folder_.path()); }
     ~GameCopy() {
         std::error_code ignored;
         for (const char* top : {"Global", "FrontEnd", "Languages", "Tracks", "Cars"})

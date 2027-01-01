@@ -18,6 +18,7 @@
 #include "config/settings.h"
 #include "core/background.h"
 #include "core/file.h"
+#include "game_copy.h"
 #include "nfsu_launcher.h"
 #include "re/launcher/command.h"
 #include "temp_folder.h"
@@ -399,7 +400,8 @@ NFSU_TEST(launcher_reads_and_keeps_nfsu_ini) {
 NFSU_TEST(report_folder_names_launcher) {
     const TempFolder folder("nfsu_launcher_names");
     const std::string game = folder.file(kForeignName);
-    make_directory(game);
+    // With a game in it: an empty folder loses against an installed one, such as ~/Games/nfsu.
+    fill_game_copy(game);
     {
         Started s(folder.path(), {"-config", folder.path()});
         s.set("game_dir", game);
@@ -411,7 +413,7 @@ NFSU_TEST(report_folder_names_launcher) {
     }
     const Started again(folder.path(), {"-config", folder.path()});
     check(again.app.model.value("game_dir") == game, "read back: " + again.app.model.value("game_dir"));
-    remove_directory(game);
+    std::filesystem::remove_all(system_path(game));
 
 #ifdef _WIN32
     const std::string umlaut = "C:\\Spiele \xc3\xbc";
