@@ -38,10 +38,9 @@ public:
     void update(float dt) override;
     void draw() override;
     void observe(autopilot::Scene& scene) const override;
-    // Size of the film canvas of the original's .fng object: 640 x 512 for the THX film, else 640 x 480.
-    static void canvas_size(const std::string& name, int& width, int& height);
 
 private:
+    void draw_thx(const ScreenRect& screen);
     bool open_next();  // false: kein Film mehr
     void close();
     bool skip_wanted();

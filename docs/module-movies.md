@@ -55,7 +55,7 @@ Außerdem dekodiert ffmpeg nur ganze Rahmen zu 28 Proben und lässt am Ende jede
 
 Der Modus `movie` bekommt eine Liste von Dateien und den Folgemodus. Je Film: Datei laden, Tonspur in einem Stück dekodieren und an den Mischer geben, Bilder nach der verstrichenen Zeit dekodieren. Weicht die Uhr um mehr als 0,25 s vom hörbaren Ton ab (Ruckler, gezogenes Fenster), folgt das Bild dem Ton.
 
-- **Bildlage:** das 4:3-Rechteck der Oberfläche ohne Ganzzahlregel, außen schwarz. Die Filmobjekte der Pakete (`LS_EAlogo.fng`, `MU_UG_NewCareerFMV.fng`) sind 640 x 480, auch 512 x 256 wird darauf gezogen; die schwarzen Balken sind Teil des Bildes. `LS_THXMovie.fng` nennt 640 x 512, das ist nicht umgesetzt.
+- **Bildlage:** das 4:3-Rechteck der Oberfläche ohne Ganzzahlregel, außen schwarz. Die Filmobjekte der Pakete (`LS_EAlogo.fng`, `MU_UG_NewCareerFMV.fng`) sind 640 x 480, auch 512 x 256 wird darauf gezogen; die schwarzen Balken sind Teil des Bildes. `LS_THXMovie.fng` nennt 640 x 512; oben und unten werden 16 Pixel beschnitten (`MovieMode::draw_thx`).
 - **Überspringen:** Esc, Eingabe, linke oder rechte Maustaste, immer nur der laufende Film. Ausgelöst wird beim Loslassen (`Window::take_release`), damit die Taste nicht im Menü ankommt; was beim Filmbeginn schon gedrückt war, zählt nicht. Alt+Enter überspringt nicht.
 - **Fehlt eine Datei oder ist sie kaputt,** steht das in `nfsu.log` und es geht mit dem nächsten Film oder dem Folgemodus weiter.
 

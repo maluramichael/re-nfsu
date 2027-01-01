@@ -848,17 +848,15 @@ void FrontEndFlow::set_career(Career* career) {
     career->set_part_database(garage_.part_database());  // for the stars of the tournaments
 }
 
-// GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
-// Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
 void FrontEndFlow::open_dialog(uint32_t message) {
     const FengPackage* p = find_package(packages_, kDialog);
     if (!p) return;
     dialog_ = std::make_unique<PackagePlayer>(*p);
     sounds_.push_back(UiSound::Dialog);
     const int text = find_named(*dialog_, "message_blurb");
-    if (text >= 0 && message) dialog_->set_label(text, message);
+    if (text >= 0) dialog_->set_label(text, message);
     const int button = find_named(*dialog_, "button1");
-    if (button >= 0) dialog_->set_label(button, string_hash("OK"));
+    if (button >= 0) dialog_->set_label(button, kOkLabel);
     dialog_->set_focus(button);
 }
 
