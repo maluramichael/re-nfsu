@@ -1,5 +1,7 @@
 // core/file.h helpers: reading, writing, ranged reads, FileWriter lifetime and case-insensitive path resolution.
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -13,6 +15,7 @@
 #include <unistd.h>
 #endif
 
+#include "audio/mapped_file.h"
 #include "check.h"
 #include "core/file.h"
 #include "temp_folder.h"
@@ -238,6 +241,40 @@ NFSU_TEST(file_copy_and_directories) {
     check(remove_directory(nested), "empty directory removed");
     check(!remove_directory(nested), "removing missing directory fails");
     check(!remove_file(dir.file("missing.txt")), "removing missing file fails");
+}
+
+// A player's folder that the code page of Windows cannot spell. The standard library creates and looks: a function
+// that took the bytes for another code page would find its own wrongly named files again.
+NFSU_TEST(report_folder_names_file_helpers) {
+    const TempFolder root("nfsu_test_file_names");
+    const std::string folder = root.file(kForeignName);
+    const std::filesystem::path on_disk = system_path(folder);
+    std::filesystem::create_directory(on_disk);
+    const std::string file = path_join(folder, kForeignName);
+    std::ofstream(system_path(file)) << "12345";
+
+    uint64_t size = 0;
+    check(file_exists(file) && file_size(file, size) && size == 5, "the file is found");
+    check(read_text_file(file) == std::optional<std::string>("12345"), "read as text");
+    if (file_exists(file)) {
+        check(read_file(file).size() == 5 && read_file_range(file, 1, 2) == std::vector<uint8_t>{'2', '3'}, "read");
+        check(audio::MappedFile(file).view().size == 5, "mapped");
+    }
+    check(audio::MappedFile(audio::Utf8Path{file}).view().size == 5, "mapped as Utf8Path");
+    for (const std::vector<DirEntry>& entries :
+         {list_directory(folder), list_directory(folder, "Spiele*"), list_directory_utf8(folder)})
+        check(entries.size() == 1 && entries[0].name == kForeignName && entries[0].size == 5, "listed in UTF-8");
+
+    const std::string copy = path_join(folder, "copy \xd0\x96"), moved = path_join(folder, "moved \xd0\x96");
+    check(copy_file(file, copy, kKeepTarget) && std::filesystem::exists(system_path(copy)), "copied");
+    check(replace_file(copy, moved) && std::filesystem::exists(system_path(moved)), "renamed");
+    check(remove_file(moved) && !std::filesystem::exists(system_path(moved)), "removed");
+    check(write_text_file(copy, "x") && std::filesystem::exists(system_path(copy)), "written");
+    const std::string inner = path_join(folder, "inner \xd0\x96");
+    check(make_directory(inner) && std::filesystem::is_directory(system_path(inner)), "folder made");
+    check(remove_directory(inner) && !std::filesystem::exists(system_path(inner)), "folder removed");
+
+    std::filesystem::remove_all(on_disk);
 }
 
 NFSU_TEST(file_path_case_insensitive) {

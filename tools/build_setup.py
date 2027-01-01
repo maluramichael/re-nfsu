@@ -23,7 +23,8 @@ from machine import REPO, run
 
 # What the setup installs (setup/CMakeLists.txt): file in the repo and its name in the portable zip.
 PORTABLE = ((".local/bin/nfsu.exe", "nfsu.exe"), (".local/bin/re-nfsu-launcher.exe", "re-nfsu-launcher.exe"),
-            ("LICENSE", "LICENSE.txt"), ("NOTICE", "NOTICE.txt"))
+            ("LICENSE", "LICENSE.txt"), ("NOTICE", "NOTICE.txt"),
+            ("THIRD_PARTY.md", "THIRD_PARTY.txt"))
 PORTABLE_README = """re-nfsu (portable)
 
 re-nfsu is a new engine for Need for Speed Underground (PC, 2003). It needs your own copy of the game, which is not

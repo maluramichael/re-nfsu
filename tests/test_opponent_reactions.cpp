@@ -1,5 +1,6 @@
 // JustGotHit, AvoidCross and Accident of the opponents (game/opponent_reactions.h) against the rules of Speed.exe 1.4
-// (0x44ed70, 0x4522a0, 0x452b40, 0x452d20, 0x452630, 0x452710), docs/module-dynamics.md "Actions of the opponents".
+// (0x44ed70, 0x4522a0, 0x452b40, 0x452d20, 0x452630, 0x452710), docs/module-dynamics/opponents.md "Actions of the
+// opponents".
 #include <algorithm>
 #include <optional>
 #include <string>

@@ -64,7 +64,8 @@ VehicleControls follow_racing_line(const RacingLine& line, const Vehicle& car, i
                                    bool closed = false);
 
 // Contacts of a car's collision hull with the track, right after its step: the road first (Vehicle::meet_road), then
-// the flag 2 walls (docs/module-dynamics.md "Contact search"). Returns the hardest hit on a wall and counts those.
+// the flag 2 walls (docs/module-dynamics/contacts.md "Contact search"). Returns the hardest hit on a wall and counts
+// those.
 float resolve_track_contacts(const TrackCollision& collision, Vehicle& car, std::vector<SphereContact>& scratch,
                              int& contacts);
 

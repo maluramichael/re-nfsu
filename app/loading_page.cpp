@@ -48,8 +48,18 @@ struct LoadingPage::Drawing {
     fx::ConsoleGamma gamma;
 };
 
+namespace {
+
+// A test sets it to get every page as a picture there.
+std::string shot_folder() {
+    const char* const folder = std::getenv("NFSU_LOADING_SHOT");
+    return folder ? utf8_argument(folder) : std::string();
+}
+
+}  // namespace
+
 LoadingPage::LoadingPage(Context& ctx, bool player_watches)
-    : ctx_(ctx), shot_folder_(std::getenv("NFSU_LOADING_SHOT")), enabled_(player_watches || shot_folder_ != nullptr) {}
+    : ctx_(ctx), shot_folder_(shot_folder()), enabled_(player_watches || !shot_folder_.empty()) {}
 
 LoadingPage::~LoadingPage() = default;
 
@@ -99,7 +109,7 @@ void LoadingPage::draw(const frontend::LoadingTipPage* tip) {
     if (ctx_.settings.display.gamma == render::Gamma::Console) d.gamma.apply(*device.get());
     device.end_frame();
     log_line("Loading page: %s", tip ? tip->picture : "no tip");
-    if (!shot_folder_) return;
+    if (shot_folder_.empty()) return;
     const std::string file = path_join(shot_folder_, "loading_" + std::to_string(++pages_) + ".bmp");
     if (!device.save_screenshot(file)) log_line("Loading page: %s cannot be written", file.c_str());
 }

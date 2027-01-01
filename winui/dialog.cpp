@@ -9,8 +9,8 @@
 
 #include "core/background.h"
 #include "core/log.h"
+#include "core/wide_text_win32.h"
 #include "validation/png.h"
-#include "winui/text.h"
 
 namespace nfsu::winui {
 namespace {
@@ -60,8 +60,7 @@ bool save_window_png(HWND hwnd, const std::string& path) {
 void CALLBACK shot_timer(HWND dlg, UINT, UINT_PTR id, DWORD) {
     KillTimer(dlg, id);
     if (!g_test.shot.empty()) {
-        std::string path;
-        if (!to_ansi(g_test.shot, path) || !save_window_png(dlg, path)) {
+        if (!save_window_png(dlg, utf8_from_wide(g_test.shot))) {
             log_line("Bild nicht gespeichert");
             g_failed = true;
         }

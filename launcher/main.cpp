@@ -8,10 +8,12 @@
 #include <cstdlib>
 #endif
 #include <string>
+#include <vector>
 
 #include "core/file.h"
 #include "core/log.h"
 #include "nfsu_launcher.h"
+#include "re/os.h"
 
 #ifdef _WIN32
 #pragma comment(linker,                                                                        \
@@ -22,10 +24,12 @@
 namespace {
 
 int launcher_main(int argc, char** argv) {
+    re::set_command_line(argc, argv);
+    const std::vector<std::string> arguments = re::command_line();
     // launcher.log beside the program, with -config beside the ini files named there.
     std::string log_folder = nfsu::exe_directory();
-    for (int i = 1; i + 1 < argc; ++i)
-        if (std::string(argv[i]) == "-config") log_folder = argv[i + 1];
+    for (size_t i = 0; i + 1 < arguments.size(); ++i)
+        if (arguments[i] == "-config") log_folder = arguments[i + 1];
     nfsu::log_open(nfsu::path_join(log_folder, "launcher.log"));
     nfsu::launcher::View view(nfsu::launcher::theme());
     nfsu::launcher::Launcher launcher(nfsu::launcher::info(), view);

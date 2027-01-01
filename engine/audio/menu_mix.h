@@ -1,7 +1,7 @@
 #pragma once
 // Level of the music in the menu: while a line is spoken it steps back. State 9 of the original's mixer (Speed.exe 1.4
-// US: entered at 0x51c8ce, 0x4c5593 and 0x5138cb, left at 0x51d4bd once no line is left). docs/module-audio.md, "Level
-// of the whole mix".
+// US: entered at 0x51c8ce, 0x4c5593 and 0x5138cb, left at 0x51d4bd once no line is left). docs/module-audio/music.md,
+// "Level of the whole mix".
 #include "audio/glide.h"
 
 namespace nfsu::audio {

@@ -24,28 +24,27 @@ bool is_one_of(const std::string& value, std::initializer_list<const char*> name
 // The arguments after the program name, one switch after the other.
 class Arguments {
 public:
-    Arguments(int argc, char** argv) : argc_(argc), argv_(argv) {}
+    explicit Arguments(const std::vector<std::string>& list) : list_(list) {}
 
-    [[nodiscard]] bool done() const { return next_ >= argc_; }
+    [[nodiscard]] bool done() const { return next_ >= list_.size(); }
 
     // "--walls" counts as "-walls", both spellings are common.
     std::string next_switch() {
-        std::string a = argv_[next_++];
+        std::string a = list_[next_++];
         if (a.size() > 2 && a[0] == '-' && a[1] == '-') a.erase(0, 1);
         return a;
     }
 
     std::string value(const std::string& name) {
-        if (next_ >= argc_) throw usage_error(name + " needs a value");
-        return argv_[next_++];
+        if (done()) throw usage_error(name + " needs a value");
+        return list_[next_++];
     }
     int number(const std::string& name) { return std::atoi(value(name).c_str()); }
     double real(const std::string& name) { return std::atof(value(name).c_str()); }
 
 private:
-    int argc_ = 0;
-    char** argv_ = nullptr;
-    int next_ = 1;
+    const std::vector<std::string>& list_;
+    size_t next_ = 0;
 };
 
 // "1,2,3" as numbers.
@@ -191,7 +190,7 @@ bool read_setup_switch(const std::string& a, Arguments& args, Options& o) {
     else if (a == "-language")
         o.language = language_choice(args.value(a));
     else if (a == "-music-folder")
-        o.music_folder = utf8_argument(args.value(a));
+        o.music_folder = args.value(a);
     else if (a == "-mute")
         o.mute = true;
     else if (a == "-skipintro")
@@ -432,10 +431,10 @@ Settings effective_settings(const Options& opt, const std::string& ini_path) {
     return s;
 }
 
-Options parse_options(int argc, char** argv) {
+Options parse_options(const std::vector<std::string>& arguments) {
     Options o;
     o.data_dir = program_directory();
-    Arguments args(argc, argv);
+    Arguments args(arguments);
     while (!args.done()) {
         const std::string a = args.next_switch();
         if (!read_race_switch(a, args, o) && !read_setup_switch(a, args, o) && !read_run_switch(a, args, o) &&

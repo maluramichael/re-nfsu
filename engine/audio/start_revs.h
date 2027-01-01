@@ -1,6 +1,6 @@
 #pragma once
 // Before the start the computer's drivers play with the throttle: their engines rev up and fall back until shortly
-// before GO. Speed.exe 1.4, 0x524240. The pattern is our own, docs/module-audio.md "Revs before the start".
+// before GO. Speed.exe 1.4, 0x524240. The pattern is our own, docs/module-audio/driving.md "Revs before the start".
 #include <cstdint>
 
 #include "audio/engine_sound.h"

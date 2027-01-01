@@ -9,6 +9,7 @@
 #include "core/language.h"
 #include "nfsu_version.h"
 #include "re/launcher/performance.h"
+#include "re/utf8.h"
 #include "validation/inventory.h"
 
 extern const unsigned char nfsu_title[], nfsu_lettering[], nfsu_spine[], nfsu_icon[];
@@ -23,10 +24,13 @@ namespace {
 
 constexpr const char* kSeparator = ", ";  // of a binding in nfsu.ini: "Up, Num 8, Joy Y-"
 
-// The engine and its file functions take paths in the ANSI code page of Windows.
-std::string ansi(const std::string& utf8) {
-    std::string out;
-    return to_ansi(utf8, &out) ? out : utf8;
+// launcher.ini is UTF-8. Earlier launchers wrote it in the ANSI code page of Windows: a folder with an umlaut from
+// there is no valid UTF-8.
+std::string utf8_or_ansi(const std::string& bytes) {
+    char32_t c = 0;
+    for (size_t at = 0; re::next_code_point(bytes, &at, &c);)
+        if (c == 0xFFFD) return from_ansi(bytes);
+    return bytes;
 }
 
 // The value of one key of nfsu.ini as the engine reads the file: invalid values and missing keys give the default,
@@ -548,7 +552,7 @@ void declare_test_runs(re::launcher::Model& model) {
 }  // namespace
 
 Info info() {
-    return {"re-nfsu", "Need for Speed Underground", NFSU_VERSION, "NFSU", {"nfsu"}, true};
+    return {"re-nfsu", "Need for Speed Underground", NFSU_VERSION, "NFSU", {"nfsu"}};
 }
 
 ui::Theme theme() {
@@ -599,7 +603,6 @@ void Launcher::declare() {
     IniSpec game{"game", "nfsu.ini"};
     game.beside_only = true;  // the engine reads no other place
     IniSpec own{"own", "launcher.ini"};
-    own.ansi = true;             // earlier launchers and the engine take ANSI paths
     own.read_unattended = true;  // the game folder chosen before
     add_ini(game);               // first: the one -ini names
     add_ini(own);
@@ -646,23 +649,26 @@ bool Launcher::ini_allowed(size_t index) const {
 
 std::string Launcher::find_folder(const std::string& stored) {
     // The setup, the game's own entry and the folder of the program, shared with setup and engine.
-    return from_ansi(find_game_folder(ansi(stored)));
+    return find_game_folder(stored);
 }
 
 FolderState Launcher::check_folder(const std::string& folder) {
     FolderState base = re::launcher::Launcher::check_folder(folder);
     if (!base.ok) return base;
-    const GameFolderCheck check = check_game_folder(ansi(folder));
+    const GameFolderCheck check = check_game_folder(folder);
     if (!check.ok)
         return {false, Severity::Error,
                 tr("The game is not in this folder (%1 is missing or empty). Choose the folder of your installed "
                    "Need for Speed Underground.",
-                   {from_ansi(check.missing)})};
+                   {check.missing})};
     return base;
 }
 
 std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
-    if (ref.ini != "game") return ini.get(ref.section, ref.key);
+    if (ref.ini != "game") {
+        const std::optional<std::string> stored = ini.get(ref.section, ref.key);
+        return stored ? std::optional(utf8_or_ansi(*stored)) : std::nullopt;
+    }
     std::string value = engine_value(ini.text(), ref.key);
     if (ref.key == "renderer" && value == "auto") value = render::backend_name(render::default_backend());
     if (control.kind == Kind::Keys) return joined_keys(split_binding(value));
@@ -678,7 +684,7 @@ bool Launcher::write_value(const Control& control, IniFile& ini, const std::stri
         return ini.set("", key, keys[0] + kSeparator + keys[1] + kSeparator + model.value(joystick_control(key)));
     }
     // The default folder is not remembered, so the launcher follows a new setup.
-    if (control.id == "game_dir" && ansi(control.value) == find_game_folder())
+    if (control.id == "game_dir" && control.value == find_game_folder())
         return !ini.get("", "game_dir") || ini.set("", "game_dir", "");
     return re::launcher::Launcher::write_value(control, ini, ini_id);
 }
@@ -695,7 +701,7 @@ void Launcher::loaded() {
     if (!track || !car || !car2) return;
     track->choices = car->choices = {{"", "(Default)"}};
     if (!folder_state().ok) return;
-    const std::string game = ansi(folder());
+    const std::string game = folder();
     for (const std::string& t : validation::find_tracks(game)) track->choices.push_back({t, t});
     for (const std::string& c : validation::find_cars(game))
         if (!validation::is_part_library(c)) car->choices.push_back({c, c});

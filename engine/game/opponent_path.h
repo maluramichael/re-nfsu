@@ -1,6 +1,6 @@
 #pragma once
 // The way of an opponent over the road network: points on the racing line of its performance class, as in Speed.exe 1.4
-// (0x44cf30, 0x45ae10, 0x45c370). docs/module-dynamics.md, "Racing lines of the opponents".
+// (0x44cf30, 0x45ae10, 0x45c370). docs/module-dynamics/opponents.md, "Racing lines of the opponents".
 #include <array>
 #include <cstdint>
 #include <deque>

@@ -329,7 +329,7 @@ NFSU_TEST_DATA(collision_wall_heights) {
                                                     std::to_string(walls) + " Wänden ohne Flag 4 (" + per_track + " )");
 }
 
-// Contact search of the car bodies (docs/module-dynamics.md "Contact search").
+// Contact search of the car bodies (docs/module-dynamics/contacts.md "Contact search").
 NFSU_TEST(collision_hull_overlap) {
     // A body of 4 x 2 x 1 m around the origin against the 1 m slab of a wall (0x473480).
     const ConvexHull car = ConvexHull::box({-2, -1, 0}, {2, 1, 1});

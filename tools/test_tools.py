@@ -226,7 +226,8 @@ class PortableZip(unittest.TestCase):
                 self.assertEqual(build_setup.portable("1.0.0", repo).read_bytes(), first)
             with zipfile.ZipFile(archive) as zipped:
                 self.assertEqual(zipped.namelist(), ["re-nfsu/" + n for n in (
-                    "nfsu.exe", "re-nfsu-launcher.exe", "LICENSE.txt", "NOTICE.txt", "README.txt")])
+                    "nfsu.exe", "re-nfsu-launcher.exe", "LICENSE.txt", "NOTICE.txt", "THIRD_PARTY.txt",
+                    "README.txt")])
 
 
 class Recomp(unittest.TestCase):

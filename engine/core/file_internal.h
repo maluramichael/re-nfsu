@@ -3,8 +3,14 @@
 #include <cstdint>
 #include <cstdio>
 #include <optional>
+#include <string>
 
 namespace nfsu::detail {
+
+enum class StreamMode { Read, Write };
+
+// Opens a file in binary mode, nullptr if that fails. Write empties it.
+std::FILE* open_stream(const std::string& path, StreamMode mode);
 
 enum class SeekOrigin { Begin, End };
 

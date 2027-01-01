@@ -21,8 +21,10 @@
 
 #include "core/file.h"
 #include "core/log.h"
+#include "core/wide_text_win32.h"
 #include "offscreen.h"
 #include "re/mem_limit.h"
+#include "re/os.h"
 #include "stage.h"
 #include "validation/file_check.h"
 #include "validation/inventory.h"
@@ -63,7 +65,7 @@ std::string parent_dir(const std::string& p) {
 }
 
 bool dir_exists(const std::string& p) {
-    const DWORD a = GetFileAttributesA(p.c_str());
+    const DWORD a = GetFileAttributesW(wide_from_utf8(p).c_str());
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
@@ -71,8 +73,7 @@ void create_directories(const std::string& path) {
     for (size_t i = 0; i <= path.size(); ++i) {
         if (i == path.size() || path[i] == '\\' || path[i] == '/') {
             const std::string prefix = path.substr(0, i);
-            if (!prefix.empty() && prefix.back() != ':' && !dir_exists(prefix))
-                CreateDirectoryA(prefix.c_str(), nullptr);
+            if (!prefix.empty() && prefix.back() != ':' && !dir_exists(prefix)) make_directory(prefix);
         }
     }
     if (!dir_exists(path)) throw std::runtime_error("Ordner nicht anlegbar: " + path);
@@ -80,18 +81,13 @@ void create_directories(const std::string& path) {
 
 std::vector<std::string> list_files(const std::string& dir, const std::string& pattern) {
     std::vector<std::string> out;
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(path_join(dir, pattern).c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return out;
-    do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) out.push_back(path_join(dir, fd.cFileName));
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
+    for (const DirEntry& e : list_directory(dir, pattern))
+        if (!e.is_dir) out.push_back(path_join(dir, e.name));
     std::sort(out.begin(), out.end());
     return out;
 }
 
-Options parse_options(int argc, char** argv) {
+Options parse_options(const std::vector<std::string>& arguments) {
     Options o;
     const std::string exe = exe_directory();
     // Neben der Exe liegt das Spiel (wie bei nfsu.exe), sonst die lokale Kopie .local/game neben .local/bin.
@@ -99,11 +95,11 @@ Options parse_options(int argc, char** argv) {
     o.data_dir = file_exists(path_join(exe, "Tracks/TRACKB1001.lzc")) ? exe : path_join(parent_dir(exe), "game");
     o.out_dir = path_join(parent_dir(exe), "validate");                             // .local/bin -> .local/validate
     o.scenario_dir = path_join(parent_dir(parent_dir(exe)), "validate/scenarios");  // Quellbaum: validate/scenarios
-    for (int i = 1; i < argc; ++i) {
-        const std::string a = argv[i];
+    for (size_t i = 0; i < arguments.size(); ++i) {
+        const std::string& a = arguments[i];
         auto value = [&]() -> std::string {
-            if (i + 1 >= argc) throw std::runtime_error(a + " braucht einen Wert");
-            return argv[++i];
+            if (i + 1 >= arguments.size()) throw std::runtime_error(a + " braucht einen Wert");
+            return arguments[++i];
         };
         if (a == "-data" || a == "--data")
             o.data_dir = value();
@@ -427,8 +423,8 @@ void print_help() {
         "  Metriken: textures car_parts city_models city_placements city_sections route_nodes coverage time\n");
 }
 
-int run(int argc, char** argv) {
-    const Options opt = parse_options(argc, argv);
+int run(const std::vector<std::string>& arguments) {
+    const Options opt = parse_options(arguments);
     if (opt.help) {
         print_help();
         return 0;
@@ -460,12 +456,12 @@ int run(int argc, char** argv) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main() {
     re::limit_memory("NFSU_TEST_MEM_MB");  // harte Speichergrenze (Handbuch 18)
     // Keine Fehlerdialoge: ein Absturz in einem Modul darf parallele Läufe nicht an einem Fenster festhalten.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     try {
-        return run(argc, argv);
+        return run(re::command_line());
     } catch (const NoDeviceError& e) {
         std::fprintf(stderr, "Kein D3D9-Gerät: %s\n", e.what());
         return kExitNoDevice;

@@ -89,7 +89,7 @@ What players report for one of our games counts for all of them. Each kind has a
 |---|---|
 | `report_portable` | the game starts with `-data <folder>` without the launcher, finds the game when it lies in that folder, and keeps settings, saves and log beside the program |
 | `report_other_edition` | a copy without the files that not every edition has starts and the log names them; a needed file that is missing gives one message |
-| `report_folder_names` | no case yet: umlauts, Cyrillic and program folders without write rights are listed in [tools/family.txt](../tools/family.txt) |
+| `report_folder_names` | game, program, settings, registry and launcher in folders with an umlaut, a space and a Cyrillic letter (`report_folder_names_*`, also in the tests of files, game folder and launcher). Program folders without write rights have no case yet, see [tools/family.txt](../tools/family.txt) |
 | `report_start_failure_log` | the head of `nfsu.log` has version, system and edition; a line for every step of the start |
 | `report_wide_screen` | 3440x1440 and 5120x1440: view, interface and mouse reach every edge |
 | `report_long_uptime` | the frame time stays exact after weeks of system uptime |

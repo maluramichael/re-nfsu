@@ -1,6 +1,6 @@
 #pragma once
 // Steering of the original's drivers towards a point on their path (Speed.exe 1.4: look-ahead 0x45fb30, controller
-// 0x45e970). docs/module-dynamics.md, "Racing lines of the opponents".
+// 0x45e970). docs/module-dynamics/opponents.md, "Racing lines of the opponents".
 #include "core/math.h"
 #include "game/error_window.h"
 #include "game/vehicle_state.h"

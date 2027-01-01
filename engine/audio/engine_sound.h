@@ -1,8 +1,8 @@
 #pragma once
 // The sound of the engines: what the car does (engine speed, load, gear) becomes the parameters of the two patches of
 // its banks (sound_patch.h), engine and exhaust, with four looped voices each. Rules of Speed.exe 1.4, addresses in
-// docs/module-audio.md "Engine sound". EngineSound is the logic of one car without files or a device, EngineSounds
-// plays all cars of a race on the mixer.
+// docs/module-audio/driving.md "Engine sound". EngineSound is the logic of one car without files or a device,
+// EngineSounds plays all cars of a race on the mixer.
 #include <array>
 #include <cstddef>
 #include <memory>

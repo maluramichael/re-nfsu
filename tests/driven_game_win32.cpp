@@ -1,4 +1,5 @@
 // DrivenGame with window messages (F10 is a system key).
+#include "core/wide_text_win32.h"
 #include "driven_game.h"
 #include "platform/os.h"
 
@@ -30,14 +31,15 @@ struct DrivenGame::Impl {
 DrivenGame::DrivenGame(const TempFolder& folder, const std::vector<std::string>& arguments, Cheats cheats)
     : impl_(std::make_unique<Impl>()), log_path_(folder.file("nfsu.log")) {
     const std::string exe = folder.file("nfsu.exe");
-    CopyFileA(NFSU_APP_EXE, exe.c_str(), FALSE);
+    std::filesystem::copy_file(NFSU_APP_EXE, system_path(exe), std::filesystem::copy_options::overwrite_existing);
     // The log of an earlier game in this folder would answer the first waits before this one has a window.
-    DeleteFileA(log_path_.c_str());
+    remove_file(log_path_);
     std::string line = "\"" + exe + "\"";
     for (const std::string& argument : arguments) line += " \"" + argument + "\"";
-    STARTUPINFOA si = {sizeof(si)};
+    std::wstring command = wide_from_utf8(line);
+    STARTUPINFOW si = {sizeof(si)};
     SetEnvironmentVariableA("NFSU_MENU_TEST", cheats == Cheats::On ? "cheats" : "1");
-    if (!CreateProcessA(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
+    if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
                         &impl_->process))
         impl_->process = {};
     SetEnvironmentVariableA("NFSU_MENU_TEST", nullptr);

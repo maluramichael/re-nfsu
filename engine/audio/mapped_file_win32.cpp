@@ -4,6 +4,8 @@
 
 #include <stdexcept>
 
+#include "core/wide_text_win32.h"
+
 namespace nfsu::audio {
 namespace {
 
@@ -14,17 +16,11 @@ namespace {
 }  // namespace
 
 MappedFile::MappedFile(const std::string& path) : path_(path) {
-    map(CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+    map(CreateFileW(wide_from_utf8(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                     FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
 }
 
-MappedFile::MappedFile(const Utf8Path& path) : path_(path.text) {
-    std::wstring wide(path_.size(), L'\0');  // never more units than bytes
-    wide.resize(
-        size_t(MultiByteToWideChar(CP_UTF8, 0, path_.data(), int(path_.size()), wide.data(), int(wide.size()))));
-    map(CreateFileW(wide.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
-}
+MappedFile::MappedFile(const Utf8Path& path) : MappedFile(path.text) {}
 
 void MappedFile::map(void* f) {
     const std::string& path = path_;
@@ -41,7 +37,7 @@ void MappedFile::map(void* f) {
     }
     size_ = static_cast<size_t>(size.QuadPart);
     if (size_ == 0) return;  // leere Datei: leere Sicht, keine Einblendung möglich
-    mapping_ = CreateFileMappingA(f, nullptr, PAGE_READONLY, 0, 0, nullptr);
+    mapping_ = CreateFileMappingW(f, nullptr, PAGE_READONLY, 0, 0, nullptr);
     if (!mapping_) {
         CloseHandle(f);
         fail("Datei nicht einblendbar", path);

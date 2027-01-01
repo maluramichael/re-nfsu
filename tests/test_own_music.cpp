@@ -1,7 +1,5 @@
 // The music folder (audio/own_music.h): files, names, rounds of the list, the EA TRAX choice and the texts on screen.
 #include <algorithm>
-#include <cstdio>
-#include <fstream>
 #include <iterator>
 #include <memory>
 #include <set>
@@ -46,28 +44,6 @@ std::string with_id3v1(std::string title, std::string artist) {
     title.resize(30);
     artist.resize(30);
     return tone() + "TAG" + title + artist + std::string(65, '\0');
-}
-
-void write_utf8(const std::string& path, const std::string& bytes) {
-#ifdef _WIN32
-    wchar_t wide[MAX_PATH] = {};
-    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide, MAX_PATH);
-    std::ofstream out(wide, std::ios::binary);
-#else
-    std::ofstream out(path, std::ios::binary);
-#endif
-    out << bytes;
-    check(out.good(), "file written: " + path);
-}
-
-void remove_utf8(const std::string& path) {
-#ifdef _WIN32
-    wchar_t wide[MAX_PATH] = {};
-    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide, MAX_PATH);
-    DeleteFileW(wide);
-#else
-    std::remove(path.c_str());
-#endif
 }
 
 std::vector<std::string> file_names(int count) {
@@ -121,10 +97,8 @@ NFSU_TEST(own_music_folder) {
     folder.write("e text.mp3", "this is no music at all");
     folder.write("f empty.mp3", "");
     folder.write("g cover.jpg", tone());
-    const std::string foreign = folder.file("h \xc3\x84 \xe9\x9f\xb3\xe6\xa5\xbd.mp3");
-    write_utf8(foreign, tone());
+    folder.write("h \xc3\x84 \xe9\x9f\xb3\xe6\xa5\xbd.mp3", tone());
     const OwnMusic music(folder.path());
-    remove_utf8(foreign);  // TempFolder does not see the name on Windows
 
     const std::vector<OwnSong>& songs = music.songs();
     check(songs.size() >= 4 && songs[0].title == "Name" && songs[0].artist == "a Band", "no tag: from the file name");

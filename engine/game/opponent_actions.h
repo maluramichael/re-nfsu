@@ -1,7 +1,7 @@
 #pragma once
 // What an opponent does about the other cars and after a hit, the actions of Speed.exe 1.4 (selector 0x44d8b0). Every
 // action wishes offsets from the racing line for the nodes ahead, the path (game/opponent_path.h) turns them into
-// points. docs/module-dynamics.md, "Actions of the opponents".
+// points. docs/module-dynamics/opponents.md, "Actions of the opponents".
 #include <cstddef>
 #include <cstdint>
 #include <limits>

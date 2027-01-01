@@ -7,9 +7,9 @@
 #include <vector>
 
 #include "config/game_folder.h"
+#include "core/wide_text_win32.h"
 #include "nfsu_version.h"
 #include "resource.h"
-#include "winui/text.h"
 
 namespace nfsu::setup {
 namespace {
@@ -17,8 +17,8 @@ namespace {
 const wchar_t kEngineName[] = L"nfsu.exe";
 const wchar_t kLauncherName[] = L"re-nfsu-launcher.exe";
 const wchar_t kSetupName[] = L"re-nfsu-setup.exe";
-const wchar_t* const kLegalNames[] = {L"LICENSE.txt", L"NOTICE.txt"};  // IDR_LICENSE, IDR_NOTICE
-const wchar_t kLinkName[] = L"re-nfsu.lnk";                            // zeigt auf den Launcher
+const wchar_t* const kLegalNames[] = {L"LICENSE.txt", L"NOTICE.txt", L"THIRD_PARTY.txt"};  // IDR_*, same order
+const wchar_t kLinkName[] = L"re-nfsu.lnk";                                                // zeigt auf den Launcher
 const wchar_t kTestKey[] = L"Software\\re-nfsu-test";
 
 std::wstring folder(int csidl) {
@@ -97,7 +97,7 @@ Layout user_layout() {
     l.install_dir = folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-nfsu";
     l.start_menu_dir = folder(CSIDL_PROGRAMS) + L"\\re-nfsu";
     l.desktop_dir = folder(CSIDL_DESKTOPDIRECTORY);
-    l.apps_key = winui::widen(kAppsKey);
+    l.apps_key = wide_from_utf8(kAppsKey);
     return l;
 }
 
@@ -135,7 +135,8 @@ bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, s
         return false;
     }
     if (!write_payload(IDR_LICENSE, dir + L"\\" + kLegalNames[0]) ||
-        !write_payload(IDR_NOTICE, dir + L"\\" + kLegalNames[1])) {
+        !write_payload(IDR_NOTICE, dir + L"\\" + kLegalNames[1]) ||
+        !write_payload(IDR_THIRD_PARTY, dir + L"\\" + kLegalNames[2])) {
         error = L"Could not write the license files to " + dir + L".";
         return false;
     }
@@ -162,13 +163,13 @@ bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, s
         return false;
     }
     reg_set(key, L"DisplayName", L"re-nfsu");
-    reg_set(key, L"DisplayVersion", winui::widen(NFSU_VERSION));
+    reg_set(key, L"DisplayVersion", wide_from_utf8(NFSU_VERSION));
     reg_set(key, L"Publisher", L"re-nfsu");
     reg_set(key, L"DisplayIcon", engine);
     reg_set(key, L"InstallLocation", dir);
     reg_set(key, L"UninstallString", L"\"" + setup + L"\" /uninstall" + layout.uninstall_args);
     reg_set(key, L"QuietUninstallString", L"\"" + setup + L"\" /S /uninstall" + layout.uninstall_args);
-    reg_set(key, winui::widen(kAppsGameDirValue).c_str(), game_dir);
+    reg_set(key, wide_from_utf8(kAppsGameDirValue).c_str(), game_dir);
     reg_set(key, L"NoModify", 1);
     reg_set(key, L"NoRepair", 1);
     RegCloseKey(key);

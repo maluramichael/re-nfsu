@@ -20,4 +20,4 @@ An update: unpack the new archive over the old folder. Your settings and save
 games stay.
 
 Manual, source and bug reports: https://github.com/maluramichael/re-nfsu
-Licences: LICENSE, NOTICE and SDL2-LICENSE.txt
+Licences: LICENSE, NOTICE, THIRD_PARTY.md and SDL2-LICENSE.txt

@@ -7,7 +7,7 @@
 
 namespace nfsu::audio {
 
-// A path in UTF-8, for files with names outside the code page of Windows (list_directory_utf8 in core/file.h).
+// The same as a plain path: all of them are UTF-8 (core/file.h).
 struct Utf8Path {
     std::string text;
 };

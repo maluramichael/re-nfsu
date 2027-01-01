@@ -26,7 +26,7 @@ cp "$sdl2" "$app/Contents/Frameworks/libSDL2-2.0.0.dylib"
 cp "$sdl3" "$app/Contents/Frameworks/libSDL3.dylib"
 chmod u+w "$app/Contents/Frameworks/"*.dylib
 cp app/macos/nfsu.icns "$app/Contents/Resources/nfsu.icns"
-cp LICENSE NOTICE "$app/Contents/Resources/licenses/"
+cp LICENSE NOTICE THIRD_PARTY.md "$app/Contents/Resources/licenses/"
 cp "$prefix/opt/sdl2-compat/LICENSE.txt" "$app/Contents/Resources/licenses/sdl2-compat.txt"
 cp "$prefix/opt/sdl3/LICENSE.txt" "$app/Contents/Resources/licenses/sdl3.txt"
 

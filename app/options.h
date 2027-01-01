@@ -83,7 +83,7 @@ struct Options {
     double net_delay_ms = 0, net_loss_percent = 0;  // -net-line <ms>,<percent>: a bad line on purpose, for tests
 };
 
-Options parse_options(int argc, char** argv);
+Options parse_options(const std::vector<std::string>& arguments);
 
 // Gültige Einstellungen für diesen Lauf: Kommandozeile vor nfsu.ini vor Vorgabe. Hintergrundläufe lesen die ini
 // nicht (feste Anzeige, damit Testbilder gleich bleiben).

@@ -16,6 +16,7 @@
 
 #include "config/game_folder.h"
 #include "core/background.h"
+#include "core/wide_text_win32.h"
 #include "installer.h"
 #include "nfsu_version.h"
 #include "resource.h"
@@ -51,8 +52,7 @@ void note(const std::wstring& line) {
 
 // Prüfung und Text wie im Launcher (winui/game_status.h).
 bool check_folder(const std::wstring& dir, std::wstring& message) {
-    std::string ansi;
-    return winui::describe_game_folder(dir, ansi, message);
+    return winui::describe_game_folder(dir, message);
 }
 
 // Meldungen nur ohne Hintergrundmodus, immer ins Protokoll.
@@ -106,7 +106,7 @@ void on_install(HWND dlg) {
         return;
     }
     refresh(dlg);
-    const std::wstring done = L"re-nfsu " + winui::widen(NFSU_VERSION) +
+    const std::wstring done = L"re-nfsu " + wide_from_utf8(NFSU_VERSION) +
                               L" is installed. Start it from the Start menu (re-nfsu).\n\nOpen the launcher now?";
     if (tell(dlg, done, MB_YESNO | MB_ICONINFORMATION, IDNO) == IDYES) {
         ShellExecuteW(dlg, nullptr, launcher_path(g_layout).c_str(), nullptr, g_layout.install_dir.c_str(),
@@ -134,10 +134,10 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     // NOLINTNEXTLINE(bugprone-switch-missing-default-case): Nachrichten und IDs, der Rest fällt bewusst durch
     switch (msg) {
         case WM_INITDIALOG: {
-            SetWindowTextW(dlg, (std::wstring(kTitle) + L" " + winui::widen(NFSU_VERSION)).c_str());
+            SetWindowTextW(dlg, (std::wstring(kTitle) + L" " + wide_from_utf8(NFSU_VERSION)).c_str());
             winui::set_own_icon(dlg);
             // Apps-Eintrag einer früheren Installation, sonst Eintrag von EA, sonst "Durchsuchen".
-            const std::wstring game = g_game.empty() ? winui::widen(find_game_folder()) : g_game;
+            const std::wstring game = g_game.empty() ? wide_from_utf8(find_game_folder()) : g_game;
             SetDlgItemTextW(dlg, IDC_GAME, game.c_str());
             SetDlgItemTextW(dlg, IDC_TARGET,
                             (L"Installs for you only, without admin rights, to " + g_layout.install_dir).c_str());
@@ -211,7 +211,7 @@ int run() {
     const Args args = parse_args();
     g_layout = args.test_root.empty() ? user_layout() : test_layout(args.test_root);
     g_game = args.game;
-    note(L"re-nfsu-setup " + winui::widen(NFSU_VERSION) + L" started");
+    note(L"re-nfsu-setup " + wide_from_utf8(NFSU_VERSION) + L" started");
     int code = 0;
     if (args.quiet)
         code = run_quiet(args);

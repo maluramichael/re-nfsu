@@ -2,8 +2,8 @@
 // The mixing rules of a sound bank: every .abk carries a small x86 program ("patch") that calls one node function of
 // Speed.exe after the other and copies the results from node to node. Here that program is never executed: the few
 // instructions it is made of are read as a wiring list, the constants and curves come from the file of the player,
-// and our own code evaluates the nodes. Format, node numbers and addresses: docs/module-audio.md "The mixing rules in
-// the bank".
+// and our own code evaluates the nodes. Format, node numbers and addresses: docs/module-audio/driving.md "The mixing
+// rules in the bank".
 #include <array>
 #include <cstdint>
 #include <memory>

@@ -1,7 +1,7 @@
 #pragma once
 // How loud each class of sounds is at the moment. The original has a table of states, each with a level per class; the
 // state with the highest priority holds, and the levels fade from one to the next (Speed.exe 1.4 US: table 0x743c98,
-// filled by 0x536df0; enter 0x5368b0, leave 0x536a70). docs/module-audio.md, "Levels per class and race state".
+// filled by 0x536df0; enter 0x5368b0, leave 0x536a70). docs/module-audio/music.md, "Level of the whole mix".
 #include <array>
 #include <cstdint>
 

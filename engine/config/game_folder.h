@@ -2,7 +2,7 @@
 // Spielordner des Originals: Pflichtdateien prüfen und den Ordner finden. Launcher, Setup und Test nutzen diesen
 // Code gemeinsam (re-playbook HANDBUCH.md Abschnitt 11 und 12, docs/installer.md). Aufbau nach re-sacredgold
 // setup/game_check.{h,cpp}, ohne Hash-Prüfung: die Engine liest nur Daten, die Version von Speed.exe ist ihr egal.
-// Pfade sind ANSI wie im Rest der Engine (core/file.h).
+// Paths are UTF-8 (core/file.h).
 #include <string>
 #include <vector>
 
@@ -28,7 +28,7 @@ GameFolderCheck check_game_folder(const std::string& dir);
 [[nodiscard]] std::string game_folder_problem(const std::string& missing);
 
 #ifdef _WIN32
-// A REG_SZ value of any length, "" if there is none.
+// A REG_SZ value of any length in UTF-8, "" if there is none.
 std::string read_registry_string(HKEY root, const char* key, const char* value);
 #endif
 
