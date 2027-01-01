@@ -319,6 +319,13 @@ raise SystemExit(CASES[name])
                          ["new", "long", "shorter", "short"])
         self.assertEqual([run.take(quick=True), run.take(quick=True)], ["middle", None])
 
+    def test_a_quarter_of_the_workers_is_quick(self):
+        quick = []
+        with mock.patch.object(runner, "copy_programs"), \
+                mock.patch.object(runner.Runner, "work", lambda _, worker, is_quick: quick.append(is_quick)):
+            runner.Runner(Path("x"), Path("y"), [], {}, show_all=False).run(8)
+        self.assertEqual(sorted(quick), [False] * 6 + [True] * 2)
+
     @unittest.skipIf(machine.WINDOWS, "the stand-in for the test program is a script")
     def test_a_failed_case_ends_the_run_with_1_and_shows_its_output(self):
         with tempfile.TemporaryDirectory() as folder:
