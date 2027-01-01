@@ -5,7 +5,6 @@
 #include <cstdlib>
 #include <istream>
 #include <sstream>
-#include <vector>
 
 namespace nfsu {
 namespace {
@@ -51,10 +50,21 @@ bool parse_brands(const std::string& text, std::set<uint32_t>& out) {
     return true;
 }
 
-bool parse_int_token(const std::string& text, int& out) {
-    std::istringstream in(text);
-    char extra = 0;
-    return (in >> out) && !(in >> extra);
+constexpr int kTopLevel = 3;
+
+bool is_stock(const PerformanceLevels& levels) {
+    return levels == PerformanceLevels();
+}
+
+std::string level_list(const PerformanceLevels& levels) {
+    std::string out;
+    for (const int level : levels) out += " " + std::to_string(level);
+    return out;
+}
+
+bool read_levels(std::istream& in, PerformanceLevels& out) {
+    return std::all_of(out.begin(), out.end(),
+                       [&](int& level) { return (in >> level) && level >= 0 && level <= kTopLevel; });
 }
 
 }  // namespace
@@ -82,8 +92,30 @@ void set_part_choice(CarPartChoices& choices, uint8_t slot, uint32_t hash) {
 
 bool Garage::empty() const {
     return career.empty() && owned.empty() && brands.empty() && turbo_brands.empty() && paint_levels == 0 &&
-           rides.empty() && ride_levels.empty() &&
-           std::all_of(presets.begin(), presets.end(), [](const CarPresetRecord& p) { return p.empty(); });
+           std::all_of(rides.begin(), rides.end(), [](const auto& r) { return r.second.empty(); }) &&
+           std::all_of(ride_levels.begin(), ride_levels.end(), [](const auto& r) { return is_stock(r.second); }) &&
+           std::none_of(presets.begin(), presets.end(), [](const auto& p) { return p.has_value(); });
+}
+
+void Garage::store_preset(size_t slot, const std::string& car) {
+    const auto parts = rides.find(car);
+    const auto levels = ride_levels.find(car);
+    const auto brand = turbo_brands.find(car);
+    presets.at(slot) = CustomCarPreset{car, parts == rides.end() ? CarPartChoices() : parts->second,
+                                       levels == ride_levels.end() ? PerformanceLevels() : levels->second,
+                                       brand == turbo_brands.end() ? 0 : brand->second};
+}
+
+std::optional<std::string> Garage::restore_preset(size_t slot) {
+    const std::optional<CustomCarPreset>& preset = presets.at(slot);
+    if (!preset) return std::nullopt;
+    rides[preset->car] = preset->parts;
+    ride_levels[preset->car] = preset->levels;
+    if (preset->turbo_brand)
+        turbo_brands[preset->car] = preset->turbo_brand;
+    else
+        turbo_brands.erase(preset->car);
+    return preset->car;
 }
 
 void Garage::new_career() {
@@ -114,76 +146,39 @@ std::string Garage::save() const {
     }
     for (const auto& [car, parts] : rides)
         if (!parts.empty()) out += "ride " + car + " " + list(parts) + "\n";
-    for (const auto& [car, levels] : ride_levels) {
-        if (std::all_of(levels.begin(), levels.end(), [](uint8_t v) { return v == 0; })) continue;
-        out += "ridelevels " + car;
-        for (const uint8_t v : levels) out += " " + std::to_string(int(v));
-        out += "\n";
-    }
-    for (int slot = 0; slot < kPresetSlots; ++slot) {
-        const CarPresetRecord& p = presets[size_t(slot)];
-        if (p.empty()) continue;
-        out += "preset " + std::to_string(slot) + " " + p.car + " " + part_list(p.parts);
-        for (const uint8_t v : p.levels) out += " " + std::to_string(int(v));
-        out += " " + std::to_string(p.turbo_brand) + "\n";
-    }
+    for (const auto& [car, levels] : ride_levels)
+        if (!is_stock(levels)) out += "ridelevels " + car + level_list(levels) + "\n";
     for (const auto& [car, brand] : turbo_brands) out += "rideturbobrand " + car + " " + std::to_string(brand) + "\n";
     if (paint_levels) out += "paintlevels " + std::to_string(int(paint_levels)) + "\n";
+    for (size_t slot = 0; slot < presets.size(); ++slot) {
+        const std::optional<CustomCarPreset>& p = presets[slot];
+        if (p)
+            out += "preset " + std::to_string(slot) + " " + p->car + " " + std::to_string(p->turbo_brand) + " " +
+                   part_list(p->parts) + level_list(p->levels) + "\n";
+    }
     return out;
 }
 
 bool Garage::load_line(const std::string& key, std::istream& in, bool& known) {
-    known = key == "parts" || key == "owned" || key == "ride" || key == "ridelevels" || key == "preset" ||
-            key == "paintlevels" || key == "brands" || key == "rideturbobrand";
+    known = key == "parts" || key == "owned" || key == "ride" || key == "ridelevels" || key == "paintlevels" ||
+            key == "brands" || key == "rideturbobrand" || key == "preset";
     if (!known) return true;
     std::string car, text;
+    if (key == "preset") {
+        size_t slot = 0;
+        CustomCarPreset preset;
+        if (!(in >> slot >> preset.car >> preset.turbo_brand >> text) || slot >= presets.size() ||
+            preset.turbo_brand < 0 || preset.turbo_brand > UINT8_MAX || !parse_part_list(text, preset.parts))
+            return false;
+        if (!(in >> std::ws).eof() && !read_levels(in, preset.levels)) return false;
+        presets[slot] = std::move(preset);
+        return true;
+    }
+    if (key == "ridelevels") return (in >> car) && read_levels(in, ride_levels[car]);
     if (key == "paintlevels") {
         int bits = 0;
         if (!(in >> bits) || bits < 0 || bits > 3) return false;
         paint_levels = uint8_t(bits);
-        return true;
-    }
-    if (key == "ridelevels") {
-        if (!(in >> car)) return false;
-        std::array<uint8_t, 11> levels{};
-        for (uint8_t& v : levels) {
-            int n = 0;
-            if (!(in >> n) || n < 0 || n > 4) return false;
-            v = uint8_t(n);
-        }
-        ride_levels[car] = levels;
-        return true;
-    }
-    if (key == "preset") {
-        // Current format: preset <slot> <car> <parts> <11 levels> <brand>; older saves from before the levels
-        // were stored: preset <slot> <car> <brand> <parts>.
-        std::string rest;
-        std::getline(in, rest);
-        std::istringstream line(rest);
-        std::vector<std::string> tokens;
-        for (std::string token; line >> token;) tokens.push_back(std::move(token));
-        if (tokens.size() != 4 && tokens.size() != 15) return false;
-        int slot = -1, brand = 0;
-        if (!parse_int_token(tokens[0], slot) || slot < 0 || slot >= kPresetSlots || tokens[1].empty()) return false;
-        CarPresetRecord p;
-        p.car = tokens[1];
-        size_t parts_at = 2, brand_at = 3;
-        if (tokens.size() == 15) {
-            brand_at = 14;
-            for (size_t i = 0; i < p.levels.size(); ++i) {
-                int n = 0;
-                if (!parse_int_token(tokens[3 + i], n) || n < 0 || n > 4) return false;
-                p.levels[i] = uint8_t(n);
-            }
-        } else {
-            parts_at = 3;
-            brand_at = 2;
-        }
-        if (!parse_part_list(tokens[parts_at], p.parts) || !parse_int_token(tokens[brand_at], brand) || brand < 0 ||
-            brand > UINT8_MAX)
-            return false;
-        p.turbo_brand = brand;
-        presets[size_t(slot)] = std::move(p);
         return true;
     }
     if (key == "rideturbobrand") {

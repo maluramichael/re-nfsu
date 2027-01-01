@@ -178,15 +178,8 @@ void FrontEndFlow::show_car() {
             if (maker >= 0) player_->set_label(maker, car_manufacturer_name_hash(shown.maker, shown.name));
         }
     }
-    // Every tuner car of CUSTOMIZE RIDE keeps its own performance levels.
-    if ((screen_ == Screen::CarSelect || screen_ == Screen::RideSelect) && car_kind() == MenuCarKind::Customizable) {
-        if (const Career* c = career_.career()) {
-            levels_ = {};
-            const auto stored = c->garage().ride_levels.find(car());
-            if (stored != c->garage().ride_levels.end())
-                for (size_t i = 0; i < levels_.size(); ++i) levels_[i] = int(stored->second[i]);
-        }
-    }
+    const bool rides = screen_ == Screen::CarSelect || screen_ == Screen::RideSelect;
+    if (rides && car_kind() == MenuCarKind::Customizable) load_levels(car());
     if (screen_ == Screen::CarSelect && bar_) update_bar();
     if (screen_ == Screen::UgChooseCar && !cars_.empty()) {
         // CarCost: Beschriftung "Cost:" und Kaufpreis (0x4c44c0, Format "%s %d" 0x6c7900).

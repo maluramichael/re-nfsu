@@ -16,6 +16,13 @@ namespace {
 constexpr int kShownPaths = 9, kShownLevel = 2;  // 0x4bc830
 }  // namespace
 
+void FrontEndFlow::load_levels(const std::string& car) {
+    const Career* c = career_.career();
+    if (!c) return;  // the levels chosen so far go for every car
+    const auto stored = c->garage().ride_levels.find(car);
+    levels_ = stored == c->garage().ride_levels.end() ? PerformanceLevels{} : stored->second;
+}
+
 UpgradeSpec FrontEndFlow::shown_upgrades() const {
     UpgradeSpec spec;
     if (screen_ == Screen::UgChooseCar) return spec;  // a new career starts without parts
@@ -138,9 +145,7 @@ void FrontEndFlow::fit_part() {
     if (Career* c = career_.career()) {
         // The levels of CUSTOMIZE RIDE belong to their car (0x5047db); keep them in the save.
         if (car_kind() == MenuCarKind::Customizable) {
-            std::array<uint8_t, 11> stored{};
-            for (size_t i = 0; i < levels_.size(); ++i) stored[i] = uint8_t(std::clamp(levels_[i], 0, 4));
-            c->garage().ride_levels[garage_.is_open() ? garage_.car() : car()] = stored;
+            c->garage().ride_levels[garage_.is_open() ? garage_.car() : car()] = levels_;
             save_ = true;
         }
         if (tuning_.path() == kTurboPath && brand != 0) {

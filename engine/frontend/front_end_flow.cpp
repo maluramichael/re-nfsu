@@ -216,10 +216,7 @@ void FrontEndFlow::open_garage(const std::string& car, bool career_mode) {
     Career* c = career_.career();
     garage_career_ = career_mode;
     if (c && garage_.open(*c, car, career_mode)) {
-        if (!career_mode) {  // every car of CUSTOMIZE RIDE keeps its own performance levels (0x5047db)
-            const std::array<uint8_t, 11> stored = garage_.ride_levels(car);
-            for (size_t i = 0; i < levels_.size(); ++i) levels_[i] = int(stored[i]);
-        }
+        if (!career_mode) load_levels(car);
         show(Screen::Garage);
     } else {
         log_line("Frontend: keine Garage für '%s'", car.c_str());
@@ -236,24 +233,10 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
             if (Career* c = career_.career(); c && !garage_career_) c->garage().ride_levels.erase(garage_.car());
             garage_result(GarageScreens::Result::Stay);
             break;
-        case GarageScreens::Result::PresetLoaded: {
-            // The restored preset names the car it belongs to; switch the open garage in place and stay on the
-            // presets page, as LoadPreset 0x4e7f60 does (Redraw at the end).
-            const std::string restored = garage_.preset_car();
-            for (size_t i = 0; i < cars_.size(); ++i)
-                if (cars_[i].name == restored) {
-                    car_index_ = i;
-                    break;
-                }
-            if (garage_.switch_car(restored)) {
-                const std::array<uint8_t, 11> stored = garage_.ride_levels(restored);
-                for (size_t i = 0; i < levels_.size(); ++i) levels_[i] = int(stored[i]);
-                show(Screen::Garage);
-            } else {
-                open_garage(restored, false);
-            }
+        case GarageScreens::Result::Restored:
+            load_levels(garage_.car());
+            garage_result(GarageScreens::Result::Stay);
             break;
-        }
         case GarageScreens::Result::Leave:
             if (garage_career_)
                 show(Screen::UgMenu);
@@ -274,31 +257,21 @@ void FrontEndFlow::garage_result(GarageScreens::Result result) {
             garage_.show(*player_, middle_.get(), background_.get(), language_);
             update_bar();
             const std::optional<GarageScreens::Dialog> d = garage_.take_dialog();
-            if (d && d->first) {
-                open_question(Question::Garage, text_of(d->message));
-                if (dialog_) {
-                    dialog_->set_label(find_named(*dialog_, "button1"), d->first);
-                    dialog_->set_label(find_named(*dialog_, "button2"), d->second);
-                    dialog_->set_focus(find_named(*dialog_, "button1"));
-                }
-            } else if (d && d->question) {
-                // Two-button question in GenericDialog.fng. Question stays None like open_dialog so Accept/Back
-                // (and the autopilot) answer it with garage_.answer; OK is preselected.
-                if (const FengPackage* p = find_package(packages_, kQuestion)) {
-                    dialog_ = std::make_unique<PackagePlayer>(*p);
-                    sounds_.push_back(UiSound::Dialog);
-                    const int text = find_named(*dialog_, "message_blurb");
-                    if (text >= 0 && d->message) dialog_->set_label(text, d->message);
-                    dialog_->set_label(find_named(*dialog_, "button1"), kOkLabel);
-                    dialog_->set_label(find_named(*dialog_, "button2"), kCancelLabel);
-                    dialog_->set_focus(find_named(*dialog_, d->cancel_focus ? "button2" : "button1"));
-                }
-            } else if (d) {
-                open_dialog(d->message, false);
-            }
+            if (d) open_garage_dialog(*d);
             break;
         }
     }
+}
+
+void FrontEndFlow::open_garage_dialog(const GarageScreens::Dialog& d) {
+    if (!d.question) return open_dialog(d.message);
+    open_question(Question::Garage, text_of(d.message));
+    if (!dialog_) return;
+    if (d.first) {
+        dialog_->set_label(find_named(*dialog_, "button1"), d.first);
+        dialog_->set_label(find_named(*dialog_, "button2"), d.second);
+    }
+    if (!d.on_cancel) dialog_->set_focus(find_named(*dialog_, "button1"));
 }
 
 // The bar with the two arrows behind a row of pictures.
@@ -602,17 +575,9 @@ void FrontEndFlow::open_question(Question question, const std::u16string& text) 
 
 void FrontEndFlow::press_dialog(MenuKey key) {
     if (question_ == Question::None) {
-        if (key == MenuKey::Left || key == MenuKey::Right) {
-            if (screen_ == Screen::Garage && dialog_ && find_named(*dialog_, "button2") >= 0)
-                dialog_->set_focus(find_named(*dialog_, key == MenuKey::Left ? "button1" : "button2"));
-            return;
-        }
         if (key != MenuKey::Accept && key != MenuKey::Back) return;
-        const bool two_buttons = dialog_ && find_named(*dialog_, "button2") >= 0;
-        const bool yes =
-            key == MenuKey::Accept && (!two_buttons || dialog_->focus() != find_named(*dialog_, "button2"));
         dialog_.reset();
-        if (screen_ == Screen::Garage) garage_result(garage_.answer(yes));
+        if (screen_ == Screen::Garage) garage_result(garage_.answer(key == MenuKey::Accept));
         const bool finale = finale_dialog_;
         finale_dialog_ = false;
         if (finale) show(Screen::UgRank);
@@ -629,7 +594,7 @@ void FrontEndFlow::press_dialog(MenuKey key) {
     question_ = Question::None;
     dialog_.reset();
     if (question == Question::Garage) {
-        // Zwei Knöpfe der Garage (ersetzen oder entfernen); die Rücktaste wählt keinen.
+        // Back chooses none of the two buttons (replace or remove).
         if (key == MenuKey::Back)
             garage_.cancel(), garage_result(GarageScreens::Result::Stay);
         else
@@ -891,7 +856,7 @@ void FrontEndFlow::set_career(Career* career) {
 
 // GenericOKDialogMedium.fng: message 0 lässt den Pakettext "Install this part now?" stehen; als Frage bleibt der
 // Knopf "YES" (Rücktaste = nein), sonst heißt er "OK".
-void FrontEndFlow::open_dialog(uint32_t message, bool question) {
+void FrontEndFlow::open_dialog(uint32_t message) {
     const FengPackage* p = find_package(packages_, kDialog);
     if (!p) return;
     dialog_ = std::make_unique<PackagePlayer>(*p);
@@ -899,7 +864,7 @@ void FrontEndFlow::open_dialog(uint32_t message, bool question) {
     const int text = find_named(*dialog_, "message_blurb");
     if (text >= 0 && message) dialog_->set_label(text, message);
     const int button = find_named(*dialog_, "button1");
-    if (button >= 0 && !question) dialog_->set_label(button, string_hash("OK"));
+    if (button >= 0) dialog_->set_label(button, string_hash("OK"));
     dialog_->set_focus(button);
 }
 

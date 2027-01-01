@@ -1,8 +1,8 @@
 // Garage: Weg durch die Originalpakete ohne Grafik (frontend/garage_screens.h), Kauf mit Rückfrage und der
 // Zusammenbau jedes angebotenen Teils.
 #include <algorithm>
-#include <cstdio>
 #include <memory>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -17,6 +17,7 @@
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/front_end_flow.h"
+#include "game/car_customization.h"
 #include "game/career.h"
 #include "game/parts_shop.h"
 #include "game/profiles.h"
@@ -582,7 +583,10 @@ NFSU_TEST_DATA(garage_presets) {
     press(flow, {MenuKey::Accept});
     const std::string car = flow.shown_car();
     set_part_choice(c.garage().rides[car], 30, 0x00123456u);
-    c.garage().ride_levels[car][2] = 2;
+    c.garage().ride_levels[car][kEnginePath] = 2;
+    c.garage().turbo_brands[car] = 22;
+    const std::optional<CustomCarPreset>& slot = c.garage().presets[0];
+    const auto on_presets = [&] { return std::string(flow.garage().package()) == "MU_GaragePresets.fng"; };
     press(flow, {MenuKey::Accept});
     check(flow.screen() == Screen::Garage, "in the CUSTOMIZE RIDE garage");
 
@@ -590,26 +594,24 @@ NFSU_TEST_DATA(garage_presets) {
     press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Right});
     check(flow.garage().index() == 3, "Store Custom Car is entry 3");
     press(flow, {MenuKey::Accept});
-    check(flow.screen() == Screen::Garage && flow.garage().presets_open() && flow.garage().presets_saving() &&
-              std::string(flow.garage().package()) == "MU_GaragePresets.fng",
-          "Store opens MU_GaragePresets.fng in save mode");
+    check(flow.screen() == Screen::Garage && on_presets() && flow.shown_car().empty(),
+          "Store opens MU_GaragePresets.fng, an empty slot shows no car");
     check(text_of(flow.player(), "ModeTitle") == u"Store Custom Car" && text_of(flow.player(), "Presets") == u"Empty",
           "empty slot 0: Store heading, Empty");
     flow.take_save_request();
     press(flow, {MenuKey::Accept});  // empty slot 0: save without question
-    check(!flow.dialog() && c.garage().presets[0].car == car &&
-              part_choice(c.garage().presets[0].parts, 30) == 0x123456u && c.garage().presets[0].levels[2] == 2 &&
-              flow.take_save_request(),
+    check(!flow.dialog() && slot && slot->car == car && part_choice(slot->parts, 30) == 0x123456u &&
+              slot->levels[kEnginePath] == 2 && slot->turbo_brand == 22 && flow.take_save_request(),
           "slot 0 saved the car, its parts and levels");
 
     // Change the car, then restore slot 0; it asks first.
     set_part_choice(c.garage().rides[car], 30, 0x00abcdefu);
-    c.garage().ride_levels[car][2] = 0;
+    c.garage().ride_levels[car][kEnginePath] = 0;
+    c.garage().turbo_brands.erase(car);
     press(flow, {MenuKey::Back, MenuKey::Left});
     check(flow.garage().index() == 2, "Restore Custom Car is entry 2");
     press(flow, {MenuKey::Accept});
-    check(flow.garage().presets_open() && !flow.garage().presets_saving() &&
-              text_of(flow.player(), "ModeTitle") == u"Restore Custom Car",
+    check(on_presets() && text_of(flow.player(), "ModeTitle") == u"Restore Custom Car",
           "Restore opens the list in load mode");
     check(flow.shown_car() == car && part_choice(flow.shown_parts(), 30) == 0x123456u,
           "the highlighted preset slot is previewed on the car");
@@ -630,14 +632,14 @@ NFSU_TEST_DATA(garage_presets) {
     check(dialog_focus() == "button1", "Left selects OK");
     press(flow, {MenuKey::Accept});
     check(!flow.dialog() && part_choice(c.garage().rides[car], 30) == 0x123456u &&
-              c.garage().ride_levels[car][2] == 2 && flow.levels()[2] == 2 &&
-              flow.garage().package() == std::string("MU_GaragePresets.fng"),
-          "OK restores parts and levels");
+              c.garage().ride_levels[car][kEnginePath] == 2 && flow.levels()[kEnginePath] == 2 &&
+              c.garage().turbo_brands[car] == 22 && on_presets(),
+          "OK restores parts, levels and the turbo brand");
 
     // Saving over an occupied slot asks too.
     press(flow, {MenuKey::Back, MenuKey::Right});
     press(flow, {MenuKey::Accept});
-    check(flow.garage().presets_saving(), "Store again");
+    check(text_of(flow.player(), "ModeTitle") == u"Store Custom Car", "Store again");
     press(flow, {MenuKey::Accept});
     check(flow.dialog() != nullptr && dialog_focus() == "button2", "occupied slot asks before replacing, Cancel");
     press(flow, {MenuKey::Back});
@@ -649,50 +651,51 @@ NFSU_TEST_DATA(garage_presets) {
     const std::string other = flow.shown_car();
     check(other != car, "another car: " + other);
     press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Accept});
-    check(flow.garage().presets_open() && !flow.garage().presets_saving(), "restore list of the other car");
+    check(on_presets(), "restore list of the other car");
     press(flow, {MenuKey::Accept, MenuKey::Left, MenuKey::Accept});
-    check(flow.screen() == Screen::Garage && flow.garage().presets_open() && flow.garage().car() == car &&
-              flow.shown_car() == car && part_choice(c.garage().rides[car], 30) == 0x123456u,
+    check(flow.screen() == Screen::Garage && on_presets() && flow.garage().car() == car && flow.shown_car() == car &&
+              part_choice(c.garage().rides[car], 30) == 0x123456u,
           "restoring the preset switches back to its car and stays on the presets page");
+    check(flow.levels()[kEnginePath] == 2, "with the levels of that car");
+    press(flow, {MenuKey::Back, MenuKey::Back});
+    check(flow.screen() == Screen::RideSelect && flow.shown_car() == car, "the car selection goes on with it");
 
     // The preset survives save and load.
     Career loaded = load_career(game_dir);
-    check(loaded.load(c.save()) && loaded.garage().presets[0].car == car &&
-              part_choice(loaded.garage().presets[0].parts, 30) == 0x123456u &&
-              loaded.garage().presets[0].levels[2] == 2,
+    check(loaded.load(c.save()) && loaded.garage().presets[0] && loaded.garage().presets[0]->car == car &&
+              part_choice(loaded.garage().presets[0]->parts, 30) == 0x123456u &&
+              loaded.garage().presets[0]->levels[kEnginePath] == 2 && !loaded.garage().presets[1],
           "preset 0 is in the save game");
 }
 
-// Preset save lines in the current format and in the older format (brand before the part list).
-NFSU_TEST_DATA(garage_preset_save_lines) {
+// The lines of the slots, also those from before the levels were stored.
+NFSU_TEST(garage_preset_save_lines) {
     Garage g;
-    CarPresetRecord record;
-    record.car = "RX7";
-    record.parts = {{uint8_t(30), 0xabcu}};
-    record.levels[2] = 2;
-    record.turbo_brand = 3;
-    g.presets[9] = record;
-    const std::string line = "preset 9 RX7 30:00000abc 0 0 2 0 0 0 0 0 0 0 0 3";
-    check(g.save().find(line + "\n") != std::string::npos && !g.empty(), "new preset line written");
-    auto load_line = [](Garage& garage, const std::string& text) {
+    g.rides["RX7"] = {{uint8_t(30), 0xabcu}};
+    g.ride_levels["RX7"][2] = 2;
+    g.turbo_brands["RX7"] = 3;
+    g.store_preset(9, "RX7");
+    g.store_preset(2, "MIATA");
+    const std::string line = "preset 9 RX7 3 30:00000abc 0 0 2 0 0 0 0 0 0 0 0";
+    check(g.save().find(line + "\n") != std::string::npos && !g.empty(), "written");
+    const auto load_line = [](Garage& garage, const std::string& text) {
         std::istringstream in(text);
         std::string key;
         bool known = false;
         in >> key;
         return garage.load_line(key, in, known) && known;
     };
-    Garage current;
-    check(load_line(current, line) && current.presets[9].car == "RX7" &&
-              part_choice(current.presets[9].parts, 30) == 0xabcu && current.presets[9].levels[2] == 2 &&
-              current.presets[9].turbo_brand == 3,
-          "new preset line read with parts, levels and brand");
-    Garage old;
-    check(load_line(old, "preset 2 MIATA 7 -") && old.presets[2].car == "MIATA" && old.presets[2].parts.empty() &&
-              old.presets[2].levels == std::array<uint8_t, 11>{} && old.presets[2].turbo_brand == 7,
-          "old preset line read with brand before the parts");
-    for (const char* broken : {"preset 10 RX7 30:00000abc 0 0 2 0 0 0 0 0 0 0 0 3", "preset 1 RX7 30:00000abc",
-                               "preset 2 MIATA 7", "preset x RX7 0 -"})
-        check(!load_line(old, broken), std::string("refused: ") + broken);
+    Garage loaded;
+    check(load_line(loaded, line) && loaded.presets[9] && loaded.presets[9]->parts == g.presets[9]->parts &&
+              loaded.presets[9]->levels == g.presets[9]->levels && loaded.presets[9]->turbo_brand == 3,
+          "read with parts, levels and brand");
+    check(load_line(loaded, "preset 2 MIATA 7 -") && loaded.presets[2] && loaded.presets[2]->parts.empty() &&
+              loaded.presets[2]->levels == PerformanceLevels() && loaded.presets[2]->turbo_brand == 7,
+          "an older line has no levels, and a stock car is a used slot too");
+    for (const char* broken :
+         {"preset 10 RX7 0 -", "preset 1 RX7 -1 -", "preset 1 RX7 0 30", "preset x RX7 0 -", "preset 1 RX7 0 - 0 0 2",
+          "preset 1 RX7 0 - 0 0 9 0 0 0 0 0 0 0 0", "ridelevels RX7 0 0 2", "ridelevels RX7 0 0 -1 0 0 0 0 0 0 0 0"})
+        check(!load_line(loaded, broken), std::string("refused: ") + broken);
 }
 
 // Every car of CUSTOMIZE RIDE keeps its own performance levels (0x5047db), saved in its own line.
@@ -747,8 +750,8 @@ NFSU_TEST_DATA(garage_engine_bay_and_paint_levels) {
     PartsShop ride(catalog.parts(), catalog.car("MIATA"), c, false);
     check(!ride.area_paintable(PaintArea::Engine) && !ride.area_paintable(PaintArea::Calipers),
           "stock levels: engine bay and calipers cannot be painted");
-    c.garage().ride_levels["MIATA"][2] = 2;
-    c.garage().ride_levels["MIATA"][8] = 1;
+    c.garage().ride_levels["MIATA"][kEnginePath] = 2;
+    c.garage().ride_levels["MIATA"][kBrakePath] = 1;
     check(ride.area_paintable(PaintArea::Engine) && ride.area_paintable(PaintArea::Calipers),
           "the car's own engine and brake levels open the paint areas");
     check(upgrade_blurb_hash(2, 0) == string_hash("MOD_DESC_STOCK") &&

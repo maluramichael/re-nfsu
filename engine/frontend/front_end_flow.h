@@ -193,6 +193,8 @@ private:
     void show_performance();
     void open_garage(const std::string& car, bool career_mode);
     void garage_result(GarageScreens::Result result);
+    void open_garage_dialog(const GarageScreens::Dialog& d);
+    void load_levels(const std::string& car);  // of CUSTOMIZE RIDE, every car keeps its own (0x5047db)
     void show_map_track();
     void show_car();
     void show_garage_name();
@@ -213,7 +215,7 @@ private:
     void press_magazines(MenuKey key);
     void open_cover(int slot);
     void setup_cover();
-    void open_dialog(uint32_t message, bool question = false);
+    void open_dialog(uint32_t message);
     void open_notice(uint32_t message, uint32_t button_label);          // one button (GenericOKDialog.fng)
     void cue_key(UiSound key);                                          // the sound of a key on the open screen
     void open_question(Question question, const std::u16string& text);  // OK and Cancel, the cursor on Cancel

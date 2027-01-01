@@ -300,7 +300,7 @@ MenuStep MenuPilot::answer(const frontend::FrontEndFlow& menu, const frontend::P
     if (menu.screen() == Screen::UgReward) return {MenuKey::Accept};  // the first part, the focus is on OK
     const bool ok = dialog.focus() == frontend::find_named(dialog, "button1");
     // "Install this part?", on the page of the shop when it goes back to stock.
-    if (menu.screen() == Screen::UgBrand || menu.screen() == Screen::UgShop)
+    if (menu.screen() == Screen::UgBrand || menu.screen() == Screen::UgShop || menu.screen() == Screen::Garage)
         return {ok ? MenuKey::Accept : MenuKey::Left};
     if (reload_ != Reload::LogOut) return {MenuKey::Back};
     // "Warning! This will log you out": OK is button1, the focus is on Cancel.

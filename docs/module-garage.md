@@ -123,7 +123,7 @@ Die Paletten in `Cars/<AUTO>/VINYLS.BIN` (alle 17522 Texturen der 39 Autos sind 
 
 ## Spielstand
 
-Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Gekauftes), `ride <Auto>` (CUSTOMIZE RIDE), Werte als `slot:hash,...`. Ohne begonnene Karriere wird mit `active 0` gespeichert, damit die Autos aus CUSTOMIZE RIDE erhalten bleiben. Farben, Vinyls und Aufkleber sind Slots in denselben Zeilen (31 bis 34, 37 bis 57, 19 bis 25, 59 bis 114). Dazu kommen `paintlevels <Bits>` (gekaufte Farbstufen, Bit 0 = Stufe 2), `brands <Hash>,...` (gekaufte Marken) und `style <Punkte>`. Alte Stände ohne diese Zeilen laden unverändert. Eine neue Karriere leert Karriereauto, Gekauftes und Farbstufen; die Style-Punkte bleiben.
+Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Gekauftes), `ride <Auto>` (CUSTOMIZE RIDE), Werte als `slot:hash,...`; `ridelevels <Auto> <11 Zahlen>`, `preset <Platz> <Auto> <Marke> <Teile> <11 Stufen>`. Ohne begonnene Karriere wird mit `active 0` gespeichert, damit die Autos aus CUSTOMIZE RIDE erhalten bleiben. Farben, Vinyls und Aufkleber sind Slots in denselben Zeilen (31 bis 34, 37 bis 57, 19 bis 25, 59 bis 114). Dazu kommen `paintlevels <Bits>` (gekaufte Farbstufen, Bit 0 = Stufe 2), `brands <Hash>,...` (gekaufte Marken) und `style <Punkte>`. Alte Stände ohne diese Zeilen laden unverändert. Eine neue Karriere leert Karriereauto, Gekauftes und Farbstufen; die Style-Punkte bleiben.
 
 ## Darstellung
 
@@ -255,7 +255,7 @@ NFS-7651. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 | Restore from a used slot: "Restoring this custom car will replace the currently tuned version of the car in the Car Select screen. Would you like to continue?". From an empty one: nothing | 0x4e7e0e, 0x4e7e1f |
 | Restore writes the slot over the customization of its car and makes that car the current one, so the car selection shows it afterwards | 0x4e7f60, 0x4abe90 |
 
-In the engine a slot is a `CustomCarPreset` in `Garage::presets`, saved as `preset <slot> <car> <brand> <parts>`. Different from the original: it keeps no performance levels, because this engine shares them between all cars of the quick race and does not save them ([Performance in CUSTOMIZE RIDE](#performance-in-customize-ride)). The question windows of the original (`GenericDialog.fng`) have OK and Cancel with Cancel chosen at first (`0xb8a7c6cd` is the hash of `button2`); the engine uses its usual garage question, where Accept confirms. Tests: `garage_presets`, `garage_presets_save_lines`.
+In the engine a slot is a `CustomCarPreset` in `Garage::presets`, saved as `preset <slot> <car> <brand> <parts> <11 levels>`. Both questions are `GenericDialog.fng` with Cancel chosen at first (`0xb8a7c6cd` is the hash of `button2`). After Restore the page stays open (0x4e7f60). Tests: `garage_presets`, `garage_preset_save_lines`.
 
 ## New parts and the level icon
 

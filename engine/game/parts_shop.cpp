@@ -213,10 +213,9 @@ bool PartsShop::area_paintable(PaintArea area) const {
 }
 
 int PartsShop::fitted_level(int path) const {
-    if (path < 0 || path >= 11) return 0;
     if (career_mode_) return career_.levels()[size_t(path)];
     const auto it = career_.garage().ride_levels.find(car_.name);
-    return it == career_.garage().ride_levels.end() ? 0 : int(it->second[size_t(path)]);
+    return it == career_.garage().ride_levels.end() ? 0 : it->second[size_t(path)];
 }
 
 std::vector<uint32_t> PartsShop::paint_groups(PaintArea area) const {
