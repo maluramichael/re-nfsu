@@ -84,7 +84,7 @@ std::string mark_skipped(std::string json, const std::vector<std::string>& names
 
 void run_unless_no_device(const char* name, re::test::TestFn body, const std::string& game_dir) {
     try {
-        body(game_dir);
+        body(utf8_argument(game_dir));  // argv of the test program
     } catch (const NoDeviceError& e) {
         std::printf("     %s skipped, no graphics device (%s)\n", name, e.what());
         std::vector<std::string>& names = skipped_names();

@@ -5,7 +5,7 @@ if(WIN32)
 else()
   # Cases that check Win32 itself (window messages, registry, job object, CreateProcess); on macOS and Linux the
   # background runs of the engine stand in for them (docs/macos.md).
-  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|game_folder|installer|mem_limit|validate_scenarios)\\.cpp$")
+  list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "/test_(display|installer|mem_limit|validate_scenarios)\\.cpp$")
   list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_win32\\.cpp$")
   # The teleporter test sends keys to the window: window messages on Windows, X11 on Linux, nothing for macOS yet.
   if(NOT APPLE)

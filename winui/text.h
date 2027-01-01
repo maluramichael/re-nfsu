@@ -1,16 +1,11 @@
 #pragma once
-// Zeichenketten zwischen der Oberfläche (UTF-16) und der Engine (ANSI wie core/file.h) für das Setup.
+// Texts of the controls of the setup, in UTF-16.
 // Übernommen und angepasst aus re-sacredgold launcher/main.cpp (eigener Code desselben Autors).
 #include <windows.h>
 
 #include <string>
 
 namespace nfsu::winui {
-
-std::wstring widen(const std::string& s, UINT codepage = CP_ACP);
-
-// false, wenn ein Zeichen in der Codepage des Systems fehlt (die Engine kann den Pfad dann nicht öffnen).
-bool to_ansi(const std::wstring& w, std::string& out);
 
 // Ohne Leerzeichen und Anführungszeichen am Rand (kopierte Pfade).
 std::wstring trimmed(std::wstring s);

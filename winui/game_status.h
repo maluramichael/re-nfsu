@@ -5,8 +5,7 @@
 
 namespace nfsu::winui {
 
-// true: alle Pflichtdateien da. message sagt in beiden Fällen, was ist; ansi ist der Ordner für die Engine
-// (leer, wenn er sich nicht darstellen lässt).
-bool describe_game_folder(const std::wstring& dir, std::string& ansi, std::wstring& message);
+// true: alle Pflichtdateien da. message sagt in beiden Fällen, was ist.
+bool describe_game_folder(const std::wstring& dir, std::wstring& message);
 
 }  // namespace nfsu::winui

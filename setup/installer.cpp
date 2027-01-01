@@ -7,9 +7,9 @@
 #include <vector>
 
 #include "config/game_folder.h"
+#include "core/wide_text_win32.h"
 #include "nfsu_version.h"
 #include "resource.h"
-#include "winui/text.h"
 
 namespace nfsu::setup {
 namespace {
@@ -97,7 +97,7 @@ Layout user_layout() {
     l.install_dir = folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-nfsu";
     l.start_menu_dir = folder(CSIDL_PROGRAMS) + L"\\re-nfsu";
     l.desktop_dir = folder(CSIDL_DESKTOPDIRECTORY);
-    l.apps_key = winui::widen(kAppsKey);
+    l.apps_key = wide_from_utf8(kAppsKey);
     return l;
 }
 
@@ -162,13 +162,13 @@ bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, s
         return false;
     }
     reg_set(key, L"DisplayName", L"re-nfsu");
-    reg_set(key, L"DisplayVersion", winui::widen(NFSU_VERSION));
+    reg_set(key, L"DisplayVersion", wide_from_utf8(NFSU_VERSION));
     reg_set(key, L"Publisher", L"re-nfsu");
     reg_set(key, L"DisplayIcon", engine);
     reg_set(key, L"InstallLocation", dir);
     reg_set(key, L"UninstallString", L"\"" + setup + L"\" /uninstall" + layout.uninstall_args);
     reg_set(key, L"QuietUninstallString", L"\"" + setup + L"\" /S /uninstall" + layout.uninstall_args);
-    reg_set(key, winui::widen(kAppsGameDirValue).c_str(), game_dir);
+    reg_set(key, wide_from_utf8(kAppsGameDirValue).c_str(), game_dir);
     reg_set(key, L"NoModify", 1);
     reg_set(key, L"NoRepair", 1);
     RegCloseKey(key);

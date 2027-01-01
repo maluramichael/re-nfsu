@@ -21,6 +21,7 @@
 #include "gfx/viewport.h"
 #include "media/ea_movie.h"
 #include "media/movie_names.h"
+#include "re/launcher/system.h"
 #include "temp_folder.h"
 
 namespace nfsu::test {
@@ -66,14 +67,6 @@ std::string file_text(const fs::path& path) {
 std::string lower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
-}
-
-app::Options parsed(std::vector<std::string> args) {
-    args.insert(args.begin(), "nfsu");
-    std::vector<char*> argv;
-    argv.reserve(args.size());
-    for (std::string& a : args) argv.push_back(a.data());
-    return app::parse_options(int(argv.size()), argv.data());
 }
 
 // ---- report_no_original_content
@@ -173,9 +166,9 @@ std::vector<std::string> pictures_outside_docs_images(const fs::path& root) {
 }  // namespace
 
 NFSU_TEST(report_portable) {
-    check(parsed({"-data", "E:\\Games\\NFSU"}).data_dir == "E:\\Games\\NFSU",
+    check(app::parse_options({"-data", "E:\\Games\\NFSU"}).data_dir == "E:\\Games\\NFSU",
           "the game program takes -data without the launcher");
-    check(parsed({}).data_dir == program_directory(), "without -data: the folder the program lies in");
+    check(app::parse_options({}).data_dir == program_directory(), "without -data: the folder the program lies in");
     const GameCopy copy;
     check(pick_game_folder({"", copy.path()}) == copy.path(), "a program inside the original's folder finds it");
     for (const char* name : {"nfsu.ini", "nfsu.log", "nfsu-career.txt", "nfsu-profiles"})
@@ -197,6 +190,26 @@ NFSU_TEST(report_other_edition) {
     const std::string message = game_folder_problem(broken.missing);
     check(message.find(broken.missing) != std::string::npos && message.find("Choose the folder") != std::string::npos,
           "one message with the file name and what to do: " + message);
+}
+
+// The program and the game in folders that no code page can spell. Without the game files it ends by itself.
+NFSU_TEST(report_folder_names_program) {
+    const TempFolder folder("nfsu_test_report_names");
+    const std::string programs = folder.file(kForeignName);
+    fs::create_directory(system_path(programs));
+    const std::string exe = path_join(programs, fs::path(NFSU_APP_EXE).filename().u8string());
+    fs::copy_file(NFSU_APP_EXE, system_path(exe));
+    re::launcher::Run start;
+    start.exe = exe;
+    start.args = {"-data", path_join(programs, "game"), "-mode", "menu", "-background", "-mute", "-quit", "1"};
+    start.wait = true;
+    start.timeout_ms = 60000;
+    check(re::launcher::run(start).started, "the program starts");
+    const std::string log = file_text(system_path(path_join(programs, "nfsu.log")));
+    check(log.find("Game data: " + path_join(programs, "game")) != std::string::npos,
+          "the log lies beside the program and names the folder of the game: " + log);
+    std::error_code ignored;
+    fs::remove_all(system_path(programs), ignored);
 }
 
 NFSU_TEST(report_start_failure_log) {

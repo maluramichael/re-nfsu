@@ -31,7 +31,7 @@ private:
     void draw(const frontend::LoadingTipPage* tip);
 
     Context& ctx_;
-    const char* shot_folder_;
+    std::string shot_folder_;
     bool enabled_;
     int pages_ = 0;
     Loaded loaded_ = Loaded::Nothing;

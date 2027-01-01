@@ -266,6 +266,10 @@ std::string program_directory() {
 
 namespace detail {
 
+std::FILE* open_stream(const std::string& path, StreamMode mode) {
+    return std::fopen(native_path(path).c_str(), mode == StreamMode::Read ? "rb" : "wb");
+}
+
 bool seek_file(std::FILE* file, uint64_t offset, SeekOrigin origin) {
     if (offset > static_cast<uint64_t>(std::numeric_limits<off_t>::max())) return false;
     const int whence = origin == SeekOrigin::Begin ? SEEK_SET : SEEK_END;

@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+// Every path and file name here is UTF-8, on Windows too. Text that Windows hands over is converted where it comes in.
 namespace nfsu {
 
 // Liest eine ganze Datei. Wirft std::runtime_error mit Pfad, wenn das nicht geht.
@@ -49,10 +50,10 @@ struct DirEntry {
 };
 // Einträge von dir, deren Name zum Muster passt ("*" und "?" wie bei FindFirstFile; ohne Muster alle).
 std::vector<DirEntry> list_directory(const std::string& dir, const std::string& pattern = "*");
-// The same for a folder of the player's own files, which can have characters outside the code page of Windows: folder
-// and names in UTF-8. Open them with audio/mapped_file.h (Utf8Path).
+// The same as list_directory without a pattern.
 std::vector<DirEntry> list_directory_utf8(const std::string& dir);
-// An argument of the command line in UTF-8 (Windows hands it over in its code page).
+// Text of argv or std::getenv in UTF-8 (Windows hands it over in its code page). Characters outside the code page are
+// lost by then: the programs take their command line from re::command_line.
 std::string utf8_argument(const std::string& argument);
 // Dateigröße, false wenn es die Datei nicht gibt oder es ein Verzeichnis ist.
 bool file_size(const std::string& path, uint64_t& size);

@@ -118,7 +118,7 @@ Ours, the original has nothing like it. `music_folder` in `nfsu.ini`, `-music-fo
 - **EA TRAX screen:** shows the files with title and artist, Off, Menu, Race and All as for the songs of the game, a new file is on All. C, Enter and the arrows for moving do nothing there, the order is random anyway. `own_songs` keeps every switch that is not All by file name (`off Loud.mp3 | race Fast.mp3`, `#`, `;`, `|` and `%` as `%23` and so on), in the profile like `trax_songs`. A file that is gone keeps its entry and has it again when it comes back.
 - **Texts** (`frontend/song_text`): the fonts of the game have ASCII and Latin-1. Other Latin letters lose their accent, curly quotes and long dashes become plain ones, everything else (Cyrillic, Japanese) a `?`. A text that is too wide for its field is cut and ends in `...`. The songs of the game stay as they are.
 
-Folder and file names are UTF-8 inside the engine, so names outside the code page of Windows work from `nfsu.ini`. On the command line Windows only hands over what its code page has. Tests: `own_music_*`, `options_trax_own_songs`.
+Folder and file names are UTF-8 inside the engine, so names outside the code page of Windows work, from `nfsu.ini` and from the command line. Tests: `own_music_*`, `options_trax_own_songs`.
 
 ### Titles
 

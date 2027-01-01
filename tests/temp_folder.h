@@ -8,19 +8,27 @@
 #endif
 
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 
 #include "core/file.h"
 
 namespace nfsu::test {
 
+// A folder name in UTF-8 with an umlaut, a space and a Cyrillic letter: no ANSI code page of Windows has both letters.
+constexpr const char* kForeignName = "Spiele \xc3\xbc \xd0\x96";
+
+// For the standard library, which knows nothing of core/file.h: what a test creates with it has the name on disk.
+inline std::filesystem::path system_path(const std::string& utf8) {
+    return std::filesystem::u8path(native_path(utf8));
+}
+
 class TempFolder {
 public:
     explicit TempFolder(const std::string& name) {
 #ifdef _WIN32
-        char dir[MAX_PATH] = {};
-        GetTempPathA(MAX_PATH, dir);
-        path_ = path_join(dir, name + "_" + std::to_string(GetCurrentProcessId()));
+        path_ = path_join(std::filesystem::temp_directory_path().u8string(),
+                          name + "_" + std::to_string(GetCurrentProcessId()));
 #else
         const char* tmp = std::getenv("TMPDIR");
         path_ = path_join(tmp && *tmp ? tmp : "/tmp", name + "_" + std::to_string(getpid()));

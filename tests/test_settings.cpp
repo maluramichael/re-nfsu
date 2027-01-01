@@ -2,6 +2,7 @@
 // vor Vorgabe, Hintergrundläufe lesen die ini nicht, unbekannte Schlüssel bleiben beim Schreiben erhalten.
 #include "platform/os.h"
 
+#include <string>
 #include <vector>
 
 #include "../app/display.h"
@@ -15,9 +16,8 @@ namespace nfsu::test {
 
 namespace {
 
-nfsu::app::Options parse(std::vector<const char*> args) {
-    args.insert(args.begin(), "nfsu.exe");
-    return nfsu::app::parse_options(static_cast<int>(args.size()), const_cast<char**>(args.data()));
+nfsu::app::Options parse(const std::vector<std::string>& args) {
+    return nfsu::app::parse_options(args);
 }
 
 }  // namespace

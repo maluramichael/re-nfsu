@@ -19,6 +19,9 @@
 #include "check.h"
 #include "config/settings.h"
 #include "core/file.h"
+#ifdef _WIN32
+#include "core/wide_text_win32.h"
+#endif
 #include "frontend/front_end_flow.h"
 #include "game/player_input.h"
 #include "game/race_simulation.h"
@@ -213,11 +216,10 @@ NFSU_TEST_DATA(split_screen_race_draws_both_views) {
     // Its own copy of the program: the log lies next to it, and other runs must not mix in.
 #ifdef _WIN32
     const std::string exe = folder.file("nfsu.exe");
-    CopyFileA(NFSU_APP_EXE, exe.c_str(), FALSE);
 #else
     const std::string exe = folder.file("nfsu");
-    std::filesystem::copy_file(NFSU_APP_EXE, exe);
 #endif
+    std::filesystem::copy_file(NFSU_APP_EXE, system_path(exe));
     const std::string shot = folder.file("split.bmp");
     const std::string command =
         "\"" + exe + "\" -data \"" + game_dir +
@@ -225,11 +227,10 @@ NFSU_TEST_DATA(split_screen_race_draws_both_views) {
         " -fixed-dt 0.0333 -shot-at 6 -quit 60 -shot \"" +
         shot + "\"";
 #ifdef _WIN32
-    const std::string line = "\"" + command + "\"";  // cmd.exe strips the outer quotes
+    const int code = _wsystem(wide_from_utf8("\"" + command + "\"").c_str());  // cmd.exe strips the outer quotes
 #else
-    const std::string& line = command;
+    const int code = std::system(command.c_str());
 #endif
-    const int code = std::system(line.c_str());
     const std::string log = read_text_file(folder.file("nfsu.log")).value_or(std::string());
     if (log.find("CreateDevice fehlgeschlagen") != std::string::npos) throw NoDeviceError("nfsu got no device");
     const std::string picture = folder.read("split.bmp");

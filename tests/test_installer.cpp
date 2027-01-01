@@ -7,6 +7,7 @@
 #include "check.h"
 #include "config/game_folder.h"
 #include "core/file.h"
+#include "core/wide_text_win32.h"
 #include "platform/os.h"
 #include "temp_folder.h"
 
@@ -16,10 +17,11 @@ namespace {
 constexpr DWORD kRunMs = 60000;
 
 // Exit code of the command line; -1 if it did not start or did not end in time (then it is ended).
-int run(std::string line) {
-    STARTUPINFOA si = {sizeof(si)};
+int run(const std::string& command) {
+    std::wstring line = wide_from_utf8(command);
+    STARTUPINFOW si = {sizeof(si)};
     PROCESS_INFORMATION pi = {};
-    if (!CreateProcessA(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
+    if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
         return -1;
     DWORD code = DWORD(-1);
     if (WaitForSingleObject(pi.hProcess, kRunMs) != WAIT_OBJECT_0)
@@ -32,7 +34,7 @@ int run(std::string line) {
 }
 
 bool exists(const std::string& path) {
-    return GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+    return GetFileAttributesW(wide_from_utf8(path).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
 std::string entry(const char* value) {
@@ -57,8 +59,8 @@ constexpr const char* kPrograms[] = {"nfsu.exe", "re-nfsu-launcher.exe", "re-nfs
 // The places of one run below a temp folder, and the command lines of the setup for them.
 struct Places {
     explicit Places(const TempFolder& folder)
-        : root(folder.file("root")),
-          game(folder.file("game")),
+        : root(folder.file(std::string("root ") + kForeignName)),
+          game(folder.file(std::string("game ") + kForeignName)),
           app(path_join(root, "app")),
           link(path_join(root, "startmenu\\re-nfsu\\re-nfsu.lnk")),
           desktop(path_join(root, "desktop\\re-nfsu.lnk")),
@@ -123,9 +125,9 @@ NFSU_TEST(installer_silent_install_and_uninstall) {
     make_stub_game(at.game);
 
     // The setup writes its log to %TEMP%: keep that in the test folder too.
-    char tmp[MAX_PATH] = {};
-    GetEnvironmentVariableA("TMP", tmp, MAX_PATH);
-    SetEnvironmentVariableA("TMP", folder.path().c_str());
+    wchar_t tmp[MAX_PATH] = {};
+    GetEnvironmentVariableW(L"TMP", tmp, MAX_PATH);
+    SetEnvironmentVariableW(L"TMP", wide_from_utf8(folder.path()).c_str());
 
     install_and_uninstall(at);
     uninstall_by_entry(at);
@@ -133,7 +135,7 @@ NFSU_TEST(installer_silent_install_and_uninstall) {
     for (const char* rel : required_game_files()) untouched = untouched && exists(path_join(at.game, rel));
     check(untouched, "installer: game untouched");
 
-    SetEnvironmentVariableA("TMP", tmp);
+    SetEnvironmentVariableW(L"TMP", tmp);
     remove_tree(at.root);
     remove_tree(at.game);
     remove_file(folder.file("re-nfsu-setup.log"));

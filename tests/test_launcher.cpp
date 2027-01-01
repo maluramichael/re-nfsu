@@ -90,12 +90,10 @@ std::vector<std::string> split_command_line(const std::string& line) {
 // Reads with the parser of the engine.
 nfsu::app::Options parse_command_line(const std::string& arguments) {
     std::vector<std::string> parts = split_command_line("nfsu.exe " + arguments);
-    std::vector<char*> pointers;
-    pointers.reserve(parts.size());
-    for (std::string& p : parts) pointers.push_back(&p[0]);
+    parts.erase(parts.begin());
     // -background, -shot and -quit turn the background mode of this process on: put it back.
     const bool was_background = background_mode();
-    const nfsu::app::Options options = nfsu::app::parse_options(int(pointers.size()), pointers.data());
+    const nfsu::app::Options options = nfsu::app::parse_options(parts);
     if (!was_background) {
 #ifdef _WIN32
         SetEnvironmentVariableA("NFSU_BACKGROUND", nullptr);
@@ -395,6 +393,34 @@ NFSU_TEST(launcher_reads_and_keeps_nfsu_ini) {
     check(format_binding(read.options.second_bindings[GameAction::Throttle]) == "I, None, Joy 8" &&
               read.options.bindings[GameAction::Throttle].keys[1] == VK_UP,
           "the engine reads the keys of player 2, player 1 keeps theirs");
+}
+
+// The ini files and the command line carry the folder in UTF-8. Earlier launchers wrote launcher.ini in the code page.
+NFSU_TEST(report_folder_names_launcher) {
+    const TempFolder folder("nfsu_launcher_names");
+    const std::string game = folder.file(kForeignName);
+    make_directory(game);
+    {
+        Started s(folder.path(), {"-config", folder.path()});
+        s.set("game_dir", game);
+        check(s.app.save(), "saved");
+        const std::string saved = folder.read("launcher.ini");
+        check(saved.find("game_dir = " + game) != std::string::npos, "the folder is in launcher.ini: " + saved);
+        const std::vector<std::string> arguments = s.app.arguments();
+        check(std::find(arguments.begin(), arguments.end(), game) != arguments.end(), "and goes to the game");
+    }
+    const Started again(folder.path(), {"-config", folder.path()});
+    check(again.app.model.value("game_dir") == game, "read back: " + again.app.model.value("game_dir"));
+    remove_directory(game);
+
+#ifdef _WIN32
+    const std::string umlaut = "C:\\Spiele \xc3\xbc";
+    std::string old;
+    if (!re::launcher::to_ansi(umlaut, &old) || old == umlaut) return;  // the code page has no umlaut, or is UTF-8
+    folder.write("launcher.ini", "mode = race\nnet-name = " + old + "\n");
+    const Started earlier(folder.path(), {"-config", folder.path()});
+    check(earlier.app.model.value("-net-name") == umlaut, "ANSI of an earlier launcher");
+#endif
 }
 
 NFSU_TEST(launcher_binds_the_keys_of_the_engine) {

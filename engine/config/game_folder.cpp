@@ -1,9 +1,14 @@
 #include "config/game_folder.h"
 
 #include <cstdlib>
-#include <cstring>
+#ifdef _WIN32
+#include <cwchar>
+#endif
 
 #include "core/file.h"
+#ifdef _WIN32
+#include "core/wide_text_win32.h"
+#endif
 
 namespace nfsu {
 namespace {
@@ -54,19 +59,20 @@ std::string game_folder_problem(const std::string& missing) {
 #ifdef _WIN32
 std::string read_registry_string(HKEY root, const char* key, const char* value) {
     HKEY k;
-    if (RegOpenKeyExA(root, key, 0, KEY_READ, &k) != ERROR_SUCCESS) return "";
+    if (RegOpenKeyExW(root, wide_from_utf8(key).c_str(), 0, KEY_READ, &k) != ERROR_SUCCESS) return "";
+    const std::wstring name = wide_from_utf8(value);
     // First the size: a path fits into MAX_PATH, a command line such as UninstallString may not.
-    DWORD size = 0, type = 0;
-    std::string text;
-    LONG r = RegQueryValueExA(k, value, nullptr, &type, nullptr, &size);
+    DWORD bytes = 0, type = 0;
+    std::wstring text;
+    LONG r = RegQueryValueExW(k, name.c_str(), nullptr, &type, nullptr, &bytes);
     if (r == ERROR_SUCCESS && type == REG_SZ) {
-        text.resize(size);
-        r = RegQueryValueExA(k, value, nullptr, &type, reinterpret_cast<BYTE*>(text.data()), &size);
+        text.resize((bytes + 1) / sizeof(wchar_t));
+        r = RegQueryValueExW(k, name.c_str(), nullptr, &type, reinterpret_cast<BYTE*>(text.data()), &bytes);
     }
     RegCloseKey(k);
     if (r != ERROR_SUCCESS || type != REG_SZ) return "";
-    text.resize(std::strlen(text.c_str()));  // the stored value may or may not include the closing 0
-    return text;
+    text.resize(std::wcslen(text.c_str()));  // the stored value may or may not include the closing 0
+    return utf8_from_wide(text);
 }
 #endif
 

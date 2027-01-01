@@ -15,11 +15,11 @@ namespace {
 using FilePtr = std::unique_ptr<std::FILE, int (*)(std::FILE*)>;
 
 FilePtr open_read(const std::string& path) {
-    return FilePtr(std::fopen(native_path(path).c_str(), "rb"), &std::fclose);
+    return FilePtr(detail::open_stream(path, detail::StreamMode::Read), &std::fclose);
 }
 
 FilePtr open_write(const std::string& path) {
-    return FilePtr(std::fopen(native_path(path).c_str(), "wb"), &std::fclose);
+    return FilePtr(detail::open_stream(path, detail::StreamMode::Write), &std::fclose);
 }
 
 // Closes and reports the result: buffered data reaches the disk only here.

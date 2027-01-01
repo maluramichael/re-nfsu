@@ -52,6 +52,9 @@
 #include "recorder.h"
 #include "start_log.h"
 #include "viewer_modes.h"
+#ifdef _WIN32
+#include "re/os.h"  // elsewhere it has the same key names as platform/os.h
+#endif
 
 namespace nfsu::app {
 
@@ -503,10 +506,10 @@ std::unique_ptr<AutopilotGlue> start_autopilot(const Options& opt, Context& ctx)
     return pilot;
 }
 
-int run(int argc, char** argv) {
+int run(const std::vector<std::string>& arguments) {
     log_open(program_file("nfsu.log"));  // before the options, so that their errors are in the log too
     log_line("%s", program_line(NFSU_VERSION).c_str());
-    const Options opt = parse_options(argc, argv);
+    const Options opt = parse_options(arguments);
     log_line("nfsu: Spielverzeichnis %s, Modus %s", opt.data_dir.c_str(),
              opt.mode.empty() ? "(Standard)" : opt.mode.c_str());
     log_line("%s", game_data_line(opt.data_dir).c_str());
@@ -590,18 +593,16 @@ int run(int argc, char** argv) {
 }  // namespace
 }  // namespace nfsu::app
 
-int guarded_main(int argc, char** argv) {
+int guarded_main(const std::vector<std::string>& arguments) {
     try {
-        return nfsu::app::run(argc, argv);
+        return nfsu::app::run(arguments);
     } catch (const std::exception& e) {
         nfsu::log_line("Fehler: %s", e.what());
         // Automatische Läufe (-shot, -quit) dürfen nie mit einem modalen Fenster hängen bleiben:
         // nur Log (nfsu.log neben der Exe) und Exit-Code 1.
         bool automated = nfsu::background_mode();
-        for (int i = 1; i < argc; ++i) {
-            const std::string a = argv[i];
+        for (const std::string& a : arguments)
             if (a.find("shot") != std::string::npos || a.find("quit") != std::string::npos) automated = true;
-        }
         if (!automated) nfsu::show_error_box("nfsu", e.what());
         return 1;
     }
@@ -609,10 +610,10 @@ int guarded_main(int argc, char** argv) {
 
 #ifdef _WIN32
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
-    return guarded_main(__argc, __argv);
+    return guarded_main(re::command_line());
 }
 #else
 int main(int argc, char** argv) {
-    return guarded_main(argc, argv);
+    return guarded_main(std::vector<std::string>(argv + 1, argv + argc));
 }
 #endif

@@ -4,11 +4,12 @@
 // dann als übersprungen (no_device.h).
 #include "platform/os.h"
 
+#include <filesystem>
 #include <string>
-#include <vector>
 
 #include "check.h"
 #include "core/file.h"
+#include "core/wide_text_win32.h"
 #include "gfx/device.h"
 
 namespace nfsu::test {
@@ -19,16 +20,14 @@ void run_scenario(const std::string& game_dir, const std::string& name) {
     std::string source = __FILE__;  // liegt beim Bauen neben validate/
     source = source.substr(0, source.find_last_of("\\/"));
     source = source.substr(0, source.find_last_of("\\/")) + "/validate/scenarios/" + name + ".txt";
-    char temp[MAX_PATH] = {};
-    GetTempPathA(MAX_PATH, temp);
-    std::string command = "\"" + exe + "\" -data \"" + game_dir + "\" --scenario \"" + source + "\" --out \"" +
-                          path_join(temp, "nfsu_test_scenarios") + "\"";
-    std::vector<char> line(command.begin(), command.end());
-    line.push_back(0);
+    const std::string temp = std::filesystem::temp_directory_path().u8string();
+    const std::string command = "\"" + exe + "\" -data \"" + game_dir + "\" --scenario \"" + source + "\" --out \"" +
+                                path_join(temp, "nfsu_test_scenarios") + "\"";
+    std::wstring line = wide_from_utf8(command);
 
-    STARTUPINFOA si = {sizeof(si)};
+    STARTUPINFOW si = {sizeof(si)};
     PROCESS_INFORMATION pi = {};
-    if (!CreateProcessA(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+    if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
         check(false, name + ": nfsu_validate.exe lässt sich nicht starten");
         return;
     }
