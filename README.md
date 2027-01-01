@@ -52,7 +52,7 @@ Bring your own copy of the game, the engine does the rest.
 
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-Still missing: smaller details. The full list is in [docs/progress.md](docs/progress.md).
+See [known differences from the original](docs/differences.md) for missing features, deliberate changes and open questions. [Progress](docs/progress.md) lists the tests for each feature.
 
 ## Your ideas wanted
 

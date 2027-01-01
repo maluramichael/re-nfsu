@@ -14,6 +14,7 @@ Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Date
 | [guide/](guide/README.md) | Guide to the original game: all career races, prices, unlocks, style rewards, magazines, tracks, tips from the walkthroughs (English) |
 | [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Ablauf, Hilfen, Stand, Messfahrten |
 | [progress.md](progress.md) | Funktionsliste mit Teststand (erzeugt von `tools/progress.py`) |
+| [differences.md](differences.md) | Known differences from the original, deliberate changes and open questions |
 | [launcher.md](launcher.md) | Launcher: controls, files, switches for runs without a mouse |
 | [installer.md](installer.md) | Setup: Ablauf, Pflichtdateien, Testschalter |
 | [macos.md](macos.md) | Nativer macOS-Build: Plattformschicht, Grenzen |
