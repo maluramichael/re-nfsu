@@ -7,7 +7,6 @@
 #include <numeric>
 #include <utility>
 
-#include "autopilot/parallel.h"
 #include "core/sim_math.h"
 #include "game/racing_line.h"
 
@@ -110,7 +109,7 @@ std::vector<DriftSearch::Node> DriftSearch::widen(const std::vector<Node>& beam)
     next.reserve(beam.size() * kPieceCount);
     for (const Node& n : beam)
         for (int k = 0; k < kPieceCount; ++k) next.push_back(n);
-    parallel_probes(next.size(), [&](size_t i) { extend(next[i], static_cast<int>(i % kPieceCount)); });
+    probes_.run(next.size(), [&](size_t i) { extend(next[i], static_cast<int>(i % kPieceCount)); });
     std::vector<size_t> order(next.size());
     std::iota(order.begin(), order.end(), size_t{0});
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return next[a].value > next[b].value; });

@@ -2,8 +2,11 @@
 // The probe runs of the drivers are independent of each other and only read: spread over several cores. Each writes its
 // result to a place of its own and every thread computes with the precision of the caller, so the result does not
 // depend on which thread takes which run.
-#include <algorithm>
 #include <atomic>
+#include <condition_variable>
+#include <cstddef>
+#include <cstdint>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -13,23 +16,44 @@ namespace nfsu::autopilot {
 
 constexpr unsigned kProbeThreads = 12;  // at most this many cores, 16 were no faster (NFS-6534)
 
-// task(i) for i = 0 .. count - 1; returns when all are done.
-template <class Task>
-void parallel_probes(size_t count, const Task& task) {
-    std::atomic<size_t> next{0};
-    auto work = [&] {
-        for (size_t i; (i = next++) < count;) task(i);
-    };
-    std::vector<std::thread> helpers;
-    const unsigned threads = (std::min)(kProbeThreads, (std::max)(1u, std::thread::hardware_concurrency()));
-    const FloatPrecision precision = float_precision();
-    for (unsigned k = 1; k < threads; ++k)
-        helpers.emplace_back([&work, precision] {
-            set_float_precision(precision);
-            work();
-        });
-    work();
-    for (std::thread& t : helpers) t.join();
-}
+// Helper threads that live as long as their planner. A planner probes four times in 0.2 s of driving; a new thread for
+// each batch cost more than the probes on a busy machine (the std::thread of the v141_xp runtime waits until the new
+// thread runs).
+class ProbeThreads {
+public:
+    ProbeThreads() = default;
+    ~ProbeThreads();
+    ProbeThreads(const ProbeThreads&) = delete;
+    ProbeThreads& operator=(const ProbeThreads&) = delete;
+    ProbeThreads(ProbeThreads&&) = delete;
+    ProbeThreads& operator=(ProbeThreads&&) = delete;
+
+    // task(i) for i = 0 .. count - 1 on the calling thread and the helpers; returns when all are done. Only one thread
+    // may call it at a time.
+    template <class Task>
+    void run(size_t count, const Task& task) {
+        run_batch(count, [](const void* t, size_t i) { (*static_cast<const Task*>(t))(i); }, &task);
+    }
+
+private:
+    using Call = void (*)(const void* task, size_t i);
+    void run_batch(size_t count, Call call, const void* task);
+    void take_tasks();
+    void help();
+
+    std::vector<std::thread> helpers_;  // started by the first batch
+    std::mutex mutex_;
+    std::condition_variable wake_;  // a new batch or the end
+    std::condition_variable done_;  // the last helper has left the batch
+    // The batch, set under mutex_ before the helpers wake.
+    Call call_ = nullptr;
+    const void* task_ = nullptr;
+    size_t count_ = 0;
+    FloatPrecision precision_{};
+    std::atomic<size_t> next_{0};
+    uint32_t batch_ = 0;    // counts the batches, a helper takes each once
+    unsigned working_ = 0;  // helpers still in the batch
+    bool stop_ = false;
+};
 
 }  // namespace nfsu::autopilot

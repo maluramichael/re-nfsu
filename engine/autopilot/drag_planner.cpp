@@ -6,8 +6,6 @@
 #include <optional>
 #include <vector>
 
-#include "autopilot/parallel.h"
-
 namespace nfsu::autopilot {
 namespace {
 
@@ -103,7 +101,7 @@ float DragPlanner::probe(const Plan& plan) const {
 
 DragPlanner::Plan DragPlanner::best_of(const std::vector<Plan>& plans, float margin) const {
     std::vector<float> scores(plans.size());
-    parallel_probes(plans.size(), [&](size_t i) { scores[i] = probe(plans[i]); });
+    probes_.run(plans.size(), [&](size_t i) { scores[i] = probe(plans[i]); });
     size_t best = 0;
     for (size_t i = 1; i < plans.size(); ++i)
         if (scores[i] > scores[best] + (best == 0 ? margin : 0.0f)) best = i;

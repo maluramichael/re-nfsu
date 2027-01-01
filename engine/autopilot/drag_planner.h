@@ -5,6 +5,7 @@
 // whether to use nitrous. He only reads the race; the result are the keys of a player.
 #include <vector>
 
+#include "autopilot/parallel.h"
 #include "game/player_input.h"
 #include "game/race_simulation.h"
 
@@ -44,6 +45,7 @@ private:
     int frame_ = 0;  // frames since the last decision
     bool shift_held_ = false;
     bool nitro_held_ = false;
+    mutable ProbeThreads probes_;  // the probe runs of best_of
 };
 
 }  // namespace nfsu::autopilot

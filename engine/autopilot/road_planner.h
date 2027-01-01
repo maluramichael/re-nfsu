@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "autopilot/parallel.h"
 #include "game/race_simulation.h"
 #include "game/racing_line.h"
 
@@ -83,6 +84,7 @@ private:
     Plan plan_;
     Way way_;  // of the last decision, plan_ is its first piece. Empty: none
     uint32_t random_ = 0;
+    mutable ProbeThreads probes_;  // the probe runs of probe_all
 };
 
 }  // namespace nfsu::autopilot

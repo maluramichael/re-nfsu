@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "autopilot/drift_driver.h"
+#include "autopilot/parallel.h"
 #include "game/route.h"
 #include "physics/track_collision.h"
 
@@ -48,6 +49,7 @@ private:
     int frame_ = 0;           // frames since the last decision
     float hold_ = 0;          // s until the next decision
     VehicleControls current_;
+    mutable ProbeThreads probes_;  // the pieces of widen
 };
 
 }  // namespace nfsu::autopilot

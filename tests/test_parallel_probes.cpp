@@ -20,7 +20,8 @@ NFSU_TEST(parallel_probes_precision) {
     constexpr size_t kTasks = 60;
     std::vector<char> same(kTasks, 0);
     std::vector<std::thread::id> threads(kTasks);
-    autopilot::parallel_probes(kTasks, [&](size_t i) {
+    autopilot::ProbeThreads probes;
+    probes.run(kTasks, [&](size_t i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));  // long enough for the helpers to take some
         same[i] = float_precision() == wanted;
         threads[i] = std::this_thread::get_id();
@@ -33,3 +34,4 @@ NFSU_TEST(parallel_probes_precision) {
     check(wrong == 0, "every probe has the precision of the caller, wrong: " + std::to_string(wrong));
     check(helped > 0 || std::thread::hardware_concurrency() < 2, "helpers took " + std::to_string(helped));
 }
+

@@ -4,7 +4,6 @@
 #include <cmath>
 #include <utility>
 
-#include "autopilot/parallel.h"
 #include "core/sim_math.h"
 #include "core/xorshift.h"
 #include "game/ai_line.h"
@@ -192,7 +191,7 @@ float RoadPlanner::probe(const Way& way, const std::vector<Other>& others) const
 
 std::vector<float> RoadPlanner::probe_all(const std::vector<Way>& ways, const std::vector<Other>& others) const {
     std::vector<float> scores(ways.size());
-    parallel_probes(ways.size(), [&](size_t i) { scores[i] = probe(ways[i], others); });
+    probes_.run(ways.size(), [&](size_t i) { scores[i] = probe(ways[i], others); });
     return scores;
 }
 
