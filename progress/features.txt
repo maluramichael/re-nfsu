@@ -69,8 +69,6 @@ Interface | Lap text beside the lap number on open routes | hud_lap_text_place
 Interface | Garage car turned with the mouse, help texts at the pointer, mouse wheel | menu_mouse_turns_the_car,menu_mouse_wheel_leaves_the_part,menu_mouse_no_help_texts
 Interface | Road behind the menu slows down in rim and paint choice | garage_choosing_rims
 Interface | Light streaks in the scene behind the menu | fe_scene_light_streaks
-# NFS-7662
-Interface | Platform under the car in the magazine screen | -
 Interface | Splash screen of the start sequence | frontend_splash_before_profiles,frontend_splash_waits
 Interface | Drift display: colours of the running points, total never behind | hud_drift_points,hud_drift_colours
 Interface | Loading screen with tips before a race | loading_tip_quick_race_turns,loading_tip_quick_race_modes,loading_tip_nitrous_limit,loading_tip_career,loading_page_tips,loading_page_picture
