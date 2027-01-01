@@ -6,12 +6,11 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 
 **Menus and garage**
 
-- [Profile and main menu](frontend/hintergrundszene.md) initially show a stock Skyline in place of the tuned `FE_SKYLINE` (main menu constructor `0x4b2c30`).
 - [Idle camera](frontend/hintergrundszene.md) always starts after 30 seconds. The 120-second delay when flag `0x735e7c` is set is missing (`0x4b0a48`).
 - [Cheat codes](frontend/autowahl.md) cannot unlock cars, including the style rewards in list `0x737668`, kind 6.
 - [Regional car names](frontend/autowahl.md#regions) stay at US values for INTEGRA, TIBURON and MIATA (`0x4c2b00`), also on the trade screen (`0x4c3341`).
 - [Hoods](module-car_visual.md#offen) ignore the attribute that hides the hood decal slot (`0x57ea80`, attribute `0xe80a3b62`).
-- [New performance parts](module-garage.md#nicht-umgesetzt) have a mark on the hub and brand page. The overview lacks the bar that carries the mark (`0x5050d0`).
+- [New performance parts](module-garage.md#remaining-differences) have a mark on the hub and brand page. The overview lacks the bar that carries the mark (`0x5050d0`).
 - [Part level icon](module-garage.md#new-parts-and-the-level-icon) stays bright while scrolling. The original halves its opacity for half a second (`0x4f9e60`).
 - [Magazine covers](frontend/karriere-bildschirme.md#magazine) load `MAGAZINE_TEXTURES.BIN` at menu startup. The original waits until a cover is viewed (`0x51bad0`).
 - [Cover car](frontend/karriere-bildschirme.md#magazine) ignores the slot 12 level increase selected by bit 1 at `+0x450` (cover constructor `0x513780`).
@@ -86,7 +85,6 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 - [Garage and reward cameras](frontend/hintergrundszene.md) use angles chosen for each part here, including on the [reward screen](frontend/reward-screens.md).
 - [Trade-ins](module-garage.md) retain purchased part hashes and add their equivalents for the new car. The original stores most purchases by level and number.
 - [Performance shop](module-garage.md) labels locked and owned levels and lets older saves fill gaps below an installed upgrade.
-- [Preset confirmation](module-garage.md#store-and-restore-custom-car) accepts on the first press. The original starts on Cancel.
 - [The extra F10 menu](module-menu.md) uses English labels, binds only primary keys and offers a career save. Profiles and other bindings use the game menus.
 - [Linux](linux.md#open) ships as an archive for manual extraction with no desktop menu entry.
 
@@ -168,7 +166,7 @@ These questions concern the original. Where the engine needs an answer to run, t
 **Menus and input**
 
 - [Profiles](frontend/spielerprofile.md#offen) have two grey bars at the bottom right. Does the original hide them?
-- [Driver Profile](frontend/spielerprofile.md#offen) can appear once in the main menu with Create and Load (`0x4b325a`). What triggers it?
+- [Driver Profile](frontend/spielerprofile.md#driver-profile-dialog-and-package-bars) appears once in a main menu without a loaded profile, with Create and Load (`0x4b325a`). What triggers it in the original?
 - [After losing the prologue](frontend/karriere-bildschirme.md), does the original also return to the main menu?
 - [Keyboard setup](frontend/optionen-und-pause.md) uses English key names. Where does the original get its labels and how much keyboard input does it accept?
 - [Controller Setup](frontend/optionen-und-pause.md) knows how to return to pause options (`0x4159a0`). How does the player get there in the original?
@@ -176,7 +174,7 @@ These questions concern the original. Where the engine needs an answer to run, t
 - [Leaderboard](frontend/optionen-und-pause.md) has two switches in the original. Does the main menu control the global one?
 - [Quick Race](frontend/quick-race.md) has a direct options message. Which key sends it, and do the screens match a running copy?
 - [Trade-in](module-garage.md) assumes car table order, Cancel selected first and the incoming car on both performance pages.
-- [Vinyl selection](module-garage.md#nicht-umgesetzt) returns to the layers after installation. Does the original?
+- [Vinyl selection](module-garage.md#remaining-differences) returns to the layers after installation. Does the original?
 - [Magazine cover](frontend/karriere-bildschirme.md#magazine) data can raise the engine bay level. Does this visibly change the cover?
 - [Idle orbit](frontend/hintergrundszene.md) starts its vertical cycle at idle entry. Does the original use total elapsed time?
 - [Menu and HUD colours](frontend/pakete-und-formate.md) assume BGRA and ordinary modulation. The PC renderer's channel order and colour scaling remain uncertain.

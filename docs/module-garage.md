@@ -58,7 +58,7 @@ Tasten: Pfeile wählen, Enter öffnet oder kauft, Rücktaste zurück (verwirft d
 - **Preis (V, 0x5a03d0, 0x5a08f0):** Preisliste FrontB 0x34a01, Zeile je Slot, Stufe 1 bis 3. Serienteile kosten nichts. Gekauftes wird nur einmal bezahlt.
 - **Sperre (V, 0x5a1550):** Eine Stufe ist frei, wenn kein Event sie als Belohnung nennt oder das nennende Event gewonnen ist; nach dem Finale ist alles frei. Der Browser kennt Sonderfälle für einzelne Stufen (0x507831), die mit den Daten nichts ändern, weil kein Event diese Stufen als Belohnung führt.
 - **Kauf (V, 0x508620, 0x5089b0):** Reicht das Geld nicht, erscheint "Your bankroll is too low to buy this part"; sonst die Rückfrage "Install this part now?" (Rücktaste = nein).
-- **CUSTOMIZE RIDE (V, `[0x745e30]` = 2):** kostenlos, Teile über Stufe 1 nur nach dem Finale oder wenn schon gekauft; Farben der Stufen 2 und 3 nur, wenn die Stufe in der Karriere gekauft ist (0x4d8440). Jedes Auto behält seinen eigenen Stand, das Schnellrennen fährt damit.
+- **CUSTOMIZE RIDE (V, `[0x745e40]` = 2):** kostenlos, Teile über Stufe 1 nur nach dem Finale oder wenn schon gekauft; Farben der Stufen 2 und 3 nur, wenn die Stufe in der Karriere gekauft ist (0x4d8440). Jedes Auto behält seinen eigenen Stand, das Schnellrennen fährt damit.
 
 ## Lack, Vinyls und Aufkleber (Karte 3555)
 
@@ -191,7 +191,7 @@ NFS-6962. `MU_GaragePerformanceBrand.fng` comes between the level and the purcha
 
 The brand of a turbo picks its sound ([module-audio.md](module-audio.md)). There is one per car, not one per level. The save keeps the one of the career car in the optional line `turbobrand`, those of the cars in CUSTOMIZE RIDE in `rideturbobrand <car> <number>` (`Garage::turbo_brands`). A turbo that nobody chose a brand for sounds like the first one, HKS.
 
-Outside the career (NFS-7650) `FrontEndFlow::accept_tuning` opens the page, from CUSTOMIZE RIDE and from key C in the car list. Left and right only look at a level (`engine/frontend/tuning_page.*`), Accept leads over the brands to the question. Different from the original **(A)**: behind key C every level is there, in any order, and Accept on the fitted level goes on to the tracks.
+Outside the career (NFS-7650) `FrontEndFlow::accept_tuning` opens the page from CUSTOMIZE RIDE; key C in the car list opens the CUSTOMIZE RIDE hub first (0x4bd0c0), whose Performance entry leads to the overview and from there to the tuning page. Left and right only look at a level (`engine/frontend/tuning_page.*`), Accept leads over the brands to the question. Different from the original **(A)**: in CUSTOMIZE RIDE every level is there, in any order.
 
 ## Order of the levels
 
@@ -237,7 +237,7 @@ NFS-7649. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 | Nothing is paid | 0x50ab90 |
 | "Change to stock" takes the performance parts off as well | 0x4acb90, 0x4ac7fa |
 
-The engine opens the overview that key C has in the car list, held to these levels as long as the garage is open. Accept leads to the [brands](#brands-of-a-performance-part). Different from the original: the levels belong to all cars of the quick race together and are not saved, there every car keeps its own (0x5047db). A level set with key C stays on the car even if the garage does not list it.
+Key C in the car list of the quick race opens the CUSTOMIZE RIDE hub (0x4bd0c0); its Performance entry opens the overview, held to these levels as long as the garage is open. Accept leads to the [brands](#brands-of-a-performance-part). Every car of CUSTOMIZE RIDE keeps its own performance levels (0x5047db): `Garage::ride_levels`, saved in the optional line `ridelevels <car> <11 numbers>`; a car changed or restored keeps them (tests `garage_ride_levels_per_car`, `garage_presets`). The level icon and the mark of newly unlocked parts in `MU_HorizontalBrowserBack.fng` are described under [New parts and the level icon](#new-parts-and-the-level-icon).
 
 ## Store and Restore Custom Car
 
@@ -281,9 +281,7 @@ The engine bay (slot 12) follows the engine level: levels 2 and 3 use their own 
 
 ## Remaining differences
 
-- **Engine bay:** its part (slot 12) does not follow the tuning.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
-- Key C in the car list of the quick race opens the overview of the performance parts. In the original it opens the hub of CUSTOMIZE RIDE (0x4bd0c0).
 - Our overview of the performance parts has no bar, so the mark of new performance parts shows on the hub and on the page of the brands only ([New parts and the level icon](#new-parts-and-the-level-icon)).
 
 ## Ends of the lists, and the way back

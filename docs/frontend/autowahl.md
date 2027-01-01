@@ -8,7 +8,8 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
 - Autowahl: `MU_QuickRaceCarSelect.fng` über `GarageMain.fng` (player name in `PlayerName_P1`), das Auto zeichnet `MenuMode` in 3D
   mit der Frontend-Lichttabelle davor. Links/rechts wechselt unter allen Tunern (CarTypeInfo +0xc54 == 0) mit Ordner unter
   `Cars/`. Enter führt zur Streckenwahl, C (im Spiel JOY_EVENT_FENG_BUTTON1, "Customize Car") öffnet
-  das Tuning, Rücktaste zurück zur Modusauswahl. Ausgeblendet: Schloss, Demo-Hinweis.
+  den CUSTOMIZE RIDE-Knoten (Hub mit Performance und Presets), Rücktaste führt zur Modusauswahl. Ausgeblendet:
+  Schloss, Demo-Hinweis.
 - Car lists (NFS-6431, `engine/frontend/car_list_flow.cpp`): quick race 0x4bc170, CUSTOMIZE RIDE 0x4c66d0, first career car 0x4c42d0 and trade 0x4c3240 leave out
   locked cars. The list has two ends, left and right do not wrap (0x4bd0f0, 0x4c69f0, 0x4c4570). `car_thumb` shows the row of
   maker logos, `SecondaryCarLogo` the logo of the model (0x4c6970, 0x4c2b00). The names and logos are those of the USA

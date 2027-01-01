@@ -64,9 +64,12 @@ Our own rules, because the original never shows this mode: the options come befo
 
 A row consists of several objects. The button hands the messages Highlight, Unhighlight, left and right on to its label, value, bar and arrow: that is answer kind 1 in `MsgR` (message `Ru` to object `Rt`). `PackagePlayer::send` follows it.
 
+## Race options directly from the mode list
+
+`MU_QuickRaceModeSelect.fng` shows the prompt "Race Options" (`Customize` object, `JOY_EVENT_FENG_BUTTON1`, key C) beside the modes. Pressing it opens `MU_QuickRaceOptions_PC.fng` directly for the highlighted mode; Accept sends message `0x9089192b` in the original handler 0x4b7a90: it closes the options package and continues to the quick race car selection of that mode instead of starting the race. The changed options stay in the profile. Back returns to the mode list. Test: `quick_race_direct_options`.
+
 ## Assumptions and open points
 
-- The message 0x9089192b in the mode list opens the options directly (key unknown). Not built.
 - The pictures of the package were checked against the code and the game data, not against a recording of the original.
 
 Tests: `tests/test_quick_race.cpp` and `free_run_from_menu`.

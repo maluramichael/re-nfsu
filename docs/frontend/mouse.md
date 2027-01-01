@@ -47,7 +47,7 @@ The message 0x4b0c38ff that stood here before does not occur in the program (sea
 
 ## Help texts at the pointer
 
-The original has the code but never shows one. After one second of rest 0x41e670 looks for a text object with flag 0x10 under the pointer and shows the text `PCHELP_<label>` in `PC_ContextHelp.fng` (made in 0x41e4d0). None of the texts in the packages of the game has this flag, and no place was found that sets it later. The five texts that exist (Go Underground, Quick Race, Customize, Options, Play Online) say "context help goes here" in English and `German PCHELP_OPTIONS` and the like in other languages. So there is nothing to rebuild.
+The original has the code but never shows one. After one second of rest 0x41e670 looks for a text object with flag 0x10 under the pointer and shows the text `PCHELP_<label>` in `PC_ContextHelp.fng` (made in 0x41e4d0). None of the texts in the packages of the game has this flag, and no place was found that sets it later. The five texts that exist (Go Underground, Quick Race, Customize, Options, Play Online) say "context help goes here" in English and `German PCHELP_OPTIONS` and the like in other languages. So there is nothing to implement.
 
 ## Our own additions
 
