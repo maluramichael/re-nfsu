@@ -1,6 +1,7 @@
 // The probe runs of the autopilot compute the same in every thread (autopilot/parallel.h).
 #include <atomic>
 #include <chrono>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -71,4 +72,32 @@ NFSU_TEST(parallel_probes_batches) {
         }
         at_24_bits = !at_24_bits;
     }
+}
+
+// A task that throws on the calling thread: run waits for the helpers before the exception leaves it, since they call
+// the task and its captures, and hands out no further tasks.
+NFSU_TEST(parallel_probes_exception) {
+    constexpr size_t kTasks = 1000;
+    const std::thread::id caller = std::this_thread::get_id();
+    std::atomic<int> started{0}, ended{0};
+    autopilot::ProbeThreads probes;
+    bool thrown = false;
+    try {
+        probes.run(kTasks, [&](size_t) {
+            ++started;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            ++ended;
+            if (std::this_thread::get_id() == caller) throw std::runtime_error("probe failed");
+        });
+    } catch (const std::runtime_error&) {
+        thrown = true;
+    }
+    const int at_return = started;
+    check(thrown, "the exception of the task leaves run");
+    check(ended == at_return, "helpers still in a task when run returned: " + std::to_string(at_return - ended));
+    check(at_return < static_cast<int>(kTasks), "tasks after the exception: " + std::to_string(at_return));
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    check(started == at_return, "tasks begun after run returned: " + std::to_string(started - at_return));
+    // The helpers still take the next batch. One still in the old batch would leave this one for ever.
+    if (ended == started) check_batch(probes, 25);
 }

@@ -29,7 +29,8 @@ public:
     ProbeThreads& operator=(ProbeThreads&&) = delete;
 
     // task(i) for i = 0 .. count - 1 on the calling thread and the helpers; returns when all are done. Only one thread
-    // may call it at a time.
+    // may call it at a time. An exception of a task on the calling thread leaves run once the helpers are out of the
+    // batch, the remaining tasks do not run. One on a helper ends the program.
     template <class Task>
     void run(size_t count, const Task& task) {
         run_batch(count, [](const void* t, size_t i) { (*static_cast<const Task*>(t))(i); }, &task);
@@ -39,6 +40,7 @@ private:
     using Call = void (*)(const void* task, size_t i);
     void run_batch(size_t count, Call call, const void* task);
     void take_tasks();
+    void wait_for_helpers();
     void help();
 
     std::vector<std::thread> helpers_;  // started by the first batch

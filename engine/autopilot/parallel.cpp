@@ -29,8 +29,18 @@ void ProbeThreads::run_batch(size_t count, Call call, const void* task) {
         working_ = unsigned(helpers_.size());
     }
     wake_.notify_all();
-    take_tasks();
-    // A helper that wakes late still takes part: task must stay alive until every helper has left the batch.
+    try {
+        take_tasks();
+    } catch (...) {
+        next_ = count_;  // the helpers take no further task
+        wait_for_helpers();
+        throw;
+    }
+    wait_for_helpers();
+}
+
+void ProbeThreads::wait_for_helpers() {
+    // A helper that wakes late still takes part: the task must stay alive until every helper has left the batch.
     std::unique_lock<std::mutex> lock(mutex_);
     done_.wait(lock, [this] { return working_ == 0; });
 }
