@@ -26,6 +26,7 @@ A click ends in the same `press(MenuKey)` as the key, so sound, locks and questi
 - **EA Trax:** 0x4d5120. `Left_button_01` and `Right_button_01` change the play mode, `_03` to `_06` switch the song of a row, but only of the chosen one. `UP_scrolling_arrow` and `DOWN_scrolling_arrow` scroll, the small ones with `01` beside "Move Track" move the song at once.
 - **Colours:** 0x4dc3f0, the arrows `Colorpick_Arrow_*` around the colour and `Materialpick_Arrow_*` for the colour group. **Vinyl layers:** 0x4e3960, `mouse_over_L_02` and `_R_02` move the layer, `COLOUR_VINYL_BUTTON` opens its colours.
 - **Bar:** `PC_menubar.fng` lies over every screen that has an object `DisplayMenuBar` (0x4f7f60). Objects called `back_tag`, `next_tag`, `quit_tag`, `customize_tag`, `stock_tag` and so on choose its entries (0x4f8000, 0x4e6ac0). Clicks: 0x4e7320. This is the way back by mouse, no package answers to the right button. While a question is open only BACK and NEXT work (0x4e7600; there QUIT stays active, but it would only ask again).
+- **Garage camera:** holding the left button and dragging turns the car view (yaw from horizontal movement, elevation from vertical, `FEMouseCursor_CarOrbitX/Y` 0x7064a4/0x7064a8, rate 0.5 in 0x4b0c00); the wheel starts the free look (the distance limits are both 6, so it does not zoom; see below). Outside the garage the wheel does nothing, as in the original.
 
 ## Turning the car
 
@@ -46,7 +47,7 @@ The message 0x4b0c38ff that stood here before does not occur in the program (sea
 
 ## Help texts at the pointer
 
-The original has the code but never shows one. After one second of rest 0x41e670 looks for a text object with flag 0x10 under the pointer and shows the text `PCHELP_<label>` in `PC_ContextHelp.fng` (made in 0x41e4d0). None of the texts in the packages of the game has this flag, and no place was found that sets it later. The five texts that exist (Go Underground, Quick Race, Customize, Options, Play Online) say "context help goes here" in English and `German PCHELP_OPTIONS` and the like in other languages. So there is nothing to implement.
+The original has the code but never shows one. After one second of rest 0x41e670 looks for a text object with flag 0x10 under the pointer and shows the text `PCHELP_<label>` in `PC_ContextHelp.fng` (made in 0x41e4d0). None of the texts in the packages of the game has this flag, and no place was found that sets it later. The five texts that exist (Go Underground, Quick Race, Customize, Options, Play Online) say "context help goes here" in English and `German PCHELP_OPTIONS` and the like in other languages. So there is nothing to rebuild.
 
 ## Our own additions
 

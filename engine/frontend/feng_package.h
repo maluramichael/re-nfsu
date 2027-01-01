@@ -121,7 +121,6 @@ struct FengObject {
     // 'Sl' Zeilenabstand, 'Sw' maximale Breite (Umbruch).
     std::u16string text;
     uint32_t label_hash = 0;
-    std::string label_name;  // 'SL', name of the language text, e.g. QUICK_RACE for PCHELP_QUICK_RACE
     uint32_t justification = 0;
     int32_t leading = 0;
     uint32_t max_width = 0;

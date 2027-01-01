@@ -57,8 +57,6 @@ public:
     const PackagePlayer& player() const { return *player_; }
     // Package below the screen or nullptr (mark 1 in the registry 0x6f94d8, Caliko06 gameflow.md section 4).
     const PackagePlayer* background() const { return background_.get(); }
-    // A loaded FEng package by file name, e.g. PC_ContextHelp.fng; nullptr if missing.
-    const FengPackage* package(const std::string& name) const { return find_package(packages_, name); }
     const PackagePlayer* middle() const { return middle_.get(); }  // above it (the bar of the garage) or nullptr
     // Bar with BACK, NEXT and QUIT (menu_bar.h) or nullptr.
     const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
