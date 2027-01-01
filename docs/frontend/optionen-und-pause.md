@@ -6,7 +6,7 @@ Gelesen an der Disassembly des eigenen Abbilds und an den Paketen; Funktionsname
 
 ### Hauptmenü
 
-`Screen_MU_Main_PC::NotificationMessage` 0x4b3240: OPTIONS geht nach `MU_OptionsSelector_PC.fng`, STATISTICS nach `MU_UG_StatsScreen.fng`, CUSTOMIZE RIDE nach `MU_MainMenuCarCustomize.fng`, PLAY ONLINE nach `MU_Online_NetworkLogin.fng`. Die Beschreibung unter dem Menü setzt der Code je Knopf (0x4b31b0), das ist jetzt nachgebaut.
+`Screen_MU_Main_PC::NotificationMessage` 0x4b3240: OPTIONS geht nach `MU_OptionsSelector_PC.fng`, STATISTICS nach `MU_UG_StatsScreen.fng`, CUSTOMIZE RIDE nach `MU_MainMenuCarCustomize.fng`, PLAY ONLINE nach `MU_Online_NetworkLogin.fng`. Die Beschreibung unter dem Menü setzt der Code je Knopf (0x4b31b0), das ist jetzt umgesetzt.
 
 | Knopf | Hier |
 |---|---|

@@ -29,7 +29,7 @@ Stand 07.12.2026. Für die nächste Session: zuerst `AGENTS.md` und `docs/xp-bui
 - `engine/assets/jdlz.cpp` eigenständig neu, Test `jdlz_stream`.
 - Kleinigkeiten (Cubemap-Herkunft, keine internen Hashes, kein `dis.py`-Verweis, Flare-Tabelle nur in `fx/lamp_flares`), Adressen an allen behaltenen Exe-Tabellen.
 - Veröffentlicht: github.com/maluramichael/re-nfsu mit der normalen History (seit 05.12.2026, Karte 3341), `git push` geht an beide Push-Adressen.
-- Leistungsklasse RideInfo+0x424 (0x57f2b0/0x581b30) und Startimpuls 0x479640 nachgebaut, HUD-Schaltlicht nutzt die Klasse. Die Lücke SKYLINE 0-60 mph (4,38 s) erklärt der Impuls nicht (Allrad löst ihn nicht aus).
+- Leistungsklasse RideInfo+0x424 (0x57f2b0/0x581b30) und Startimpuls 0x479640 umgesetzt, HUD-Schaltlicht nutzt die Klasse. Die Lücke SKYLINE 0-60 mph (4,38 s) erklärt der Impuls nicht (Allrad löst ihn nicht aus).
 - Minimap-Kasten untersucht: Rechnung entspricht world.efx, Textur ist deckend dunkelblau; ohne Vergleichsbild vom Original kein Fehler belegt (`module-hud.md`).
 
 ## Erledigt am 02.12.2026 nachmittags und abends (ohne XP-Testrechner)
@@ -69,7 +69,7 @@ Bleibt ein Punkt nach doppeltem Zeitrahmen hängen: Stand committen, Lücke in `
 ## Entscheidungen (30.11.2026)
 
 - Eigenständiges Spiel, keine Hooks, keine Original-DLLs, alter SafeDisc-/Ghidra-Weg entfernt.
-- Exakt wie das Original nachbauen, Quelle ist das Dekompilat von Caliko06, in eigener Weise.
+- Exakt wie das Original umsetzen, Quelle ist das Dekompilat von Caliko06, in eigener Weise.
 - Öffentlich auf GitHub mit der normalen, am 05.12.2026 per filter-repo bereinigten History. Lizenz MIT, Herkunftshinweis auf Caliko06. Shader eigenständig neu, Exe-Zahlentabellen behalten.
 
 ## Offene Fragen (gesammelt 02.12.2026)

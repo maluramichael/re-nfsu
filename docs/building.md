@@ -1,5 +1,7 @@
 # Building
 
+How to build re-nfsu, an unofficial fan-made engine for Need for Speed Underground, from source.
+
 ## Windows
 
 Building is done on Windows 10 or 11, it does not work on Windows XP itself. You need:

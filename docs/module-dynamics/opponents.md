@@ -4,7 +4,7 @@ Part of [module-dynamics.md](../module-dynamics.md).
 
 ## Corner and brake limits of the opponents
 
-Read in the machine code of `Speed.exe` 1.4 (NFS-6975), rebuilt in `game/opponent_pace.h`. **The original has no such limits.** An opponent works out neither the curvature ahead nor a braking distance. The files of the track say how fast to drive, and the brake follows a simple controller.
+Read in the machine code of `Speed.exe` 1.4 (NFS-6975), implemented in `game/opponent_pace.h`. **The original has no such limits.** An opponent works out neither the curvature ahead nor a braking distance. The files of the track say how fast to drive, and the brake follows a simple controller.
 
 **Target speed** (0x44c550)
 
@@ -26,7 +26,7 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6975), rebuilt in `game/opponen
 - Opponents in street races drive by this. The player's car with `-autodrive` and the autopilot keep the limits of `AiDriver` and their own planning, except for an [over-car](#over-car-with--autodrive).
 - Some actions set a target of their own instead ("Actions of the opponents"). The racing lines are in the next section.
 - Own rules: only nodes less than 100 m along the route from the car count, and the limits because of traffic stay.
-- Guesses: the first shift is drawn at the start of the race. The original also leaves the cut by slip out for one type of car (3) and for a flag of the racer that we take for "has finished"; neither is rebuilt.
+- Guesses: the first shift is drawn at the start of the race. The original also leaves the cut by slip out for one type of car (3) and for a flag of the racer that we take for "has finished"; neither is implemented.
 
 Measured before and after NFS-6975, all 32 circuit and sprint races, one player car with `-autodrive` against three opponents (seconds are the mean time of the opponents, resets are added up over 96 cars):
 
@@ -59,7 +59,7 @@ Test: `over_car_wins_1001`.
 
 ## Racing lines of the opponents
 
-Read in the machine code of `Speed.exe` 1.4 (NFS-6979), rebuilt in `game/road_walk.h`, `game/opponent_path.h` and `game/opponent_steering.h`. An opponent does not look for a line. The files of the track hold five of them, and the driver steers at a point some way ahead on its own.
+Read in the machine code of `Speed.exe` 1.4 (NFS-6979), implemented in `game/road_walk.h`, `game/opponent_path.h` and `game/opponent_steering.h`. An opponent does not look for a line. The files of the track hold five of them, and the driver steers at a point some way ahead on its own.
 
 **Which way** (0x44cf30, 0x5a53c0, 0x458bd0)
 
@@ -104,7 +104,7 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6979), rebuilt in `game/road_wa
 - Where the road network gives no way on, the opponent uses the line of `AiDriver` again. A car that is reset is still put on that line.
 - Own rule: evading traffic shifts the point ahead sideways. Passing, blocking and drafting shift the path, see the next section. The rule that takes the foot off the throttle at full lock does not apply on the road network.
 - Own simplification: one sum of impulses for all walls of a car, the original has one for each polygon.
-- Not rebuilt: with both front wheels in the air the original turns the wheels the way the car moves, at most 5 degrees (0x45f2b4).
+- Not implemented: with both front wheels in the air the original turns the wheels the way the car moves, at most 5 degrees (0x45f2b4).
 - A byte in the link (+0xf, read at 0x4628b2) closes a branch. It is 0 in every link of the 16 race tracks and of the 14 drift and drag tracks, so our reader leaves it out (NFS-7020).
 
 Measured before and after as above, on macOS. Only the three opponents count, so the numbers do not compare with the table above, which was measured in another way:
@@ -121,9 +121,9 @@ Tests: `opponent_path_points_of_the_line`, `opponent_path_over_a_branch`, `oppon
 
 ## Actions of the opponents
 
-Read in the machine code of `Speed.exe` 1.4 (NFS-7020, Avoid in NFS-7035, the reactions in NFS-7088, GetUnstuck in NFS-7149), rebuilt in `game/opponent_actions.h` with the ways past a car in `game/opponent_ways.h` and the reactions to crossing traffic, hits and accidents in `game/opponent_reactions.h`, backing out in `game/opponent_unstuck.h`. Caliko06's `docs/re/race_ai.md` describes Pass, Block and Draft, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
+Read in the machine code of `Speed.exe` 1.4 (NFS-7020, Avoid in NFS-7035, the reactions in NFS-7088, GetUnstuck in NFS-7149), implemented in `game/opponent_actions.h` with the ways past a car in `game/opponent_ways.h` and the reactions to crossing traffic, hits and accidents in `game/opponent_reactions.h`, backing out in `game/opponent_unstuck.h`. Caliko06's `docs/re/race_ai.md` describes Pass, Block and Draft, both readings agree. An opponent always does exactly one thing. In every frame the selector (0x44d8b0) asks for each action whether it wants to start, and a new one only replaces an action of a lower rank (0x44bc30).
 
-| Action | Rank | Rebuilt |
+| Action | Rank | Implemented |
 |---|---|---|
 | PickRouteToAvoidAnimation (0x454930) | 600 | no: the train, see below |
 | GetUnstuck (0x451b00) | 500 | yes |
@@ -231,9 +231,9 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - It also ends then when something has been touching the rear for 0.4 s at 5 m/s or less, or when the car backs off the road and stands more than 70 degrees across it (0x451f10, 0x6b75f8). After 5 s it ends in any case (0x454c50, 0x6b75c0).
 - At the end the steering and the pedals start afresh (0x452190, 0x45e650).
 
-**The third value for the pedals** (action +0x1ec) has no effect. IJustGotHit, AvoidCross, Accident and GetUnstuck set it to 0 or 2, and 0x44c550 hands it to the controller with the wished speed (0x45e180), which keeps it at +0x208. After that only the code that saves and loads the state of the controller (0x45e205) touches it. No other instruction of the driver reads it, so there is nothing to rebuild. The second value goes to +0x204, a time that is only counted down (0x45f6f9).
+**The third value for the pedals** (action +0x1ec) has no effect. IJustGotHit, AvoidCross, Accident and GetUnstuck set it to 0 or 2, and 0x44c550 hands it to the controller with the wished speed (0x45e180), which keeps it at +0x208. After that only the code that saves and loads the state of the controller (0x45e205) touches it. No other instruction of the driver reads it, so there is nothing to implement. The second value goes to +0x204, a time that is only counted down (0x45f6f9).
 
-**PickRouteToAvoidAnimation** (0x454930, update 0x454c90), not rebuilt
+**PickRouteToAvoidAnimation** (0x454930, update 0x454c90), not implemented
 
 - It starts when a link on the path is closed by an animation, that is the train (link kind 9, 0x454a20). Such links do not occur on the 16 race tracks. Only the drag track 1201 has the train, and our drag drivers have a planner of their own.
 
@@ -242,7 +242,7 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 | Update | What it does |
 |---|---|
 | 0x454490 | ObeyTrafficIntersections (vtable 0x6c92ac), only for traffic. `TrafficJunctions` handles right of way (0x5aaca0), and `Traffic::yield_at` slows or stops cars. Test `traffic_junction_right_of_way`. |
-| 0x4515c0 | PullOver (vtable 0x6c925c), about 15 m/s (0x6b7658) or braking. The selector of the opponents never asks for it. Not rebuilt. |
+| 0x4515c0 | PullOver (vtable 0x6c925c), about 15 m/s (0x6b7658) or braking. The selector of the opponents never asks for it. Not implemented. |
 
 **In the engine**
 
@@ -257,7 +257,7 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - Crossing traffic is rare in our street races: with the highest traffic, in 4 of 288 races an opponent had to react to it.
 - Own simplification: there is one timer for each end of the car instead of one for each body that touches it (`game/touch_timer.h`). A touch goes on when another body takes over.
 - An opponent without a road under its path and the player's car with `-autodrive` keep the own rule for backing out in `AiDriver::back_out`.
-- Not rebuilt: the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860).
+- Not implemented: the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860).
 
 Measured on macOS as above, 32 races each, only the three opponents count:
 

@@ -64,7 +64,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `frontend`, `hud`, `fx`, `gam
 | `winui/` | window code of the setup (dialog, test switches, folder picker, manifest) | `installer.md` |
 | `app/` | `nfsu.exe`: `main.cpp` (Hauptschleife, `-shot`), `mode.h` (Schnittstelle), `menu_mode`, `race_mode`, `viewer_modes` (track, car), `game_audio`, `options`, `wall_overlay` | dieses Dokument |
 | `validate/` | `nfsu_validate.exe`: Offscreen-Rendering aller Autos und Strecken, Szenarien, Bericht | `module-validation.md` |
-| `shaders/` | HLSL-Nachbauten der Original-Effekte (car, world*, filter, particle, flat), beim Bauen mit fxc zu vs/ps_2_0 | |
+| `shaders/` | HLSL-Fassungen der Original-Effekte (car, world*, filter, particle, flat), beim Bauen mit fxc zu vs/ps_2_0 | |
 | `tests/` | `nfsu_test.exe`: alle Leser und Module gegen die echten Dateien | |
 | `tools/` | `build.py`, `validate.py`, `shots.py` (Galerie) | |
 
@@ -113,7 +113,7 @@ Im Rennen öffnet Escape das Pausemenü (MU_Pause_PC.fng: Resume Race, Restart, 
 
 ### Anzeige
 
-Gleiches Verhalten wie in den anderen Nachbauten (re-playbook HANDBUCH.md Abschnitte 4 bis 8, 10 und 18; Namen wie in re-sacredgold).
+Gleiches Verhalten wie in unseren anderen Engines (re-playbook HANDBUCH.md Abschnitte 4 bis 8, 10 und 18; Namen wie in re-sacredgold).
 
 - **Fenstermodi:** Fenster mit Rahmen, randlos über den ganzen Monitor (`WS_POPUP`, Vorgabe für Vollbild) oder exklusives Vollbild von Direct3D 9 (nächster Modus in X8R8G8B8 in Monitorgröße, lehnt der Treiber ab: randlos). Alt+Enter schaltet zwischen Fenster und Vollbild um; die Eingabetaste kommt dabei im Spiel nicht an. Vor jedem Umschalten gibt der Modus seine D3DPOOL_DEFAULT-Ziele frei. `app/display.*`, `Window::set_windowed/set_borderless/set_popup`, `Device::set_windowed/set_exclusive`.
 - **Oberfläche:** Menü, HUD und Streckenkarte rechnen auf dem virtuellen 640x480-Schirm des Originals. Er liegt mit einem Faktor für beide Achsen mittig im Bildpuffer (`ui_rect` in `engine/gfx/viewport.cpp`, Test `viewport_ui_rect`). Ganzzahlig (Vorgabe): auf den nächsten ganzen Faktor runden, solange höchstens etwa 10 % über den Rand ragen, sonst abrunden; würde das Abrunden um mehr als ein Viertel verkleinern, bleibt der Faktor gebrochen (25-%-Grenze). 1920x1080 ergibt 2 (1280x960), 1600x900 ergibt 2 (ragt 30 Zeilen oben und unten über), 1024x768 bleibt bei 1,6. Die 3D-Welt im Rennen zeichnet immer in voller Auflösung.

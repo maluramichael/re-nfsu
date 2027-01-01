@@ -13,7 +13,7 @@ Bildbelege (alle bei Nacht, Spielerauto RX7 auf dem Routenknoten, Kamera dahinte
 
 ### R1. Shader statt fester Pipeline (V)
 
-`Effects_CreateAll 0x40e180` entschlüsselt jede `.efx` (XOR 0xaa), übersetzt sie mit dem eingebauten D3DX und nimmt die erste Technik, die gültig ist; auf jeder Karte mit Shader Model 2 ist das Technik 0 (`[0x736418] = 1`). Nachgebaut ist deshalb je Datei die Technik `world` als vs_2_0/ps_2_0 (`shaders/<name>.vs.hlsl`/`.ps.hlsl`), Rechnung Zeile für Zeile wie in der `.efx`:
+`Effects_CreateAll 0x40e180` entschlüsselt jede `.efx` (XOR 0xaa), übersetzt sie mit dem eingebauten D3DX und nimmt die erste Technik, die gültig ist; auf jeder Karte mit Shader Model 2 ist das Technik 0 (`[0x736418] = 1`). Umgesetzt ist deshalb je Datei die Technik `world` als vs_2_0/ps_2_0 (`shaders/<name>.vs.hlsl`/`.ps.hlsl`), Rechnung Zeile für Zeile wie in der `.efx`:
 
 | Shader | Rechnung | Konstanten |
 |---|---|---|

@@ -10,13 +10,13 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 - [Idle camera](frontend/hintergrundszene.md) always starts after 30 seconds. The 120-second delay when flag `0x735e7c` is set is missing (`0x4b0a48`).
 - [Cheat codes](frontend/autowahl.md) cannot unlock cars, including the style rewards in list `0x737668`, kind 6.
 - [Quick Race](frontend/quick-race.md) ignores the mode list shortcut to options (message ID `0x9089192b`, options screen `0x4b8e60`).
-- [Car selection](module-garage.md#nicht-nachgebaut) opens performance tuning directly on C, skipping the Customize Ride hub (`0x4bd0c0`).
+- [Car selection](module-garage.md#nicht-umgesetzt) opens performance tuning directly on C, skipping the Customize Ride hub (`0x4bd0c0`).
 - [Quick Race tuning](module-garage.md#performance-in-customize-ride) shares one unsaved set of levels across cars. The original keeps levels per car (`0x5047db`).
 - [Custom car presets](module-garage.md#store-and-restore-custom-car) omit the performance levels at slot offset `+0x2e0` (`0x4ac750`).
 - [Regional car names](frontend/autowahl.md) stay at US values for INTEGRA, TIBURON and MIATA (`0x4c2b00`), including the [HONDA name for INTEGRA](module-garage.md) on the trade screen (`0x4c3341`).
-- [Engine bay](module-garage.md#nicht-nachgebaut) geometry stays unchanged when the engine is tuned (slot 12 in the slot table at `0x6f0970`).
+- [Engine bay](module-garage.md#nicht-umgesetzt) geometry stays unchanged when the engine is tuned (slot 12 in the slot table at `0x6f0970`).
 - [Hoods](module-car_visual.md#offen) ignore the attribute that hides the hood decal slot (`0x57ea80`, attribute `0xe80a3b62`).
-- [New performance parts](module-garage.md#nicht-nachgebaut) have a mark on the hub and brand page. The overview lacks the bar that carries the mark (`0x5050d0`).
+- [New performance parts](module-garage.md#nicht-umgesetzt) have a mark on the hub and brand page. The overview lacks the bar that carries the mark (`0x5050d0`).
 - [Part level icon](module-garage.md#new-parts-and-the-level-icon) stays bright while scrolling. The original halves its opacity for half a second (`0x4f9e60`).
 - [Magazine covers](frontend/karriere-bildschirme.md#magazine) load `MAGAZINE_TEXTURES.BIN` at menu startup. The original waits until a cover is viewed (`0x51bad0`).
 - [Cover car](frontend/karriere-bildschirme.md#magazine) ignores the slot 12 level increase selected by bit 1 at `+0x450` (cover constructor `0x513780`).
@@ -181,7 +181,7 @@ These questions concern the original. Where the engine needs an answer to run, t
 - [Leaderboard](frontend/optionen-und-pause.md) has two switches in the original. Does the main menu control the global one?
 - [Quick Race](frontend/quick-race.md) has a direct options message. Which key sends it, and do the screens match a running copy?
 - [Trade-in](module-garage.md) assumes car table order, Cancel selected first and the incoming car on both performance pages.
-- [Vinyl selection](module-garage.md#nicht-nachgebaut) returns to the layers after installation. Does the original?
+- [Vinyl selection](module-garage.md#nicht-umgesetzt) returns to the layers after installation. Does the original?
 - [Magazine cover](frontend/karriere-bildschirme.md#magazine) data can raise the engine bay level. Does this visibly change the cover?
 - [Idle orbit](frontend/hintergrundszene.md) starts its vertical cycle at idle entry. Does the original use total elapsed time?
 - [Menu and HUD colours](frontend/pakete-und-formate.md) assume BGRA and ordinary modulation. The PC renderer's channel order and colour scaling remain uncertain.

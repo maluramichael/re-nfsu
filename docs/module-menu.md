@@ -43,7 +43,7 @@ Beim Schließen gehen die Werte in die laufenden Einstellungen (Lautstärke wirk
 
 ## Performance display
 
-Frames per second, frame time and, in a network game, latency, drawn on top of the finished frame (`app/perf_overlay.cpp`, the part of all rebuilds is `re/perf.h` of [anvil](https://github.com/maluramichael/anvil)). Off by default. **Ctrl+F11** goes off, small, detailed, also without the F10 menu; the choice is written to `nfsu.ini`.
+Frames per second, frame time and, in a network game, latency, drawn on top of the finished frame (`app/perf_overlay.cpp`, the part all our engines share is `re/perf.h` of [anvil](https://github.com/maluramichael/anvil)). Off by default. **Ctrl+F11** goes off, small, detailed, also without the F10 menu; the choice is written to `nfsu.ini`.
 
 - `performance_display = off | small | detailed`, `performance_corner = top_left | top_right | bottom_left | bottom_right`.
 - Network game: the host shows each player, a player shows the host, there and back in ms (`NetGame::round_trip_ms`; unknown after 3 s without a state). Detailed also shows packets per second out and in, and the states that never came (gaps in their numbers).

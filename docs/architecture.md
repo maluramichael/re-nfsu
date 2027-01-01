@@ -1,6 +1,6 @@
 # Architecture
 
-re-nfsu is a static engine library (`engine/`) with a few small programs on top of it. Everything is C++17, built for Windows XP (`v141_xp`, Win32), Direct3D 9 on Windows and OpenGL elsewhere, no third-party libraries on Windows.
+re-nfsu is an unofficial fan-made engine: a static library (`engine/`) with a few small programs on top of it. Everything is C++17, built for Windows XP (`v141_xp`, Win32), Direct3D 9 on Windows and OpenGL elsewhere, no third-party libraries on Windows.
 
 ## Programs
 

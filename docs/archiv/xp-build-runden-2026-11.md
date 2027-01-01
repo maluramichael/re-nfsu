@@ -46,7 +46,7 @@ Acht Pakete aus parallelen Worktrees, nacheinander mit `git merge --no-ff` auf m
 
 Eigene Regeln der Integration (nicht aus Speed.exe) stehen in `engine/game/race_simulation.h`: Wandkontakt über Kugeln, Handbremse im Countdown, KI-Linie und Sichtprüfung, Zurücksetzen festgefahrener KI-Autos (8 s ohne 10 m Weg, auf den Routenpunkt 30 m voraus). Rückwärts fährt die KI über die Bremse, weil die Automatik in `vehicle.cpp` erst bei Stillstand und Bremse den Rückwärtsgang einlegt und dann Gas und Bremse tauscht.
 
-## Runde 2: Nachbau nach dem Original (30.11.2026)
+## Runde 2: Umsetzung nach dem Original (30.11.2026)
 
 Ziel: Fahrgefühl, rollende Bewegungen, Grafik und Effekte exakt wie im Original, nach dem Dekompilat von Caliko06 (`census/ghidra/decomp_*.c`), eigenem Disassembly des Speicherabbilds und den entschlüsselten Original-Shadern (`.local/game/fx/*.efx`, XOR 0xAA, nicht im Repo). Sechs Pakete aus parallelen Worktrees, nacheinander mit `git merge --no-ff` auf master: dynamics, camera, car_render, world_render, effects, hud, danach in einem eigenen Schritt verdrahtet. Einzelheiten, Belege und Vermutetes je Paket: `module-dynamics.md`, `module-camera.md`, `module-car_render.md`, `module-world_render.md`, `module-effects.md`, `module-hud.md`.
 

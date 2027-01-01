@@ -1,6 +1,6 @@
 # For coding agents
 
-re-nfsu is a new engine in C++17 for Need for Speed Underground (PC, 2003). It reads the data files of the player's own installation and has to behave like the original game. It runs down to Windows XP, and builds on macOS and Linux. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
+re-nfsu is an unofficial fan-made engine for Need for Speed Underground (PC, 2003), written from scratch in C++17. It reads the data files of the player's own installation and has to behave like the original game. It runs down to Windows XP, and builds on macOS and Linux. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
 
 The starting knowledge about formats, names and behaviour comes from the browser port by Caliko06 ([nfsu-browser](https://github.com/Caliko06/need-for-speed-underground-browser), commit `78f6fc3`). Plan: [docs/xp-build.md](docs/xp-build.md). Index of all documents: [docs/README.md](docs/README.md).
 

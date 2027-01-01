@@ -35,7 +35,7 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
     0x34a08 of GLOBALB, ten cars, mask 0xff) in the order of the rewards, whose value is the hash of a preset (chunk 0x30220 of
     FrontB). Before them come three cars for online races (mask 8) with the presets ONLINE_RX7, ONLINE_NEON and ONLINE_CELICA.
   - A car for style points is in the list once its reward is reached (byte per reward at 0x758ad8), or with its cheat code
-    (kind 6 of the list at 0x737668, not rebuilt). Locked ones are left out. The order is Nismo Sentra, Vortex Integra, Petey
+    (kind 6 of the list at 0x737668, not implemented). Locked ones are left out. The order is Nismo Sentra, Vortex Integra, Petey
     Pablo, Eddie, Melissa, Samantha, Junkman, Rob Zombie, Mystikal, lostprophets, as in footage of the PC version.
   - The cars for online races go to the front of the list (0x4bc4ab), so CELICA is the first there. They have level 2 on every
     path (0x4ac1cb).

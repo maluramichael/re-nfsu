@@ -15,7 +15,7 @@ Runde 2. Ersetzt die eigenen Modelle aus `docs/module-vehicle.md` (quasistatisch
 
 Konstruktor 0x476840 baut eine Liste von Bauteilen; `Vehicle` hält sie als Strukturen:
 
-| Original | Nachbau | Zustand (integriert) |
+| Original | Engine | Zustand (integriert) |
 |---|---|---|
 | RigidBody 0x584800 (body+0x20 Position, +0x30 Achsen, +0x70 Impuls, +0x80 Drehimpuls, +0x90 Ruhe) | `Body` | Position, Achsen, Impuls, Drehimpuls, Ruhemaß |
 | Wheel 0x5868e0 (+0x24 Winkel, +0x28 Drehzahl) | `Wheel` (Radteil) | Drehwinkel, Drehzahl |
@@ -80,7 +80,7 @@ The oscillation at 0x46ccc0 is turbo pressure settling after the throttle closes
 
 ## The second physics class: MellowMover
 
-The original has two vehicle physics. The rest of this document describes the full one (`PhysMov`, constructor 0x476840, car+0x28 = 1). The other is a cheaper one that the program calls `MellowMover` (constructor 0x4740d0, car+0x28 = 3, frame 0x474a90, PostStep 0x474d10). Read in the machine code of `Speed.exe` 1.4 (NFS-6409, NFS-6448), rebuilt in `physics/vehicle_mellow.cpp` and `game/mover_choice.h`.
+The original has two vehicle physics. The rest of this document describes the full one (`PhysMov`, constructor 0x476840, car+0x28 = 1). The other is a cheaper one that the program calls `MellowMover` (constructor 0x4740d0, car+0x28 = 3, frame 0x474a90, PostStep 0x474d10). Read in the machine code of `Speed.exe` 1.4 (NFS-6409, NFS-6448), implemented in `physics/vehicle_mellow.cpp` and `game/mover_choice.h`.
 
 **Who drives with it** (0x425150)
 
@@ -175,7 +175,7 @@ Two more places read the value: the DriveCameraMover (0x489c03), which the shipp
   - Drag: Grundgriff 0.85 und Heckhilfe bleiben. 0x479290 hebt die Front: Moment -k um die Linksachse, k = Vorwärtsbeschleunigung (car+0x80 nach 0x426930) mal 1.5, begrenzt auf -3..4, mit Nitro 7, nur unter 5° Schräglauf. In den ersten 0.5 s Nitro (Engine+0x88 = Zündzeit, gesetzt in 0x4774a0) Motormoment mal 1.5 (0x46cff0) und Griff mal 0.6.
   - Motorhitze, Startlinie und Schaltbewertung 0x46e940 im Drag: `docs/module-drag.md` (das Drag-Getriebe ist die Handschaltung +0x60 = 1, ohne Schalthilfe 3).
   - Offen: die dritte Art [0x78a346] mit fester Dämpfung -25 (0x479510, Schalter ungeklärt), 0x47a090 ist kein Startassistent, sondern eine Messfahrt fürs Debugging (Schalter 0x735fb0, 0-60-Messung) und wird nicht gebraucht.
-- Startimpuls 0x479640: Teil 1 (Griff mal 1 + DriveTrain+0x68 / Spalte) ist nachgebaut. DriveTrain+0x68 schreibt nur die Drag-Schaltbewertung 0x46e940 (0x46e968..0x46ea1c: 0, 0.5, 0.85, 1, −1), im Straßenrennen bleibt es 0 (`module-drag.md`). Rücksetz-Schonzeit 0x4280a0 und Rennzustand 0x736194 == 4 sind nicht abgefragt (gilt immer).
+- Startimpuls 0x479640: Teil 1 (Griff mal 1 + DriveTrain+0x68 / Spalte) ist umgesetzt. DriveTrain+0x68 schreibt nur die Drag-Schaltbewertung 0x46e940 (0x46e968..0x46ea1c: 0, 0.5, 0.85, 1, −1), im Straßenrennen bleibt es 0 (`module-drag.md`). Rücksetz-Schonzeit 0x4280a0 und Rennzustand 0x736194 == 4 sind nicht abgefragt (gilt immer).
 - Anfahren (Karte 3474): Der Abstand zum geloggten Lauf aus Caliko06 `docs/re/accel.md` (SKYLINE mit Teilen nach 1 s 9.9 m/s, bei uns 7.6 m/s) bleibt. Auf Anweisungsebene stimmt die Kette: Raddrehträgheit 0.01 (0x477100 schreibt 0x6f076c je Bild nach wheel+0x2c, gelesen in 0x587170 und 0x478570), Motorträgheit phys Motor +0xc (0x46cf80, Faktor 0x6b7240 = 1.0), Kupplung 0.04·c·Δomega in rad/s (0x46e270), Haftzweig −Schlupf/(r·h). Im 1. Gang gehen damit rund 28 % des Radmoments in Rad- und Motordrehung (4 · 0.01 / r² = 0.375 t, 0.0002 · (i·fd)² / r² = 0.345 t zur Masse 1.2 t). Das Modell in accel.md, das den Lauf trifft, rechnet ohne Drehträgheit und mit 1.05. Der Lauf selbst ist kein Beleg für das ausgelieferte Spiel: accel.md Abschnitt 6 nennt offen, ob das ausgelieferte Spiel mit demselben Spielstand 3.1 bis 3.3 s fährt (Referenzlauf unter Wine steht aus), und `feel_patch_plan.md` ("Not in this plan") sagt, dass der "Original mode" des Browser-Ports nicht das ausgelieferte Spiel ist, sondern mit denselben Patches läuft.
 - Handbremsen-Haltezeit RealDriver+0x280 (0x461a6d..0x461ac8): solange die Zeit läuft und das Auto fast steht, ist die Handbremse 1. Wer sie setzt, ist nicht gelesen.
 - Leistungsklasse: Werte des Spiels zum Abgleich liegen im Speicherabbild nicht vor.
@@ -217,14 +217,14 @@ Langsamer macht der Wegfall von 1.05 (rund 4 % mehr Zeit bis 60 mph), schneller 
 
 Until NFS-4010 the forces of 0x462f90 were missing. The car was too fast at the top, had too little grip at speed and tipped onto its nose after a hard kick under the rear axle. The reference values come from Speed.exe 1.4 itself: constructor 0x476840 and frame step 0x4774a0 run in a CPU emulator on flat ground, without the game around them. GOLF, 44 m/s, full throttle, the ground under the rear wheels raised for 8 frames, values after 3 s (`vehicle_rear_kick_original`):
 
-| Case | Original | Rebuild | Rebuild before |
+| Case | Original | Engine | Engine before |
 |---|---|---|---|
 | Lowest pitch, step 0.55 m | −29.2° | −29.6° | −43.6° |
 | Lowest pitch, step 0.30 m | −14.7° | −14.9° | −22.7° |
 | Lowest pitch, step 0.80 m | −29.2° | −29.6° | −68.3° |
 | Speed after the 0.55 m step | 47.7 m/s | 47.7 m/s | 51.6 m/s |
 
-The rebuild column is from before NFS-6303. Since then the front drive torque 0x479c30 is rebuilt and the 0.55 m step dips to −30.7° (0.30 m: −15.6°). The emulator run apparently never reached it (the routine needs car+0x3cc == 4; inferred, the script is not at hand).
+The engine column is from before NFS-6303. Since then the front drive torque 0x479c30 is implemented and the 0.55 m step dips to −30.7° (0.30 m: −15.6°). The emulator run apparently never reached it (the routine needs car+0x3cc == 4; inferred, the script is not at hand).
 
 With 0x462f90 switched off the original tips to −43.3° as well. Coasting and braking (GOLF, SKYLINE, RX7) slow down like the original to within about 5 %.
 

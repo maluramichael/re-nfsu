@@ -1,6 +1,6 @@
 # Contributing
 
-You do not have to write code. Driving a race and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
+re-nfsu is an unofficial fan project, and everyone who likes the game can help. You do not have to write code. Driving a race and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
 
 **Tell us which language your copy has.** The engine plays in the language of your copy, and we cannot try every release of the game. A copy that does not start, a missing text, a broken character: tell us.
 

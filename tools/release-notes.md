@@ -46,4 +46,4 @@ No installer wanted? Unpack `re-nfsu-<version>-portable.zip` into a folder you c
 
 The loading screen with tips, cheat codes and a number of smaller menu and graphics details. The full list is in [progress.md](https://github.com/maluramichael/re-nfsu/blob/master/docs/progress.md). Tried with automated runs, not yet by people: online play between two computers, split screen with two real controllers, and force feedback on a real wheel. The Linux programs were only tried with software rendering in containers, not on a real desktop or a Steam Deck. The Windows version is built for XP SP3, this state has not been run on XP hardware. The files are not signed.
 
-Need for Speed Underground is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
+Need for Speed Underground is one of the classics we write fan engines for. You can find all of them on [games.devnetik.de](https://games.devnetik.de).

@@ -1,5 +1,7 @@
 # Manual
 
+re-nfsu is an unofficial fan-made engine for Need for Speed Underground. It brings no game files, you play with your own copy of the game.
+
 ## Requirements
 
 - Windows XP SP3 or newer, including 64-bit Windows 10 and 11.

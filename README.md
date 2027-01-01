@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.jpg" alt="Need for Speed Underground, open-source engine written in C++" width="100%">
+<img src="docs/images/banner.jpg" alt="Need for Speed Underground, unofficial fan-made engine written in C++" width="100%">
 
 # re-nfsu
 
@@ -9,7 +9,9 @@
 <!-- links:end -->
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**An open-source engine for Need for Speed Underground (2003), written from scratch in C++.**
+**An unofficial fan-made engine for Need for Speed Underground (2003), open source and written from scratch in C++.**
+
+Built by fans of the game, with no connection to the original developers or publishers.
 
 Night streets, your own tuned car and a career from the first race to the finale.<br>
 Bring your own copy of the game, the engine does the rest.
@@ -17,6 +19,11 @@ Bring your own copy of the game, the engine does the rest.
 **[Download](https://github.com/maluramichael/re-nfsu/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md) · [Roadmap](https://github.com/maluramichael/re-games) · [All our games](https://games.devnetik.de)
 
 </div>
+
+> [!NOTE]
+> **This is an unofficial fan project.** It is not affiliated with or endorsed by the original developers or publishers. All game names and trademarks belong to their owners.
+>
+> The engine is new C++ code, written from scratch. This repository contains no game files: the engine reads your own copy of the game.
 
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
@@ -32,7 +39,7 @@ Bring your own copy of the game, the engine does the rest.
 - **Your own music**: a folder with MP3s instead of the songs of the game, with title and artist on the original display ([docs](docs/module-audio/music.md#music-folder)).
 - **Play together**: [split screen](docs/race/split-screen.md) for two, races over LAN or internet for up to four.
 - **Performance display**: Ctrl+F11 shows frames per second and, in a network race, the latency to each player. Off by default.
-- **The original feel**: physics, rules and scoring are rebuilt from the original and read values from your copy.
+- **The original feel**: physics, rules and scoring follow the original and read values from your copy.
 - **Make it yours**: body kits, rims, paint, vinyls, window tint, neon and performance upgrades.
 - **Modern screens and controls**: any resolution, window or fullscreen, keyboard, wheel or gamepad, every key can be changed.
 - **A launcher** with a control for every setting. No admin rights needed.
@@ -168,7 +175,7 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 
 ## More games
 
-Need for Speed Underground is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de). The [roadmap](https://github.com/maluramichael/re-games) shows what works in which game and what is planned.
+Need for Speed Underground is one of the classics we write fan engines for. You can find all of them on [games.devnetik.de](https://games.devnetik.de). The [roadmap](https://github.com/maluramichael/re-games) shows what works in which game and what is planned.
 
 ## Legal
 

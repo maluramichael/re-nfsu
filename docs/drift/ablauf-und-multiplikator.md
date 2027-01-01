@@ -1,12 +1,12 @@
 # Modul Drift-Wertung (game/drift_scoring)
 
-Nachbau der Drift-Wertung von Speed.exe: `engine/game/drift_scoring.{h,cpp}`, eingehängt in `RaceSimulation` (Rennart
+Umsetzung der Drift-Wertung von Speed.exe: `engine/game/drift_scoring.{h,cpp}`, eingehängt in `RaceSimulation` (Rennart
 `DriveMode::Drift`), Anzeige über `HUD_Drift.fng` (`hud/hud_model.cpp`, `update_drift`, `update_leaderboard`), Ergebnis in
 `PostRaceResults.fng`. Tests: `drift_scoring`, `drift_race_sim` (`tests/test_drift.cpp`).
 
-## Stand des Nachbaus
+## Stand der Engine
 
-- Nachgebaut: Intensität 0x43e540, Multiplikator 0x43e790, Bonusbelag 0x43e6e0 (ohne Eingang, siehe unten), Kollisionsverfall
+- Umgesetzt: Intensität 0x43e540, Multiplikator 0x43e790, Bonusbelag 0x43e6e0 (ohne Eingang, siehe unten), Kollisionsverfall
   0x43e9d0 mit Erfassung 0x43fbb0, Rückwärts/Falschfahrt mit Rücksetzen 0x43ede0, Driftposten (StyleItem 0x436070, Schritt
   0x4361b0, Rearm 0x436600, Merker +0x34 bei Verfall), Wertungssätze 0x43de90 mit Skill-Wurf 0x4b4590, Gegnerpunkte über die
   Zonen Typ 6 in 0x43eb00, Rennende 0x4337a0 (Gutschrift/Verfall), HUD-Felder aus 0x4a7660, Rangliste.

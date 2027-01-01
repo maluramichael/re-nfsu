@@ -51,7 +51,7 @@ Zeiten im `HudState` sind Ticks zu 1/4000 s wie im Spiel (0x6cca38 = 0.00025).
 
 - Nadel: CalcAngleForRPM 0x4a0ea0. Anteil = clamp(rpm / max_rpm, 0, 1) (Motor +8), Bereich 44..215 Grad (0x6cc950, 0x6cc80c), ab max_rpm 9000 (0x6cc940) 50..210, ab 10000 (0x6cc94c) 45..225, Faltung über 360. Getestet: 4000/8000 -> 129.5 Grad.
 - Drehung: FEngSetRotationZ 0x4f6a70. Grad * pi/180 (0x6cca50) * 10430.378 (0x6cca4c) als Angle16, Matrix [[c, s], [-s, c]] (Zeilenvektor) mit c = sin(a + 0x4000). Die Nadel dreht um ihre Mitte: ihr Mittelpunkt (82.4, -27.6) in GaugeCluster liegt auf der Nabe des Zifferblatts (Textur 256 x 128, Nabe bei etwa (68, 70)), die Nadeltextur hat ihren Drehpunkt in der Mitte.
-- Sinus: Angle16_Sin 0x564b10 als Taylorreihe bis x^9 nach Faltung (0x6cc980, 0x6cca40..0x6cca90, Koeffizienten 0x6cca80..0x6cca8c), nachgebaut.
+- Sinus: Angle16_Sin 0x564b10 als Taylorreihe bis x^9 nach Faltung (0x6cc980, 0x6cca40..0x6cca90, Koeffizienten 0x6cca80..0x6cca8c), umgesetzt.
 - Zifferblatt: HudTach_PickFaceHashes 0x432a30 wählt `3RDPERSON_<n>LINES` (Skala) und `<n>RED` (roter Bereich) aus `Global/DYNTEX.BIN` nach max_rpm (9500, 8500, 7500) und Rot (9000, 8000, 7000, 6500), bStringHash. Fehlt die Skala, blendet das Spiel 3rdPersonTach und Redline jedes Bild aus (+0x98).
 - Tempo: `"%3d"` von ftol(|v| * 3.6) (0x6ccadc) bzw. * 2.237 (0x6cc9f0). `_ftol_nocw` 0x674898 schneidet ab (fistp mit Korrektur). Einheit: Sprachtext 0x8569a25f "KM/H" bzw. 0x8569ab44 "MPH".
 - Gang: Tabelle 0x6fb7b0 (Spielgang -1 'A', 0 'R', 1 'N', 2..8 '1'..'7', sonst 'X'), `"%c"`, Farbe 0xff0080c0 bei car+0x3e8 != 0, sonst 0xffff8040.
@@ -170,7 +170,7 @@ Compared with recordings of the original (career races 43 to 47 and 51): the vie
 
 ## Offen
 
-- The online widgets in the race are not rebuilt.
+- The online widgets in the race are not implemented.
 - Map zoom mode 10 is missing. Both engines omit the map frame (MAPBACK/TRACKMAPFRAME, 0x58fa50) because +0x39 is zero in every row.
 - Die FEng-Mischung (MODULATE, Farbreihenfolge B, G, R, A) ist vom Frontend übernommen und dort am Bild geprüft, nicht im PC-Renderer 0x514530 gelesen.
 - Hinweis zum Abbild: Datenadressen im .data/.bss-Bereich sind im Abbild 2 gegenüber dem Ghidra-Projekt um 0x10 verschoben (z. B. 0x73619c dort, 0x736194 im Abbild; 0x737850 dort, 0x737840 im Abbild). Code und .rdata stimmen überein; Konstanten oben sind .rdata.

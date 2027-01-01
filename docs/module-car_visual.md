@@ -50,7 +50,7 @@ Bei den Preset-Autos der Karrieregegner (`FrontB` 0x30220) bleiben dagegen Hashe
 
 - **Regel (V).** Das Spiel reiht eine Gruppe mit DEFAULTALPHA nicht ein (`0x40c910`, siehe `module-world_render.md`, "Fehlende Texturen"). Vorher tauscht `0x53f540` die Records der Solid-Texturtabelle nach der Ersatztabelle des Autos aus. `CarMesh::draw` lässt solche Gruppen aus (`TextureCache::drawable`).
 - **Aufkleberplätze (V).** `DUMMY_DECAL1..8` auf den Teilen der Slots 19..29. `CarRenderInfo::UpdateDecalTextures 0x56c3d0` (Name: Caliko06 `census/names.tsv`) setzt für alle zuerst DEFAULTALPHA ein und trägt danach die gewählten Aufkleber ein (nächster Abschnitt). Leere Plätze sind also auch im Original unsichtbar.
-- **`GLOBAL_SKIN1` (V).** Motorteile (NEON, SUPRA). `0x580b00` gibt dafür dieselbe Haut wie für `<AUTO>_SKIN1` (`0x580c67..0x580c73`, Ersatztabelle `0x56a6bd`), der Nachbau leitet sie genauso um.
+- **`GLOBAL_SKIN1` (V).** Motorteile (NEON, SUPRA). `0x580b00` gibt dafür dieselbe Haut wie für `<AUTO>_SKIN1` (`0x580c67..0x580c73`, Ersatztabelle `0x56a6bd`), die Engine leitet sie genauso um.
 - **Zwei Lichtschlüssel (I).** `CIVIC_KIT00_BRAKELIGHT_RIGHT` (0xd563656d, Spoiler) und 0x21551b25 (`S2000_KIT06_FRONT_BUMPER_A`) bleiben ohne Ersatz und werden ausgelassen. Ob die Ersatztabelle des Spiels sie bei gewechselten Lichtteilen abdeckt, ist nicht nachgelesen.
 - **Schatten (V).** `0x56ac62` sucht `<AUTO>_SHADOWIG`/`_SHADOWFE` ohne DEFAULTALPHA-Rückfall, `0x56f22f` lässt den Schatten bei 0 aus. Betrifft nur Verkehrsautos, denen eine der beiden Texturen fehlt.
 
@@ -72,7 +72,7 @@ Beides steht in den Preset-Paaren: Aufkleberflächen in den Slots 19..29, die Ma
 - Dasselbe Teil in zwei Ebenen zählt nur einmal. Ebenen liegen unter der Türlinie (CompositeSkin 0x5a9ce0).
 - Mit REMAP sind R, G, B der Textur die Anteile der drei ersten Farben (Teile vom Typ 30, ARGB wie die Grundfarbe), Alpha ist der größte Beitrag (0x5a8640). Leerer Farbplatz: reines Rot, Grün oder Blau.
 
-**Breitbau (V)** `RideInfo::UpdatePartsEnabled 0x57ea80` schaltet mit Slot 6 die Stoßstangen, Karosserie, Schweller und die Flächen 22..25 ab und 26..29 an, ohne Breitbau sind 26..29 aus. Render und die Markersuche beachten das, der Nachbau jetzt auch. Das Spiel überschreibt 26..29 dabei mit den Teilen `<AUTO>_WIDE<n>_DECAL_<Fläche>_RECT_MEDIUM` (n = Unterindex des Breitbaus). Bei allen 29 Breitbau-Presets sind das genau die Teile, die im Preset stehen (geprüft, 116 von 116), daher nicht nachgebaut.
+**Breitbau (V)** `RideInfo::UpdatePartsEnabled 0x57ea80` schaltet mit Slot 6 die Stoßstangen, Karosserie, Schweller und die Flächen 22..25 ab und 26..29 an, ohne Breitbau sind 26..29 aus. Render und die Markersuche beachten das, die Engine jetzt auch. Das Spiel überschreibt 26..29 dabei mit den Teilen `<AUTO>_WIDE<n>_DECAL_<Fläche>_RECT_MEDIUM` (n = Unterindex des Breitbaus). Bei allen 29 Breitbau-Presets sind das genau die Teile, die im Preset stehen (geprüft, 116 von 116), daher nicht umgesetzt.
 
 Prüfung: Tests `car_preset_decals`, `car_skin_vinyl_blend`; Bilder mit `NFSU_PRESET_SHOTS=<ordner>` (`car_preset_screenshots`).
 
@@ -80,13 +80,13 @@ Prüfung: Tests `car_preset_decals`, `car_skin_vinyl_blend`; Bilder mit `NFSU_PR
 
 ### Lack ohne Teil (Karte 3505)
 
-Zwölf Presets nennen in Slot 30 einen Hash, den kein Teil hat: NEON, 206, MIATA, CIVIC, RSX, 240SX, CELICA, ECLIPSE, INTEGRA und 350Z als `<AUTO>_BASE`, dazu UG_RSX und UG_FOCUS. Keine der 313 Gegnerzeilen und kein vorgegebenes Spielerauto nutzt eines davon, im laufenden Nachbau war also nichts zu sehen. Vorher blieb das Vorgaberot GLOSS_L1_COLOR05 stehen.
+Zwölf Presets nennen in Slot 30 einen Hash, den kein Teil hat: NEON, 206, MIATA, CIVIC, RSX, 240SX, CELICA, ECLIPSE, INTEGRA und 350Z als `<AUTO>_BASE`, dazu UG_RSX und UG_FOCUS. Keine der 313 Gegnerzeilen und kein vorgegebenes Spielerauto nutzt eines davon, in der laufenden Engine war also nichts zu sehen. Vorher blieb das Vorgaberot GLOSS_L1_COLOR05 stehen.
 
 - **Slot 30 (V).** `0x57d160` leert zuerst alle 120 Slots, `ApplyToRide` schreibt dann das Suchergebnis von `0x57ce10` hinein (`0x4b2a2e..0x4b2a5d`), hier also 0.
 - **Keine Lackhaut (V).** CompositeSkin kehrt ohne Slot 30 um (`0x5a9d27..0x5a9d34`): keine Grundfarbe, keine Vinyls, keine Türlinie.
 - **Textur (V).** `<AUTO>_SKIN1` und `GLOBAL_SKIN1` werden trotzdem auf die Puffertextur des Autos `RideInfo+0x444` umgeleitet (`0x580c37..0x580c73`). Das ist `DUMMY_SKIN<n>` aus `Cars/TEXTURES.BIN` (`0x4ac184`, `0x4b3d0a`).
 - **Material (V).** CARSKIN wird zum Material `DEFAULT` (`0x56b4f5..0x56b568`).
-- **Inhalt der Puffertextur (Annahme).** `DUMMY_SKIN1..4` sind in der Datei gleich: 512x512, schwarz mit Alpha 0xbf, unten rechts einige bunte Testpixel. Der Nachbau zeigt diesen Stand: die Autos sind schwarz, Teile mit UVs in der Ecke bunt (grüner Spoiler an UG_RSX). Im Spiel teilen sich nacheinander geladene Autos den Puffer. Wurde vorher eine Haut hineingesetzt, bleibt die vermutlich stehen.
+- **Inhalt der Puffertextur (Annahme).** `DUMMY_SKIN1..4` sind in der Datei gleich: 512x512, schwarz mit Alpha 0xbf, unten rechts einige bunte Testpixel. Die Engine zeigt diesen Stand: die Autos sind schwarz, Teile mit UVs in der Ecke bunt (grüner Spoiler an UG_RSX). Im Spiel teilen sich nacheinander geladene Autos den Puffer. Wurde vorher eine Haut hineingesetzt, bleibt die vermutlich stehen.
 
 Prüfung: Test `career_presets_without_paint`.
 
@@ -153,7 +153,7 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 - Felgenradius: Felgen aus Cars/WHEELS werden nicht skaliert. Die Garage bietet nur die Ausführung im Reifenmaß des Autos an (CarTypeInfo +0xdc, `module-garage.md`); `-rim` und Presets nehmen die genannte Felge.
 - Slot ausblenden per Attribut (0xe80a3b62, RideInfo::UpdatePartsEnabled 0x57ea80): in den Daten nur Hauben, die den Haubenaufkleber ausblenden, daher nicht umgesetzt.
 - Werte 2 und 6 des Blend-Bytes +0x56 (vermutlich andere Mischarten) werden wie 1 behandelt.
-- Verkehrsautos: der Nachbau ersetzt CARSKIN bei ihnen nicht. Ob ihr Slot 30 im Spiel leer ist (dann gälte auch dort `DEFAULT`), ist nicht nachgelesen.
+- Verkehrsautos: die Engine ersetzt CARSKIN bei ihnen nicht. Ob ihr Slot 30 im Spiel leer ist (dann gälte auch dort `DEFAULT`), ist nicht nachgelesen.
 
 ## Prüfen
 

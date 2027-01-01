@@ -13,9 +13,9 @@ It holds for every contact. Walls, cars and street props all go through `0x592fd
 | Car points along x | 35.95 | 35.95 |
 | Car points along y | 25.89 | 25.88 |
 
-The values of the original come from its machine code (`0x46bae0`) run in a CPU emulator. Until NFS-6992 the rebuild turned the inertia with the car and gave the same impulse for both.
+The values of the original come from its machine code (`0x46bae0`) run in a CPU emulator. Until NFS-6992 the engine turned the inertia with the car and gave the same impulse for both.
 
-Only the size is affected. The spin that follows from the impulse uses the turned inertia (`0x585810`). Rebuilt in `Vehicle::collision_term`, test `contact_impulse_inertia_not_turned`. For street props: [module-street-props.md](../module-street-props.md).
+Only the size is affected. The spin that follows from the impulse uses the turned inertia (`0x585810`). Implemented in `Vehicle::collision_term`, test `contact_impulse_inertia_not_turned`. For street props: [module-street-props.md](../module-street-props.md).
 
 ## Vertical part of an impulse
 
@@ -28,7 +28,7 @@ Only the size is affected. The spin that follows from the impulse uses the turne
 
 The counter +0x130 counts the contacts with a wall: 0x465640 raises it (0x4656ea, 0x465766) when 0x466500 finds a track polygon with |normal z| < 0.1 (0x6cc7b8) in the pair, and lowers it when the contact ends (0x465750).
 
-No other place shortens the z part of a car against a wall: the friction part has its own factor for walls, 1.0 (0x6b7264, at 0x46c1c0), and `ApplyImpulse` 0x46a260 scales all three parts alike. Until NFS-6930 the rebuild applied the 0.25 to every wall contact of a car.
+No other place shortens the z part of a car against a wall: the friction part has its own factor for walls, 1.0 (0x6b7264, at 0x46c1c0), and `ApplyImpulse` 0x46a260 scales all three parts alike. Until NFS-6930 the engine applied the 0.25 to every wall contact of a car.
 
 ## Bounce at a wall
 
@@ -37,7 +37,7 @@ No other place shortens the z part of a car against a wall: the friction part ha
 - One body is a car, the other a track polygon with |normal z| < 0.1 (0x6cc7b8). A street prop never counts, also not one that holds like a post.
 - |cos| of the angle between the arm from the centre of mass to the contact (normalised, 0x567370) and the forward axis of the car (0x46a220: car+0x90) is below 0.9 (0x6b7250).
 
-So a car that scrapes along a wall or meets it with a corner sticks to it more than one that drives into it head on. Rebuilt in `Vehicle::resolve_contact`, test `dynamics_wall_bounce`.
+So a car that scrapes along a wall or meets it with a corner sticks to it more than one that drives into it head on. Implemented in `Vehicle::resolve_contact`, test `dynamics_wall_bounce`.
 
 ## Sliding along something that does not give way
 
@@ -46,13 +46,13 @@ A contact counts as one with a fixed body when one side has 1/m = 0 (vtable+0x58
 - a track polygon, always
 - a street prop as long as it still stands (prop+0x15c is not 0, 0x595170). Once it has come loose it has its mass and the normal contact.
 
-**Friction:** 0.1 (written at 0x46c09b) in place of the larger value of the two bodies. A car on its side keeps the 0.3. Rebuilt in `Vehicle::against_fixed`, test `wall_slide_friction`. The sound of a hit takes the direction of its impulse from the same value.
+**Friction:** 0.1 (written at 0x46c09b) in place of the larger value of the two bodies. A car on its side keeps the 0.3. Implemented in `Vehicle::against_fixed`, test `wall_slide_friction`. The sound of a hit takes the direction of its impulse from the same value.
 
 **Brake:** above 30 m/s (0x6ccac0, whole speed of the car) an impulse of 0.4 (0x6b7258) against the motion of the car is added to the one on the car, x and y only (0x46c223 to 0x46c301). It slows a car of up to 1.85 t by 0.22 m/s per contact. The sign is easy to misread: 0x6cc8a8, which 0x46c28d divides by the speed, is -1.0, so the impulse points backwards. The code also has a softer value, 0.025 (0x6b725c) times the speed, for up to 16 m/s. The limit of 30 m/s makes it unreachable.
 
 **Arm:** in the same case the arm of the car is multiplied by |J| / (|J| + speed / 1.75) (0x6b7260, 0x46c31e to 0x46c34a), with |J| the impulse before the brake. The condition before it, |J| + speed above 1, always holds above 30 m/s. A light touch at 40 m/s keeps only a few percent of its arm: at high speed a wall slows a car but hardly turns it. The damage gets the short arm as the place of the hit (0x46a31e).
 
-Rebuilt in `Vehicle::apply_fixed_impulse`, tests `wall_slide_brake` and `wall_slide_turns_less`. The original also treats a car without a rigid body as fixed (0x46a080). Here every car has one.
+Implemented in `Vehicle::apply_fixed_impulse`, tests `wall_slide_brake` and `wall_slide_turns_less`. The original also treats a car without a rigid body as fixed (0x46a080). Here every car has one.
 
 ## Arm of a crash
 
@@ -60,7 +60,7 @@ A car with all four wheels on the ground (car+0x3cc == 4) takes the impulse of a
 
 This holds only while the contact pair is marked at +0x10. 0x465eb4 sets the mark when the contact brings a car into reset state 1: impulse of 30 or more, one of the cars in state 0 until then, and the other body is a car or a train (type 4, 0x4663d0). Walls and street props never get there. A new pair starts without the mark (0x4656b7).
 
-Rebuilt in `Vehicle::collide` for two cars (`Vehicle::crash_arm`), test `dynamics_crash_stays_flat`. Different here: the mark of the original lasts until the two bodies part. The rebuild has no pairs and shortens the arm for the crashing hit alone. Train contacts go through `Train::collide` and `Vehicle::collide_with_train`, tested by `train_hits_player`.
+Implemented in `Vehicle::collide` for two cars (`Vehicle::crash_arm`), test `dynamics_crash_stays_flat`. Different here: the mark of the original lasts until the two bodies part. The engine has no pairs and shortens the arm for the crashing hit alone. Train contacts go through `Train::collide` and `Vehicle::collide_with_train`, tested by `train_hits_player`.
 
 ## Contact search
 
@@ -89,7 +89,7 @@ Reference numbers of the game data (test `collision_car_shapes`): GOLF hull 41 p
 
 ## The body on the road
 
-The wheels carry the car, but its body is solid on the road too: on the roof, on the side, and with its floor after a hard landing. Read in the code of `Speed.exe` 1.4, rebuilt in `physics/road_contacts` (NFS-7663).
+The wheels carry the car, but its body is solid on the road too: on the roof, on the side, and with its floor after a hard landing. Read in the code of `Speed.exe` 1.4, implemented in `physics/road_contacts` (NFS-7663).
 
 **Which polygons.** 0x469810 gives a body to every polygon near the car, up to 48, without a look at its flags: road, wall (flag 2) and flag 8 alike. The only filter, 0x469a00, asks whether the plane of the polygon cuts the cylinder around the hull. Which corner of the hull touches is left to the distance search (0x471de0), all corners count.
 
@@ -122,7 +122,7 @@ So the 0.6 of the road only counts for a car on its roof or side. The restitutio
 - Walls stay with their own test after the road contacts.
 - The sparks are missing (0x465830). The sounds: [module-audio](../module-audio/impacts-and-wind.md#hits-on-walls-the-road-and-cars).
 
-Reference cases, GOLF at 60 Hz (tests `collision_car_on_roof`, `collision_car_on_side`, `collision_car_floor`). They are numbers of the rebuild, not measured in the original:
+Reference cases, GOLF at 60 Hz (tests `collision_car_on_roof`, `collision_car_on_side`, `collision_car_floor`). They are numbers of the engine, not measured in the original:
 
 | Case | Lowest point of the hull, full physics | Simple physics | Before | Largest impulse |
 |---|---|---|---|---|

@@ -23,7 +23,7 @@ Markierung wie in den Caliko06-Notizen: **V** = im Code von Speed.exe gelesen (A
 
 `race.retire(i, grund)` lässt einen Teilnehmer ausscheiden (Drag: 6 Motorschaden, 7 Totalschaden): er gilt als im Ziel, bekommt den letzten freien Platz, steht in der Rangfolge hinten, `RacerStatus::retired` trägt den Grund, Ereignis `RaceEventType::Retired`.
 
-## Rennablauf (nachgebaut)
+## Rennablauf (umgesetzt)
 
 | Schritt | Verhalten | Beleg |
 |---|---|---|
@@ -81,7 +81,7 @@ Offen nach Karte 3508 (erledigt mit den Karten 3514 und 3522, `race/ki-rennen.md
 
 ## Abweichungen vom Original
 
-- Route als Polylinie statt Spline (Basis 0x59c850 nicht nachgebaut). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom mit der Basis von 0x59c850, nach Bogenlänge aufgeteilt, I).
+- Route als Polylinie statt Spline (Basis 0x59c850 nicht umgesetzt). Für die KI gibt es zusätzlich `smooth_at` (Catmull-Rom mit der Basis von 0x59c850, nach Bogenlänge aufgeteilt, I).
 - `RouteCursor` sucht wie 0x443a10 nur in der Nachbarschaft, fällt aber zusätzlich auf die globale Suche zurück, wenn der Treffer am Fensterrand liegt (das Spiel geht je Bild höchstens einen Knoten weiter).
 - `reset_pose` skips nodes in reset zones (otherwise the next reset follows at once) and nodes without road within 1 m.
 - `reset_speed` (`engine/game/road_reset.cpp`) works out the speed, `RaceSimulation::handle_events` hands it to `Vehicle::reset` for every reset, also for our own ones of cars that hang or fell out (NFS-6960, tests `road_reset_speed`, `road_reset_rolls_on`, `road_reset_rolls_on_simple_physics`). Own choices: a car that stands before the reset stands after it (the original gives it 0.1 m/s), and a course without a road network keeps the speed too.

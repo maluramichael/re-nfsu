@@ -56,7 +56,7 @@ The lamps of a track light the cars. Read in Speed.exe 1.4 through Caliko06's de
 
 ## Bewusst anders oder vermutet
 
-- **Drehung der Koeffizienten**: Render baut die Koeffizienten in Weltkoordinaten (PathB ohne Automatrix) und dreht sie mit 0x542400/0x541c90 in den Autoraum. Hier als exakte Drehung des quadratischen Polynoms (Test `car_render_sh_rotation`), nicht als Nachbau von 0x541c90. Für Räder, Auspuff und Kennzeichen je Teil mit dessen Matrix (Zeilen normiert); im Spiel bekommen die Räder je einen eigenen Lichtaufbau (Aufrufe von 0x5437f0 je Rad, Render 0x56f9xx), für die Markerteile ist es nicht gelesen.
+- **Drehung der Koeffizienten**: Render baut die Koeffizienten in Weltkoordinaten (PathB ohne Automatrix) und dreht sie mit 0x542400/0x541c90 in den Autoraum. Hier als exakte Drehung des quadratischen Polynoms (Test `car_render_sh_rotation`), nicht als Umsetzung von 0x541c90. Für Räder, Auspuff und Kennzeichen je Teil mit dessen Matrix (Zeilen normiert); im Spiel bekommen die Räder je einen eigenen Lichtaufbau (Aufrufe von 0x5437f0 je Rad, Render 0x56f9xx), für die Markerteile ist es nicht gelesen.
 - **RGB-Normierung aus**: 0x541fc0 normiert die Farbkanäle nur bei `[0x735540] != 0`. Im ganzen Code stehen nur Leser (0x54344f, 0x543f97), kein Schreiber mit fester Adresse: als 0 angenommen.
 - **Mischen der Haut**: Masken 1..0x7f mischen mit m / 128 (belegt, 0x5a8d71..0x5a8de2, Faktor [0x6cc7cc]). Mip-Stufen per 2x2-Mittel (das Spiel sperrt nur Stufe 0). Größe der Haut wie die Türlinie (GetTempCarSkinTextures 0x5aa2d0 nicht gelesen). Die vier Zauberfarben (0xbfff00ff, 0xbf0000ff, ...) bekommen danach die Farben der Slots 37..40 (PAINT_ENGINE/SPOILER/BRAKE/EXHAUST), siehe `module-garage.md`.
 - **Blendfaktoren**: BaseSrcBlend/BaseDestBlend setzt 0x410550 aus Registern, deren Werte nicht gelesen sind; hier SRCALPHA / INVSRCALPHA.
@@ -83,7 +83,7 @@ On Direct3D 9, the environment map is a volatile render-target cube texture. `D3
 
 `runde2-car_render-*.png` (Entwicklungsrechner, 1024x768):
 - `garage_RX7/SKYLINE/GOLF.png`: Frontend-Licht ohne Cubemap (Grafikstufe 0).
-- `garage_*_env.png`: dieselben mit Cubemap aus der Stadt (Start Strecke 1001) als Umgebung; die Garage des Spiels ist nicht nachgebaut.
+- `garage_*_env.png`: dieselben mit Cubemap aus der Stadt (Start Strecke 1001) als Umgebung; die Garage des Spiels ist nicht umgesetzt.
 - `track_*.png`: Strecke 1001 am Start, Rennlicht, Cubemap aus der Stadt, Schatten.
 - `wheels_0..2.png`: RX7, Lenkung -0.4 / 0 / 0.4 rad, Drehung 0 / 0.6 / 1.2 rad, Einfederung 0 / 3 / 6 cm.
 - `mode_car_*.png`, `mode_race_RX7.png`: `nfsu.exe -mode car` und `-mode race` über die alte Schnittstelle (Rennlicht, ohne Cubemap).

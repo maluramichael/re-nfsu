@@ -13,7 +13,7 @@ Im Hauptmenü und in der Autowahl fährt das Auto durch einen Tunnel (`engine/sc
 - **Kein Nebel** im Frontend (die Werte werden berechnet, aber nie gelesen).
 - **Schmuck neben dem Logo:** die Ringe (`circle.tga`), die blinkenden Balken und die Pfeile (`arrow3.tga`) im Hauptmenü gehören zum Paket und laufen dort als Schleifenskripte. Im Abbild verweist kein Code auf ihre Objekthashes, sie bleiben also sichtbar.
 - **Tests:** `fe_scene_camera_and_motion` (Augenpositionen, Übergangsdauer, Annäherung, Pendeln), `fe_scene_render` (offscreen: Tunnel und Straße im Bild, Straße bewegt sich).
-- **Leerlauf-Orbit (Karte 3368, `FeIdleOrbit` in `scene/fe_scene.h`, eingehängt in `MenuMode::update_idle_orbit`):** In Autowahl und Garage dreht die Kamera in der Standardansicht (nicht in der Ansicht eines Teils, NFS-6487) nach 30 s ohne Taste mit 9°/s um das Auto, die Elevation pendelt mit 29 s Periode um höchstens 1,5°/s (Grenzen 85 bis 140°). Die erste Taste danach übernimmt die Drehung und fährt mit dem gewohnten weichen Übergang zurück zum Standard. Die Schwelle von 120 s bei gesetztem Merker (`[S14 0x735e7c]`) ist nicht nachgebaut; die Sinuskurve beginnt bei Leerlaufbeginn (vermutet, das Original rechnet mit der Gesamtzeit). Belegt mit `-mode menu -keys accept,accept,accept -shot-at 40`: Rückansicht nach 8 s, Seitenansicht nach 40 s; Test `fe_scene_idle_orbit`.
+- **Leerlauf-Orbit (Karte 3368, `FeIdleOrbit` in `scene/fe_scene.h`, eingehängt in `MenuMode::update_idle_orbit`):** In Autowahl und Garage dreht die Kamera in der Standardansicht (nicht in der Ansicht eines Teils, NFS-6487) nach 30 s ohne Taste mit 9°/s um das Auto, die Elevation pendelt mit 29 s Periode um höchstens 1,5°/s (Grenzen 85 bis 140°). Die erste Taste danach übernimmt die Drehung und fährt mit dem gewohnten weichen Übergang zurück zum Standard. Die Schwelle von 120 s bei gesetztem Merker (`[S14 0x735e7c]`) ist nicht umgesetzt; die Sinuskurve beginnt bei Leerlaufbeginn (vermutet, das Original rechnet mit der Gesamtzeit). Belegt mit `-mode menu -keys accept,accept,accept -shot-at 40`: Rückansicht nach 8 s, Seitenansicht nach 40 s; Test `fe_scene_idle_orbit`.
 
 ## Stage 2 (card 3368)
 
@@ -24,7 +24,7 @@ Im Hauptmenü und in der Autowahl fährt das Auto durch einen Tunnel (`engine/sc
 - **Cameras per category:** front, rear, side, hood, roof, spoiler, wheel, exhaust and headlight views in `MenuMode::camera_goal`, already on the highlighted category. The angles are our own; the original takes them from a table by part type (0x6fb0b0) that is not copied into this repository.
 - **Tests:** `fe_scene_car_swap`, `fe_scene_wet_road` (mirror image on the road only), `fe_scene_flares` (tail light, ceiling lamp seen from below), `fe_scene_environment` (reads the six cube faces on both renderers: ceiling above, black below).
 - **Underground magazines (Speed.exe 1.4):** The MAGAZINES list draws only its 2D screen and disables the tunnel at 0x4e9662. The cover draws the car between two 2D layers. Its constructor at 0x513780 sets the flag at 0x735768, which skips the `PLATFORM` draw at 0x4b1b70. See [Magazine screens](karriere-bildschirme.md#magazine).
-- **Not rebuilt:** the 120 s idle threshold.
+- **Not implemented:** the 120 s idle threshold.
 
 ## Light trails
 

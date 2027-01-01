@@ -45,7 +45,7 @@ Die Stil-Summe ist die Summe der ganzzahligen Posten; der Driftposten selbst zä
 
 ### Anzeige im Rennen
 
-`Style_Points_Title`, `SP_DATA` (Summe, blinkt bei Änderung), `SP_Trick_Point` und `SP_Trick_Type` aus den drei Rennanzeigen. Meldungen kommen nacheinander, einmalige Posten vor laufenden, Abzüge zuerst und rot, "+120x2" mit Stufe; jede steht 1 s, 0,5 s, wenn weitere warten (0x4a83c0 bis 0x4a87b0, **V**). Den Spielerschalter dafür (0x42ea07, Bit 0x400) hat der Nachbau nicht, die Anzeige ist immer an **(A)**.
+`Style_Points_Title`, `SP_DATA` (Summe, blinkt bei Änderung), `SP_Trick_Point` und `SP_Trick_Type` aus den drei Rennanzeigen. Meldungen kommen nacheinander, einmalige Posten vor laufenden, Abzüge zuerst und rot, "+120x2" mit Stufe; jede steht 1 s, 0,5 s, wenn weitere warten (0x4a83c0 bis 0x4a87b0, **V**). Den Spielerschalter dafür (0x42ea07, Bit 0x400) hat die Engine nicht, die Anzeige ist immer an **(A)**.
 
 ### Nach dem Rennen
 
@@ -58,7 +58,7 @@ Die Stil-Summe ist die Summe der ganzzahligen Posten; der Driftposten selbst zä
 
 - Stöße sind die Stoßbeträge der eigenen Kontaktrechnung; die Grenzen 5, 10 und 40 gelten dafür unverändert **(A)**.
 - Wird das Auto zurückgesetzt, verfällt ein laufender Sprung (eigene Regel): sonst wäre ein Sturz durch die Welt Hang Time.
-- Der zweite Auslöser für Victory beim Rennende ohne Zielankunft (0x43c2ef) ist nicht nachgebaut.
+- Der zweite Auslöser für Victory beim Rennende ohne Zielankunft (0x43c2ef) ist nicht umgesetzt.
 
 ## Rufsterne (Karte 3524)
 
@@ -79,4 +79,4 @@ Eigene Annahmen: Die Garage zeigt die Wertung mit dem markierten Teil; das Spiel
 
 Alle verlangten Sterne sind mit den bis dahin freien Teilen erreichbar (Test `reputation_tournament_lock`). Wie im Original gibt es für fehlende Sterne kein Safety Race (0x5a2040 fragt nur die Leistungsteile): Wer kein Geld mehr hat und nur noch gesperrte Turniere offen sieht, hängt.
 
-Das ist das Original, keine Lücke des Nachbaus (Karte 3595, am Code geprüft): `IsPlayerStuck` (0x5a2040) ist nur wahr, wenn kein anderes Event offen ist und die fehlenden Leistungsteile mehr kosten als das Bargeld. Sind alle freien Teile gekauft (Summe 0) und fehlen nur Sterne, ist es nie wahr, und die Sterne prüft allein das Briefing (0x4c5f20). In der Funktionsliste der Exe gibt es kein Verkaufen von Teilen und kein Wiederholen gewonnener Events; Geld kommt nur aus Siegen und Safety Races. Wer vor lauter gesperrten Turnieren steht, hat im Original keinen Ausweg, und der Nachbau lässt es so (Tests `career_locks_and_safety_race`, `reputation_tournament_lock`).
+Das ist das Original, keine Lücke der Engine (Karte 3595, am Code geprüft): `IsPlayerStuck` (0x5a2040) ist nur wahr, wenn kein anderes Event offen ist und die fehlenden Leistungsteile mehr kosten als das Bargeld. Sind alle freien Teile gekauft (Summe 0) und fehlen nur Sterne, ist es nie wahr, und die Sterne prüft allein das Briefing (0x4c5f20). In der Funktionsliste der Exe gibt es kein Verkaufen von Teilen und kein Wiederholen gewonnener Events; Geld kommt nur aus Siegen und Safety Races. Wer vor lauter gesperrten Turnieren steht, hat im Original keinen Ausweg, und die Engine lässt es so (Tests `career_locks_and_safety_race`, `reputation_tournament_lock`).

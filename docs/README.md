@@ -1,5 +1,7 @@
 # Index der Dokumentation
 
+Dokumentation von re-nfsu, einer inoffiziellen Fan-Engine für Need for Speed Underground.
+
 Eine Zeile je Datei. Ein Thema je Datei, keine Datei über 300 Zeilen. Neue Dateien hier eintragen, Altes mit Verlaufscharakter nach `archiv/`.
 
 ## Überblick

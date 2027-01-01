@@ -193,7 +193,7 @@ comes with both values.
 - **No effect on driving:** 0x477cd9 lowers the limit of the top speed by up to 3 percent, but that limit is 0 for every
   car (`module-dynamics.md`). Smoke of engine and radiator (0x428d5f) has no emitters in the game files (F).
 
-### 6. Gegner (V, soweit nachgebaut)
+### 6. Gegner (V, soweit umgesetzt)
 
 **Pedal limit** (V): a table with three rows, 0.93 / 0.97 / 1.0 (0x6b7c20). When an AI driver is created he gets the
 value of the row in [0x78a3fc] (0x422523), and the last step of his pedal calculation cuts the throttle to it (0x45fffe).

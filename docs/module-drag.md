@@ -1,6 +1,6 @@
 # Modul Drag-Rennen (game/drag_*, hud/hud_drag)
 
-Nachbau des Dragrennens von Speed.exe. Aufruf `nfsu.exe -mode race -event drag -track 1201` (Strecken 1201, 1202, 1206,
+Umsetzung des Dragrennens von Speed.exe. Aufruf `nfsu.exe -mode race -event drag -track 1201` (Strecken 1201, 1202, 1206,
 1207, 1210, 1214) oder aus dem Menü.
 
 Bedienung: Pfeil links und rechts wählen die Spur (kurz antippen: eine Spur, halten: weiter), A / Einfg schaltet hoch,
@@ -12,7 +12,7 @@ Z / Entf runter, Gas, Bremse und Nitro wie sonst. Gelenkt wird nicht.
 |---|---|
 | [module-drag/specification.md](module-drag/specification.md) | Spezifikation |
 
-## Stand des Nachbaus
+## Stand der Engine
 
 | Datei | Inhalt |
 |---|---|
@@ -53,7 +53,7 @@ Tests: `tests/test_drag.cpp` (`drag_shift_rules`, `drag_launch`, `drag_manual_sh
   gehen auf der Meile die Motoren kaputt. Hängende Gegner werden wie im Straßenrennen zurückgesetzt.
 - **Nadel:** Bogen von -45 bis +45 Grad um den Drehpunkt, an den Zifferblättern abgemessen. Die Wahl der Bilder
   `3RDPERSONDRAG_*` nach den Schwellen des runden Tachos ist gefolgert, ebenso die Farben des Schaltlichts.
-- **HUD:** nur die nachgebauten Teile sind sichtbar.
+- **HUD:** nur die umgesetzten Teile sind sichtbar.
 - **Drag cameras** are an option, off as in the original: `drag_cameras` in `nfsu.ini`, the launcher, or "Drag Cameras" in
   the pause menu of a drag race. Left out because no key uses it: tangents between two camera keys (0x480310) and the
   check against walls (+7).

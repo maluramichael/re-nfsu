@@ -104,7 +104,7 @@ Die Paletten in `Cars/<AUTO>/VINYLS.BIN` (alle 17522 Texturen der 39 Autos sind 
 | Ein Vinyl kostet **kein Geld**: die Rückfrage schickt 0x5eb8a6c7, bezahlt wird nur bei 0xc2ecdaeb, das weder Code noch Paket senden. Der Preis steht trotzdem da | 0x4e61f0, 0x4e6390 **(V)** |
 | Liste: Gruppen zeigen in der Karriere alles mit Schloss; Marken und Einzelstücke nur Freies; CUSTOMIZE RIDE nur Freies | 0x4e5700 **(V)** |
 
-**Versteckte Einzelstücke (V, Karte 3524).** 17 Einzelstücke bietet die Vinylliste nie an, auch nicht freigeschaltet oder im Besitz: IsHiddenUnique 0x4e2680 vergleicht den Teilhash mit 17 Namen, und der Listenfilter 0x4e28d0 wirft sie vor jeder anderen Prüfung hinaus (`vinyl_hidden`). Die Namen sind Schlüssel, nicht Anzeigenamen: SAMANTHA, EDDIE, JUNKMAN, MELISSA, DDAY, CUSTOM11 (NISMO), CUSTOM24 (LOSTPROPHETS), CUSTOM27 (ROB ZOMBIE), CUSTOM28 (PETEY PABLO), CUSTOM29 (MYSTIKAL), CUSTOM30 bis 32 (EASTSIDERZ), CUSTOM33 bis 35 (SPONSOR 1 bis 3), CUSTOM37 (FUEL). Keines hat eine Style-Belohnung; eine Freischaltung für den Spieler gibt es also nicht, nur Preset-Autos tragen sie. Die zehn Samantha-Vinyls zeigt das Spiel erst nach dem Preis (zweite Liste 0x4e27e0, nicht übernommen); ohne Zeile in 0x34a08 erscheinen sie im Nachbau ohnehin nicht **(A)**.
+**Versteckte Einzelstücke (V, Karte 3524).** 17 Einzelstücke bietet die Vinylliste nie an, auch nicht freigeschaltet oder im Besitz: IsHiddenUnique 0x4e2680 vergleicht den Teilhash mit 17 Namen, und der Listenfilter 0x4e28d0 wirft sie vor jeder anderen Prüfung hinaus (`vinyl_hidden`). Die Namen sind Schlüssel, nicht Anzeigenamen: SAMANTHA, EDDIE, JUNKMAN, MELISSA, DDAY, CUSTOM11 (NISMO), CUSTOM24 (LOSTPROPHETS), CUSTOM27 (ROB ZOMBIE), CUSTOM28 (PETEY PABLO), CUSTOM29 (MYSTIKAL), CUSTOM30 bis 32 (EASTSIDERZ), CUSTOM33 bis 35 (SPONSOR 1 bis 3), CUSTOM37 (FUEL). Keines hat eine Style-Belohnung; eine Freischaltung für den Spieler gibt es also nicht, nur Preset-Autos tragen sie. Die zehn Samantha-Vinyls zeigt das Spiel erst nach dem Preis (zweite Liste 0x4e27e0, nicht übernommen); ohne Zeile in 0x34a08 erscheinen sie in der Engine ohnehin nicht **(A)**.
 
 ### Aufkleber
 
@@ -129,7 +129,7 @@ Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Ge
 
 - **Tönung (V, Render 0x56dc30):** Das Material `WINDSHIELD` wird durch das Material des Teils ersetzt. Das gilt auch für Presets, die Slot 115 belegen.
 - **Neon (V, 0x56a130 und 0x56f061..0x56f4xx):** Textur `<AUTO>_NEON` in einem zweiten Durchgang über das Schattengitter. Farbe aus `RED`, `GREEN`, `BLUE`, `ALPHA` des Teils, Puls zu `RED2` usw. mit |sin 4,7 t|, dazu ein Flackern der Deckkraft um eine Stufe. Mischart nach dem TPK-Record der Textur **(A)**.
-- **Gegner:** Die Presets belegen Slot 115 (102 mit Tönung) und 116 (61 mit Neon), und `ApplyToRide` schreibt die Slots 0 bis 0x78 außer 19 (0x4b2a4b..0x4b2a57, **V**). Die Gegner haben beides also auch im Original; der Nachbau zeigt es seit dieser Karte.
+- **Gegner:** Die Presets belegen Slot 115 (102 mit Tönung) und 116 (61 mit Neon), und `ApplyToRide` schreibt die Slots 0 bis 0x78 außer 19 (0x4b2a4b..0x4b2a57, **V**). Die Gegner haben beides also auch im Original; die Engine zeigt es seit dieser Karte.
 - **Vorgabelack (A):** Ohne Wahl trägt ein Auto `GLOSS_L1_COLOR05`; in der Farbwahl gilt diese Farbe als eingebaut.
 - **Lackwahl (A):** Die Farbfelder zeigen die doppelte Teilfarbe, weil die Pakettextur halbgrau ist.
 - **Camera (A)** `MenuMode` uses orbit, front, rear and side views, plus close-ups for the hood, roof, spoiler, wheels, exhaust and headlights. The angles for each part are assumptions.
@@ -221,9 +221,9 @@ NFS-6981. The decal page offers a brand when one of its parts was bought in the 
 | Decal page | shows a brand when 0x51beb0 says yes, when it is the maker of the car, or after the finale. The same marks count in CUSTOMIZE RIDE | 0x511ff0 |
 | New career | clears all entries | 0x5a0b0c |
 
-The rebuild keeps the hashes in `Garage::brands` and in the optional line `brands <hash>,<hash>` of the save. The table of the program is not copied: `engine/game/decal_brands.*` goes from the name of the brand in the language file (`BRAND_NN`) to its decals. That works in every Western language and in Korean. Kumho and Wilwood are in packages, but the game has no decals of them. Parts bought before this line existed open nothing, the save does not say which package they were.
+The engine keeps the hashes in `Garage::brands` and in the optional line `brands <hash>,<hash>` of the save. The table of the program is not copied: `engine/game/decal_brands.*` goes from the name of the brand in the language file (`BRAND_NN`) to its decals. That works in every Western language and in Korean. Kumho and Wilwood are in packages, but the game has no decals of them. Parts bought before this line existed open nothing, the save does not say which package they were.
 
-`GENERA` (19) stands for TYC in the table of the program. No package has it and TYC is open anyway, so the rebuild leaves it out.
+`GENERA` (19) stands for TYC in the table of the program. No package has it and TYC is open anyway, so the engine leaves it out.
 
 ## Performance in CUSTOMIZE RIDE
 
@@ -237,7 +237,7 @@ NFS-7649. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 | Nothing is paid | 0x50ab90 |
 | "Change to stock" takes the performance parts off as well | 0x4acb90, 0x4ac7fa |
 
-The rebuild opens the overview that key C has in the car list, held to these levels as long as the garage is open. Accept leads to the [brands](#brands-of-a-performance-part). Different from the original: the levels belong to all cars of the quick race together and are not saved, there every car keeps its own (0x5047db). A level set with key C stays on the car even if the garage does not list it.
+The engine opens the overview that key C has in the car list, held to these levels as long as the garage is open. Accept leads to the [brands](#brands-of-a-performance-part). Different from the original: the levels belong to all cars of the quick race together and are not saved, there every car keeps its own (0x5047db). A level set with key C stays on the car even if the garage does not list it.
 
 ## Store and Restore Custom Car
 
@@ -255,7 +255,7 @@ NFS-7651. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 | Restore from a used slot: "Restoring this custom car will replace the currently tuned version of the car in the Car Select screen. Would you like to continue?". From an empty one: nothing | 0x4e7e0e, 0x4e7e1f |
 | Restore writes the slot over the customization of its car and makes that car the current one, so the car selection shows it afterwards | 0x4e7f60, 0x4abe90 |
 
-In the rebuild a slot is a `CustomCarPreset` in `Garage::presets`, saved as `preset <slot> <car> <brand> <parts>`. Different from the original: it keeps no performance levels, because this engine shares them between all cars of the quick race and does not save them ([Performance in CUSTOMIZE RIDE](#performance-in-customize-ride)). The question windows of the original (`GenericDialog.fng`) have OK and Cancel with Cancel chosen at first (`0xb8a7c6cd` is the hash of `button2`); the rebuild uses its usual garage question, where Accept confirms. Tests: `garage_presets`, `garage_presets_save_lines`.
+In the engine a slot is a `CustomCarPreset` in `Garage::presets`, saved as `preset <slot> <car> <brand> <parts>`. Different from the original: it keeps no performance levels, because this engine shares them between all cars of the quick race and does not save them ([Performance in CUSTOMIZE RIDE](#performance-in-customize-ride)). The question windows of the original (`GenericDialog.fng`) have OK and Cancel with Cancel chosen at first (`0xb8a7c6cd` is the hash of `button2`); the engine uses its usual garage question, where Accept confirms. Tests: `garage_presets`, `garage_presets_save_lines`.
 
 ## New parts and the level icon
 
@@ -271,13 +271,13 @@ NFS-7652. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 | `UpgradeLevelIcon` shows the level (S, 1, 2, 3, U) of a part, a rim, a vinyl and a decal zone (windows 1, doors and quarter panels 2, hood 3). All other pages hide it | 0x508188, 0x50e1aa, 0x4e60c0, 0x5100f7, 0x4f9b70 |
 | Stock has a picture of its own in German, unique in Spanish | 0x6ee6f0 |
 
-In the rebuild `Career::news()` holds it, saved as `news <event> <style points before> <vinyl as a reward>`; a save without the line loads, nothing is new then. The pages ask in `engine/frontend/garage_marks.cpp`. Different from the original: the level icon does not go to half its alpha for half a second while the list moves (0x4f9e60). Tests: `garage_marks_new_parts`, `garage_marks_new_vinyls`, `garage_marks_decal_zones`, `career_unlock_news`.
+In the engine `Career::news()` holds it, saved as `news <event> <style points before> <vinyl as a reward>`; a save without the line loads, nothing is new then. The pages ask in `engine/frontend/garage_marks.cpp`. Different from the original: the level icon does not go to half its alpha for half a second while the list moves (0x4f9e60). Tests: `garage_marks_new_parts`, `garage_marks_new_vinyls`, `garage_marks_decal_zones`, `career_unlock_news`.
 
 The first vinyls unlock at 5,000 style points (`livery_vinyl_rules`, `garage_marks_new_vinyls`). In Customize Ride, the vinyl entry appears when at least one group is available. The career garage also lists locked groups.
 
 Samantha offers wide bodies after event 111. The [reward screens](frontend/reward-screens.md#wide-body-in-the-garage) explain where the chosen kit appears in the garage. Test `reward_wide_body`.
 
-## Nicht nachgebaut
+## Nicht umgesetzt
 
 - **Engine bay:** its part (slot 12) does not follow the tuning.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
