@@ -36,18 +36,39 @@ NFSU_TEST(parallel_probes_precision) {
     check(helped > 0 || std::thread::hardware_concurrency() < 2, "helpers took " + std::to_string(helped));
 }
 
+namespace {
+
+void check_batch(autopilot::ProbeThreads& probes, size_t tasks) {
+    const FloatPrecision wanted = float_precision();
+    std::vector<std::atomic<int>> runs(tasks);
+    std::atomic<int> other_precision{0};
+    probes.run(tasks, [&](size_t i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));  // long enough for the helpers to take some
+        ++runs[i];
+        if (!(float_precision() == wanted)) ++other_precision;
+    });
+    int wrong = 0;
+    for (const std::atomic<int>& r : runs) wrong += r.load() != 1;
+    check(wrong == 0, std::to_string(tasks) + " tasks, not run exactly once: " + std::to_string(wrong));
+    check(other_precision == 0, std::to_string(tasks) + " tasks, not at the precision of the caller: " +
+                                    std::to_string(other_precision.load()));
+}
+
+}  // namespace
+
 // The helpers live on between the batches of a planner: every batch runs each of its tasks once, also when the one
-// before was larger or smaller, and no helper still works on a batch when run returns.
+// before was larger or smaller, and no helper still works on a batch when run returns. The caller's precision changes
+// between batches (a Direct3D device made after the first probe), so each batch has to hand it over again.
 NFSU_TEST(parallel_probes_batches) {
     autopilot::ProbeThreads probes;
-    for (const size_t tasks : {size_t{40}, size_t{3}, size_t{0}, size_t{25}, size_t{1}}) {
-        std::vector<std::atomic<int>> runs(tasks);
-        probes.run(tasks, [&](size_t i) {
-            std::this_thread::sleep_for(std::chrono::microseconds(200));
-            ++runs[i];
-        });
-        int wrong = 0;
-        for (const std::atomic<int>& r : runs) wrong += r.load() != 1;
-        check(wrong == 0, std::to_string(tasks) + " tasks, not run exactly once: " + std::to_string(wrong));
+    bool at_24_bits = false;
+    for (const size_t tasks : {size_t{40}, size_t{25}, size_t{3}, size_t{0}, size_t{40}, size_t{1}}) {
+        if (at_24_bits) {
+            const Fpu24 fpu;
+            check_batch(probes, tasks);
+        } else {
+            check_batch(probes, tasks);
+        }
+        at_24_bits = !at_24_bits;
     }
 }
