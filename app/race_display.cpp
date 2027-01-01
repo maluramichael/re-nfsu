@@ -4,7 +4,7 @@
 
 #include "career_store.h"
 #include "core/hash.h"
-#include "frontend/car_names.h"
+#include "frontend/menu_car.h"
 #include "frontend/race_results.h"
 #include "game/lap_time_table.h"
 #include "game_audio.h"
@@ -15,13 +15,10 @@ namespace {
 
 constexpr uint32_t kKnockedOutLabel = 0x5d82dba2, kFinishedLabel = 0xd4293449, kDisconnectedLabel = 0xa7db717f;
 
-// Text of the car name (0x4c2a50), European build: CAR_MODEL_NAME_<car>, with the regional name of the TIBURON
-// (Coupe) and MIATA (MX-5).
+// The name of a car without a text of its own is its folder (HudState::BoardRow).
 uint32_t car_label(const std::string& car, const frontend::LanguageTable& language) {
-    const uint32_t label = frontend::car_model_name_hash(car);
-    if (language.find(label)) return label;
-    const uint32_t plain = string_hash("CAR_MODEL_NAME_" + car);
-    return language.find(plain) ? plain : 0;
+    const uint32_t label = frontend::car_model_label(car);
+    return language.find(label) ? label : 0;
 }
 
 }  // namespace

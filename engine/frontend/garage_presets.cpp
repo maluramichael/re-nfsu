@@ -2,10 +2,10 @@
 // (Speed.exe 1.4, page 0x4e7a40 to 0x4e8020). Ten slots, the car of a used one turns in the garage, an empty one shows
 // none. Details: docs/module-garage.md, "Store and Restore Custom Car".
 #include "core/log.h"
-#include "frontend/car_names.h"
 #include "frontend/feng_text.h"
 #include "frontend/garage_screens.h"
 #include "frontend/icon_row.h"
+#include "frontend/menu_car.h"
 
 namespace nfsu::frontend {
 namespace {
@@ -92,7 +92,7 @@ void GarageScreens::show_presets(PackagePlayer& page, const LanguageTable& langu
                            : language_text(language, kRestoreTitle, u"Restore Custom Car"));
     std::u16string name = language_text(language, kEmpty, u"Empty");
     if (const CustomCarPreset* slot = preset())
-        name = language_text(language, car_model_name_hash(slot->car), widen(slot->car).c_str());
+        name = language_text(language, car_model_label(slot->car), widen(slot->car).c_str());
     set_named_text(page, "Presets", name);
     hide_prefixed(page, "LockedIcon");  // 0x4e7bba
 }

@@ -9,7 +9,6 @@
 #include "assets/style_rewards.h"
 #include "core/file.h"
 #include "core/hash.h"
-#include "frontend/car_names.h"
 #include "game/car_trade.h"
 
 namespace nfsu::frontend {
@@ -30,6 +29,10 @@ std::optional<MenuCar> preset_car(const std::vector<MenuCar>& cars, const CarPre
 
 }  // namespace
 
+uint32_t car_model_label(const std::string& car) {
+    return string_hash("CAR_MODEL_NAME_" + car + (car == "TIBURON" ? "_USA" : ""));
+}
+
 void sort_menu_cars(std::vector<MenuCar>& cars) {
     std::sort(cars.begin(), cars.end(), [](const MenuCar& a, const MenuCar& b) {
         return std::tie(a.unlock_group, a.rating, a.name) < std::tie(b.unlock_group, b.rating, b.name);
@@ -45,7 +48,7 @@ std::vector<MenuCar> menu_cars(const std::string& data_dir, const std::vector<Ca
             continue;
         MenuCar car;
         car.name = t.name;
-        car.label = t.maker.empty() ? t.name : car_manufacturer_name(t.maker, t.name) + " " + t.name;
+        car.label = t.label();
         car.unlock_group = t.unlock_group;
         car.price = t.price;
         car.maker = t.maker;

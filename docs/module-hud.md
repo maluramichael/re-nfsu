@@ -116,7 +116,7 @@ Four rows of `LeaderText_n` (place), `LBData_n`, `LBBacking_n` and `LBTextBackin
 | Drift | points (0x4a34c0) | 0x4a3690 | 0x4a37d0 |
 | Others | gap to the player (0x4a31e0) | 0x4a2ef0 | 0x4a3020 |
 
-Outside drift the player's own row shows the name in every view. Ahead is negative, behind positive. A racer who is knocked out or in the finish has a text instead (table 0x4a33f8: 0x5d82dba2, 0xd4293449). The car name is the text `CAR_MODEL_NAME_<car>` (0x4c2a50). The TIBURON has one per region, here always the European one (assumption). With more than four racers 0x4a3aa0 shows the leader and those next to the player. Conditions from 0x42e945: option on, no time limit, no free run, no drag.
+Outside drift the player's own row shows the name in every view. Ahead is negative, behind positive. A racer who is knocked out or in the finish has a text instead (table 0x4a33f8: 0x5d82dba2, 0xd4293449). The car name is the text `CAR_MODEL_NAME_<car>` (0x4c2a50). The TIBURON has one per region, here the one of the USA ([Regions](frontend/autowahl.md#regions)). With more than four racers 0x4a3aa0 shows the leader and those next to the player. Conditions from 0x42e945: option on, no time limit, no free run, no drag.
 
 ### Nitrous (0x4a64b0)
 

@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "core/hash.h"
-#include "frontend/car_names.h"
 #include "frontend/feng_hash.h"
 #include "frontend/feng_text.h"
 #include "frontend/front_end_flow.h"
@@ -164,19 +163,13 @@ void FrontEndFlow::show_car() {
         IconList makers;
         for (const size_t i : choosable_) {
             if (i == car_index_) makers.selected = makers.textures.size();
-            makers.textures.push_back(
-                feng_hash("CARSELECT_MANUFACTURER_" + car_manufacturer_name(cars_[i].maker, cars_[i].name)));
+            makers.textures.push_back(feng_hash("CARSELECT_MANUFACTURER_" + cars_[i].maker));
             makers.still.push_back(cars_[i].still);
         }
         show_thumbs(*player_, names, makers);
-        player_->set_texture(object("SecondaryCarLogo"), secondary_logo_hash(car()));
-        // GetCarManufacturerNameHash 0x4c6970: the prompt object names the maker, "Honda" for the INTEGRA in
-        // Europe instead of Acura.
-        if (!cars_.empty()) {
-            const MenuCar& shown = cars_[car_index_];
-            const int maker = object("SelectCar");
-            if (maker >= 0) player_->set_label(maker, car_manufacturer_name_hash(shown.maker, shown.name));
-        }
+        player_->set_texture(object("SecondaryCarLogo"), feng_hash("SECONDARY_LOGO_" + car()));
+        if (!cars_.empty())
+            player_->set_label(object("SelectCar"), string_hash("BRAND_NAME_" + cars_[car_index_].maker));
     }
     const bool rides = screen_ == Screen::CarSelect || screen_ == Screen::RideSelect;
     if (rides && car_kind() == MenuCarKind::Customizable) load_levels(car());

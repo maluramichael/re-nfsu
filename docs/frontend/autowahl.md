@@ -11,8 +11,8 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
   das Tuning, Rücktaste zurück zur Modusauswahl. Ausgeblendet: Schloss, Demo-Hinweis.
 - Car lists (NFS-6431, `engine/frontend/car_list_flow.cpp`): quick race 0x4bc170, CUSTOMIZE RIDE 0x4c66d0, first career car 0x4c42d0 and trade 0x4c3240 leave out
   locked cars. The list has two ends, left and right do not wrap (0x4bd0f0, 0x4c69f0, 0x4c4570). `car_thumb` shows the row of
-  maker logos, `SecondaryCarLogo` the logo of the model (0x4c6970, 0x4c2b00). The European version renames INTEGRA, TIBURON
-  and MIATA, the engine keeps the US names. Tests: `frontend_car_row`, `frontend_profiles`, `career_shop_and_dialog_screens`.
+  maker logos, `SecondaryCarLogo` the logo of the model (0x4c6970, 0x4c2b00). The names and logos are those of the USA
+  ([Regions](#regions)). Tests: `frontend_car_row`, `frontend_profiles`, `career_shop_and_dialog_screens`, `car_names_agree`.
 - Order of the lists (NFS-6492, `engine/frontend/menu_car.cpp`): quick race, CUSTOMIZE RIDE, first career car and online sort
   with the comparison 0x4c2bc0 (sort 0x564990): traffic last, then the unlock group (CarTypeInfo +0xc58, 0 = never locked),
   then the rating, then the name. The rating is that of the car without parts, 0x4acb90 stores it once for a new profile, so
@@ -51,4 +51,20 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
   Nitro (Pfade 2, 6, 7, 5, 3, 8, 0, 1, 4 in `UpgradeSpec`). Hoch/runter wählt die Zeile ("> "), links/rechts sieht eine Stufe 0..3 an,
   Enter führt über die [Marken](../module-garage.md#brands-of-a-performance-part) zum Einbau, auf der eingebauten Stufe weiter zur Streckenwahl;
   sichtbar bleibt je Zeile nur das Feld `Upgrade_<Stufe>_<Zeile>` der gezeigten Stufe (0 = S, 4 = U für Junkman, nicht wählbar).
-- The original builds these lists in code (GarageMainScreen 0x4af620, ChooseGaragePerfPath 0x509dd0, GaragePerfTuner 0x50a5d0, Caliko06 `docs/re/garage.md`). The career car choice shows the car price and the garage shows the selected part's price. See [performance bars](../module-garage.md#performance-bars).
+- The original builds these lists in code (GarageMainScreen 0x4af620, ChooseGaragePerfPath 0x509dd0, GaragePerfTuner 0x50a5d0, Caliko06 `docs/re/garage.md`). The career car choice shows the car price and the garage shows the selected part's price, in CUSTOMIZE RIDE parts are free. The shop describes the chosen level (`MOD_DESC_*`, `upgrade_blurb_hash`). See [performance bars](../module-garage.md#performance-bars).
+- Key C in the quick race car list opens the CUSTOMIZE RIDE hub (`0x4bd0c0`), not the tuning page directly; the hub leads
+  over Performance to the tuning page. Tests: `frontend_navigation`, `brand_page_quick_race`,
+  `menu_mouse_quick_race_parts`.
+
+## Regions
+
+The original spells three cars by the region it was built for, a constant of the program at `[0x6f21ac]`: 0 USA, 1 Europe, 2 Korea, 4 and 5 other versions. Read in the disassembly of Speed.exe 1.4 and in a running European copy (value 1):
+
+| Car | USA | Europe, 4, 5 | Korea | Source |
+|---|---|---|---|---|
+| TIBURON, text | `CAR_MODEL_NAME_TIBURON_USA` | `..._EUROPE` (Coupe) | `..._KOREA` (Tuscani) | 0x4c2a50 |
+| TIBURON, logo | `SECONDARY_LOGO_TIBURON` | `..._COUPE` | `..._TUSCANI` | 0x4c2b00 |
+| MIATA, text and logo | `..._MIATA` | `..._MX5` | `..._MX5` | 0x4c2a50, 0x4c2b00 |
+| INTEGRA, maker and logo | `BRAND_NAME_ACURA`, `..._INTEGRA` | `BRAND_NAME_HONDA`, `..._INTEGRA_HONDA` | as Europe | 0x4c6970, 0x4c2b00 |
+
+The engine shows the names of the USA everywhere: `car_model_label`, the logo, the maker and the plate agree (`car_names_agree`). It does not follow the copy of the player, because the region stands only inside the program, which the engine neither needs nor reads, and no data file names it. The European copy carries the texts of the USA too.

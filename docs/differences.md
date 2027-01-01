@@ -9,12 +9,7 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 - [Profile and main menu](frontend/hintergrundszene.md) initially show a stock Skyline in place of the tuned `FE_SKYLINE` (main menu constructor `0x4b2c30`).
 - [Idle camera](frontend/hintergrundszene.md) always starts after 30 seconds. The 120-second delay when flag `0x735e7c` is set is missing (`0x4b0a48`).
 - [Cheat codes](frontend/autowahl.md) cannot unlock cars, including the style rewards in list `0x737668`, kind 6.
-- [Quick Race](frontend/quick-race.md) ignores the mode list shortcut to options (message ID `0x9089192b`, options screen `0x4b8e60`).
-- [Car selection](module-garage.md#nicht-umgesetzt) opens performance tuning directly on C, skipping the Customize Ride hub (`0x4bd0c0`).
-- [Quick Race tuning](module-garage.md#performance-in-customize-ride) shares one unsaved set of levels across cars. The original keeps levels per car (`0x5047db`).
-- [Custom car presets](module-garage.md#store-and-restore-custom-car) omit the performance levels at slot offset `+0x2e0` (`0x4ac750`).
-- [Regional car names](frontend/autowahl.md) stay at US values for INTEGRA, TIBURON and MIATA (`0x4c2b00`), including the [HONDA name for INTEGRA](module-garage.md) on the trade screen (`0x4c3341`).
-- [Engine bay](module-garage.md#nicht-umgesetzt) geometry stays unchanged when the engine is tuned (slot 12 in the slot table at `0x6f0970`).
+- [Regional car names](frontend/autowahl.md#regions) stay at US values for INTEGRA, TIBURON and MIATA (`0x4c2b00`), also on the trade screen (`0x4c3341`).
 - [Hoods](module-car_visual.md#offen) ignore the attribute that hides the hood decal slot (`0x57ea80`, attribute `0xe80a3b62`).
 - [New performance parts](module-garage.md#nicht-umgesetzt) have a mark on the hub and brand page. The overview lacks the bar that carries the mark (`0x5050d0`).
 - [Part level icon](module-garage.md#new-parts-and-the-level-icon) stays bright while scrolling. The original halves its opacity for half a second (`0x4f9e60`).

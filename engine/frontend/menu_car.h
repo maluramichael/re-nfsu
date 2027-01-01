@@ -35,6 +35,10 @@ struct MenuCar {
     CarPartChoices parts;  // ReadyMade and Online: what the preset puts on the car
 };
 
+// Language label of the model (0x4c2a50). The original spells TIBURON, MIATA and INTEGRA by the region it was built
+// for; no game file names that region, so names and logos are those of the USA (docs/frontend/autowahl.md, "Regions").
+uint32_t car_model_label(const std::string& car);
+
 // Order of the car lists (0x4c2bc0): cars that are never locked first, then the weaker car, then the name.
 void sort_menu_cars(std::vector<MenuCar>& cars);
 

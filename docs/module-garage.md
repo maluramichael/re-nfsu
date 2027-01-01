@@ -155,7 +155,7 @@ Read in the disassembly of an own copy of Speed.exe 1.4 (card NFS-6418). The thi
 - **Rating:** follows from the parts, so the stars stay as long as every part has its counterpart.
 - **Bought parts (V, 0x5a34d0):** the original remembers most body parts by level and number, without the car. Ours holds part hashes, so a trade adds the same parts of the new car and keeps the old entries: what was bought once is free on every later car.
 
-Assumptions **(A)**: the list follows the car table; the question starts on Cancel; the 3D car stays the new one on the performance screens. Not built: the HONDA name of the INTEGRA in other regions (0x4c3341).
+Assumptions **(A)**: the list follows the car table; the question starts on Cancel; the 3D car stays the new one on the performance screens. Not built: the HONDA name of the INTEGRA in other regions (0x4c3341, [Regions](frontend/autowahl.md#regions)).
 
 ## Performance bars
 
@@ -277,7 +277,9 @@ The first vinyls unlock at 5,000 style points (`livery_vinyl_rules`, `garage_mar
 
 Samantha offers wide bodies after event 111. The [reward screens](frontend/reward-screens.md#wide-body-in-the-garage) explain where the chosen kit appears in the garage. Test `reward_wide_body`.
 
-## Nicht umgesetzt
+The engine bay (slot 12) follows the engine level: levels 2 and 3 use their own solids, level 1 keeps the stock solid (`CarOptions::engine_level`, 0x504550). Engine bay and calipers can be painted in CUSTOMIZE RIDE too once the car has the engine or brake level (`PartsShop::fitted_level`). Test `garage_engine_bay_and_paint_levels`.
+
+## Remaining differences
 
 - **Engine bay:** its part (slot 12) does not follow the tuning.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
