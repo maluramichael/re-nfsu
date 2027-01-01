@@ -17,7 +17,7 @@ namespace {
 const wchar_t kEngineName[] = L"nfsu.exe";
 const wchar_t kLauncherName[] = L"re-nfsu-launcher.exe";
 const wchar_t kSetupName[] = L"re-nfsu-setup.exe";
-const wchar_t* const kLegalNames[] = {L"LICENSE.txt", L"NOTICE.txt"};  // IDR_LICENSE, IDR_NOTICE
+const wchar_t* const kLegalNames[] = {L"LICENSE.txt", L"NOTICE.txt", L"THIRD_PARTY.txt"};  // IDR_*, same order
 const wchar_t kLinkName[] = L"re-nfsu.lnk";                            // zeigt auf den Launcher
 const wchar_t kTestKey[] = L"Software\\re-nfsu-test";
 
@@ -135,7 +135,8 @@ bool install(const Layout& layout, const std::wstring& game_dir, bool desktop, s
         return false;
     }
     if (!write_payload(IDR_LICENSE, dir + L"\\" + kLegalNames[0]) ||
-        !write_payload(IDR_NOTICE, dir + L"\\" + kLegalNames[1])) {
+        !write_payload(IDR_NOTICE, dir + L"\\" + kLegalNames[1]) ||
+        !write_payload(IDR_THIRD_PARTY, dir + L"\\" + kLegalNames[2])) {
         error = L"Could not write the license files to " + dir + L".";
         return false;
     }

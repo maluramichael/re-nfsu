@@ -100,7 +100,7 @@ def build(version: str) -> None:
         print(f"{name}: glibc {'.'.join(map(str, glibc))}, {', '.join(libraries)}")
         if glibc > NEWEST_GLIBC or any("SDL" in lib or "stdc++" in lib for lib in libraries):
             sys.exit(f"{name} needs more than an old system has")
-    for source in ("LICENSE", "NOTICE", "tools/linux/README.txt"):
+    for source in ("LICENSE", "NOTICE", "THIRD_PARTY.md", "tools/linux/README.txt"):
         shutil.copy(REPO / source, STAGE / FOLDER)
 
     def plain(entry: tarfile.TarInfo) -> tarfile.TarInfo:

@@ -86,7 +86,7 @@ RULES = (
     (r"validate/scenarios/", ("tests/test_validate_scenarios.cpp",), "scenario read by nfsu_validate in the test"),
     (r"launcher/art/|docs/images/icon\.png$", ("tests/test_launcher.cpp", "^report_no_original_content$"),
      "picture built into the launcher (anvil_embed)"),
-    (r"LICENSE$|NOTICE$", ("^installer_silent_install_and_uninstall$", "^report_no_original_content$"),
+    (r"LICENSE$|NOTICE$|THIRD_PARTY\.md$", ("^installer_silent_install_and_uninstall$", "^report_no_original_content$"),
      "packed into the setup, NOTICE also lists the pictures"),
     (r"README\.md$", ("^report_readme$",), "read as text by tests/test_reports.cpp"),
     (r"(app|launcher|setup)/.*\.(rc|ico)$|winui/dialog\.manifest$", ("^installer_silent_install_and_uninstall$",

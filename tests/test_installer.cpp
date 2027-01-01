@@ -54,7 +54,7 @@ void remove_tree(const std::string& dir) {
 }
 
 constexpr const char* kPrograms[] = {"nfsu.exe", "re-nfsu-launcher.exe", "re-nfsu-setup.exe", "LICENSE.txt",
-                                     "NOTICE.txt"};
+                                     "NOTICE.txt", "THIRD_PARTY.txt"};
 
 // The places of one run below a temp folder, and the command lines of the setup for them.
 struct Places {

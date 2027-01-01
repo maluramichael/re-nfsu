@@ -6,9 +6,10 @@
 #define IDC_TARGET 1004
 #define IDC_DESKTOP 1005
 #define IDC_UNINSTALL 1006
-// nfsu.exe, Launcher, LICENSE und NOTICE als RCDATA (payload-<config>.rc, von setup/CMakeLists.txt erzeugt)
+// nfsu.exe, launcher and legal texts as RCDATA (payload-<config>.rc, von setup/CMakeLists.txt erzeugt)
 #define IDR_ENGINE 2000
 #define IDR_LAUNCHER 2001
-// LICENSE und NOTICE aus dem Repo-Wurzelordner, installiert als LICENSE.txt und NOTICE.txt (Karte 3637)
+// Legal texts from the repository root, installed as LICENSE.txt, NOTICE.txt and THIRD_PARTY.txt (card 3637)
 #define IDR_LICENSE 2002
 #define IDR_NOTICE 2003
+#define IDR_THIRD_PARTY 2004
