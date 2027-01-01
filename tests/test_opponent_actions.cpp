@@ -1,5 +1,5 @@
 // Avoid, Pass, Block and Draft of the opponents (game/opponent_actions.h) against the rules of Speed.exe 1.4 (0x44d8b0,
-// 0x44f8a0, 0x450730, 0x450ec0, 0x450480), docs/module-dynamics.md "Actions of the opponents".
+// 0x44f8a0, 0x450730, 0x450ec0, 0x450480), docs/module-dynamics/opponents.md "Actions of the opponents".
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

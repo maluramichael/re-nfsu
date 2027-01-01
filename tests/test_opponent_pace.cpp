@@ -1,5 +1,5 @@
 // Target speed and pedals of the opponents (game/opponent_pace.h) against the rule of Speed.exe 1.4 (0x44c550,
-// 0x45fc90), docs/module-dynamics.md "Corner and brake limits of the opponents".
+// 0x45fc90), docs/module-dynamics/opponents.md "Corner and brake limits of the opponents".
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

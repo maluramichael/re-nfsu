@@ -69,7 +69,7 @@ class RaceSimulation {
 public:
     static constexpr float kStep = 1.0f / 60.0f;  // fester Physikschritt (Vehicle teilt intern weiter)
     // Own rule: a computer's car that stands so long in the race is put back on the route (not the opponents of a
-    // street race, docs/module-dynamics.md "Actions of the opponents").
+    // street race, docs/module-dynamics/opponents.md "Actions of the opponents").
     static constexpr float kStuckReset = 8.0f;
     static constexpr float kStuckDistance = 10.0f;
     // Own rules: progress on the route and free fall (see update).

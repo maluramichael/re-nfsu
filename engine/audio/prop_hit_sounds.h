@@ -1,7 +1,7 @@
 #pragma once
 // The sound of a street prop a car runs into, by the kind of prop (class IMPACT_SMOKABLE of IMPACT_MB.abk). Speed.exe
 // 1.4: 0x465830 (the contact), 0x5314e0 (is it played), 0x531670 (strength), 0x52f7b0 (sample), 0x52fb60 (voices),
-// 0x532440 (the water that runs out of a drum); docs/module-audio.md "Street props".
+// 0x532440 (the water that runs out of a drum); docs/module-audio/impacts-and-wind.md "Street props".
 #include <array>
 #include <cstdint>
 #include <memory>

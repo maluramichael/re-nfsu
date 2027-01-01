@@ -3,7 +3,7 @@
 // Mischer. Kein Gerät, keine Dateien, keine eigene Uhr (dt kommt vom Modus, core/frame_clock.h). Ausgeführt
 // werden die Befehle von sfx_player.h. The engines of all cars have their own logic in engine_sound.h.
 //
-// Belegt und angenommen steht je Ton in docs/module-audio.md "Fahr- und Menügeräusche". Kurz: die Bank je Ton,
+// Belegt und angenommen steht je Ton in docs/module-audio/driving.md "Fahr- und Menügeräusche". Kurz: die Bank je Ton,
 // die Wahl nach Ausbaustufe, die Menütöne und die Verstärkung des Schlupfs stammen aus Speed.exe bzw. den
 // Spieldaten; Lautstärkekurven, Schwellen und die Wahl einzelner Plätze sind eigene Annahmen.
 #include <array>

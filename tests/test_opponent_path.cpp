@@ -1,5 +1,5 @@
 // Way and steering of the opponents (game/opponent_path.h, game/opponent_steering.h) against the rule of Speed.exe 1.4
-// (0x44cf30, 0x45c370, 0x462840, 0x45fb30, 0x45e970), docs/module-dynamics.md "Racing lines of the opponents".
+// (0x44cf30, 0x45c370, 0x462840, 0x45fb30, 0x45e970), docs/module-dynamics/opponents.md "Racing lines of the opponents".
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

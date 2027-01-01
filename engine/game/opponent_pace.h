@@ -1,7 +1,7 @@
 #pragma once
 // How fast an opponent wants to drive, as in Speed.exe 1.4 (0x44c550). The original works out neither a curvature nor
 // a braking distance: every node of the road network holds a speed for each racing line, and the slowing down before a
-// corner is already in these speeds. docs/module-dynamics.md, "Corner and brake limits of the opponents".
+// corner is already in these speeds. docs/module-dynamics/opponents.md, "Corner and brake limits of the opponents".
 #include <array>
 #include <cstddef>
 #include <cstdint>

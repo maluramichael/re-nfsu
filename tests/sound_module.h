@@ -1,6 +1,6 @@
 #pragma once
 // Builds small .abk modules for tests that have no game data: nodes with their cells and the wires between them, in the
-// layout SoundPatch reads (docs/module-audio.md, "The mixing rules in the bank"). Everything in here is made up.
+// layout SoundPatch reads (docs/module-audio/driving.md, "The mixing rules in the bank"). Everything in here is made up.
 #include <cstddef>
 #include <cstdint>
 #include <memory>

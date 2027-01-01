@@ -1,7 +1,7 @@
 #pragma once
 // EA Trax: which song plays in the menu and in the race. Logic only, no device and no files.
 //
-// From Speed.exe 1.4 (US), docs/module-audio.md "EA Trax":
+// From Speed.exe 1.4 (US), docs/module-audio/music.md "EA Trax":
 //   Two masks hold the songs still to play, 0x758930 menu and 0x758934 race, built from the list (0x520e90). A song
 //   that starts leaves its mask (0x53cc6c, 0x53ccba), an empty mask is built again: every song plays once per round.
 //   Sequential (0x53c3a0): from the remembered place in order, songs outside the mask are skipped. After 26 tries the

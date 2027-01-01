@@ -1,7 +1,7 @@
 #pragma once
 // Convex bodies of the contact search. The original tests the hull of a car against a slab behind every wall polygon
 // and against the hulls of other cars (GJK 0x471de0, time of impact 0x467700). Here the same bodies are tested for
-// overlap after the step (separating axes), docs/module-dynamics.md "Contact search".
+// overlap after the step (separating axes), docs/module-dynamics/contacts.md "Contact search".
 #include <cstdint>
 #include <vector>
 

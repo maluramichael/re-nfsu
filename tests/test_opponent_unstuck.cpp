@@ -1,5 +1,5 @@
 // GetUnstuck of the opponents (game/opponent_unstuck.h) against the rules of Speed.exe 1.4 (0x451b00, 0x4519f0,
-// 0x451dc0, 0x451f10, 0x452070), docs/module-dynamics.md "Actions of the opponents".
+// 0x451dc0, 0x451f10, 0x452070), docs/module-dynamics/opponents.md "Actions of the opponents".
 #include <cmath>
 #include <string>
 
