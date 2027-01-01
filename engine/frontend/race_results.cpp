@@ -337,8 +337,10 @@ void ResultsFlow::make_bar() {
     bar_ = screen_ ? MenuBar::for_screen(bar_package_, *screen_) : nullptr;
 }
 
-void ResultsFlow::request_quit() {
-    if (question_package_ && !question_) question_ = quit_question(*question_package_);
+bool ResultsFlow::request_quit() {
+    if (!question_package_ || question_) return false;
+    question_ = quit_question(*question_package_);
+    return true;
 }
 
 std::optional<ResultsExit> ResultsFlow::answer(const ResultsKeys& keys) {

@@ -60,8 +60,8 @@ public:
 
     // Rennen angehalten: Liste mit Fokus auf "Resume Race".
     void open();
-    // Das Fenster soll schließen: "QUIT TO WINDOWS ?" öffnen, solange keine Meldung offen ist.
-    void request_quit();
+    // The window shall close, as FrontEndFlow::request_window_close.
+    [[nodiscard]] bool request_quit();
     void press(MenuKey key);
     // Mouse, once per frame (as FrontEndFlow::point).
     void point(const MenuPointer& pointer, const std::vector<Font>* fonts);

@@ -74,8 +74,8 @@ public:
     // Etappe oder Event neu begonnen: die Punkte dieses Rennens werden nicht verbucht (0x4973d0).
     bool restarted() const { return restarted_; }
     std::optional<ResultsExit> update(const ResultsKeys& keys, float dt);
-    // Das Fenster soll schließen: "QUIT TO WINDOWS ?" über der Seite öffnen.
-    void request_quit();
+    // The window shall close, as FrontEndFlow::request_window_close.
+    [[nodiscard]] bool request_quit();
     // Race between games: somebody else has finished, the page shows it.
     void refresh();
     // Bar and "QUIT TO WINDOWS ?" of the pages; without them the pages have neither.

@@ -1207,9 +1207,12 @@ void FrontEndFlow::ask_quit() {
     open_question(Question::Quit, text_of(kQuitQuestion));
 }
 
-void FrontEndFlow::request_window_close() {
-    if (dialog_ || typing() || capturing()) return;
+bool FrontEndFlow::request_window_close() {
+    if (dialog_) return false;
+    if (typing()) type_char('\x1b');
+    if (capturing()) capture_key(0x1b);
     ask_quit();
+    return asking();
 }
 
 // Clicks on the bar (0x4e7320). While a window is open only its answers count (0x4e7600): NEXT is its button, BACK

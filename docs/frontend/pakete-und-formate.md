@@ -109,6 +109,6 @@ When the main menu selection changes, `FrontEndFlow::show_main_description` sets
 
 - `MsgR` response types 3 and 0x100 to 0x2c2, `Targ` broadcast recipients, `PkgR` and broadcasts to 0xfffffffb are unimplemented.
 - Hauptmenü: PLAY ONLINE steht in [module-net.md](../module-net.md#the-menu). GO UNDERGROUND steht in `race/karriere.md`, CUSTOMIZE RIDE in `module-garage.md`.
-- Escape ist im Menü wie Rücktaste "Zurück" (im Original liegt die Menüaktion Back, Tabelle 0x7032d8, auf beiden; Caliko06 `tools/blog_dev.py`). Im Hauptmenü fragt Zurück nach dem Abmelden (0x4b35d1), ohne Profil "QUIT TO WINDOWS ?"; beides mit vorgewähltem Cancel. `MenuMode` schaltet dafür das Schließen des Fensters durch Escape ab. In den Betrachter-Modi schließt Escape weiter das Fenster.
+- Escape ist im Menü wie Rücktaste "Zurück" (im Original liegt die Menüaktion Back, Tabelle 0x7032d8, auf beiden; Caliko06 `tools/blog_dev.py`). Im Hauptmenü fragt Zurück nach dem Abmelden (0x4b35d1), ohne Profil "QUIT TO WINDOWS ?"; beides mit vorgewähltem Cancel. `MenuMode` schaltet dafür das Schließen des Fensters durch Escape ab. In den Betrachter-Modi schließt Escape weiter das Fenster. Closing the window: [optionen-und-pause.md](optionen-und-pause.md).
 - Die Maus steht in [mouse.md](mouse.md).
 - Objekttypen außer 1, 2, 5, 9 (Film, Modell, Multi-Image) werden nicht gezeichnet; Objekte mit Flag 0x100000 (Bibliotheksverweis, FUN_00502840) werden wie normale gelesen.

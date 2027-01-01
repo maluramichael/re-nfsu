@@ -428,6 +428,10 @@ NFSU_TEST_DATA(options_screens_flow) {
     press(flow, MenuKey::Accept);
     flow.capture_key(VK_ESCAPE);
     check(!flow.capturing() && settings.options.bindings[GameAction::Throttle].keys[0] == 'W', "Escape bricht ab");
+    press(flow, MenuKey::Accept);
+    check(flow.request_window_close() && flow.asking() && !flow.capturing(),
+          "closing the window ends the wait and asks");
+    press(flow, MenuKey::Back);
     press(flow, MenuKey::Customize);
     check(settings.options.bindings == default_bindings(), "C stellt die Vorgaben her");
     defaults_spare_menu_key(flow, settings, &GameOptions::bindings);

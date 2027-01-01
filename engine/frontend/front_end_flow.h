@@ -93,7 +93,9 @@ public:
     bool typing() const;  // name entry: characters (type_char) count instead of menu keys
     void type_char(char c);
     bool take_quit_request() { return std::exchange(quit_, {}); }
-    void request_window_close();                                 // ask "QUIT TO WINDOWS ?" on window close
+    // The window shall close: asks "QUIT TO WINDOWS ?", a name or key being entered is dropped. false: a window is open
+    // already (also this question), nothing was asked and the program ends.
+    [[nodiscard]] bool request_window_close();
     bool asking() const { return question_ != Question::None; }  // a question is open (GenericDialog.fng)
     const ProfileScreens& profile_screens() const { return profiles_; }
     const CareerScreens& career_screens() const { return career_; }

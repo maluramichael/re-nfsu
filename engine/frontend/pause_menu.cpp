@@ -181,9 +181,11 @@ void PauseMenu::ask_options(const std::u16string& text) {
     sounds_.push_back(UiSound::Dialog);
 }
 
-void PauseMenu::request_quit() {
-    if (dialog_ || capturing()) return;
+bool PauseMenu::request_quit() {
+    if (dialog_) return false;
+    if (capturing()) capture_key(0x1b);
     ask_before(PauseAction::Quit);
+    return true;
 }
 
 void PauseMenu::press_dialog(MenuKey key) {

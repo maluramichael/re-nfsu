@@ -349,13 +349,13 @@ NFSU_TEST_DATA(pause_menu_flow) {
     escape(menu);
     check(menu.take_action() == PauseAction::Resume, "Escape setzt fort");
 
-    // Das Fenster soll schließen: dieselbe Rückfrage wie QUIT in der Leiste.
+    // The window shall close: the same question as QUIT of the bar.
     menu.open();
-    menu.request_quit();
+    check(menu.request_quit(), "the window waits for the answer");
     check(menu.dialog() && focused(*menu.dialog()) == "button2", "Fenster schließen fragt mit Cancel vorgewählt");
     press(menu, MenuKey::Accept);
     check(!menu.dialog() && menu.take_action() == PauseAction::None, "Cancel bleibt im Rennen");
-    menu.request_quit();
+    check(menu.request_quit() && !menu.request_quit(), "the second request while the question is open closes");
     press(menu, MenuKey::Left);
     press(menu, MenuKey::Accept);
     check(!menu.dialog() && menu.take_action() == PauseAction::Quit, "OK beendet");
@@ -432,6 +432,10 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(menu, MenuKey::Down, 2);
     press(menu, MenuKey::Accept);
     check(menu.capturing(), "wartet auf eine Taste");
+    check(menu.request_quit() && menu.dialog() && !menu.capturing(), "closing the window ends the wait and asks");
+    press(menu, MenuKey::Back);
+    press(menu, MenuKey::Accept);
+    check(menu.capturing(), "waits again");
     menu.capture_key('W');
     check(!menu.capturing() && settings.options.bindings[GameAction::Throttle].keys[0] == 'W' &&
               menu.take_effects().bindings && menu.take_changes().save,
@@ -670,6 +674,13 @@ NFSU_TEST_DATA(results_quick_race) {
               text_of(*screens.player, "Time1") == rows[0].time,
           "Ergebnisseite gefüllt");
     check(!flow.update({}, 1.0f) && flow.page() == ResultsFlow::Page::Results, "ohne Taste bleibt die Seite");
+    check(!flow.request_quit(), "without the package of the question the window closes at once");
+    const std::vector<FengPackage> global = PauseMenu::load_packages(game_dir);
+    flow.set_bar(nullptr, find_package(global, "GenericDialog.fng"));
+    check(flow.request_quit() && !flow.request_quit(), "results: the first request asks, the second closes");
+    ResultsKeys cancel;
+    cancel.back = true;
+    check(!flow.update(cancel, 0.1f) && flow.page() == ResultsFlow::Page::Results, "Cancel stays on the page");
     check(!flow.update(accept(), 0.1f) && flow.page() == ResultsFlow::Page::DragStats && flow.stats_racer() == 0,
           "Drag: Statistik des Spielers");
     ResultsKeys left, right;

@@ -455,13 +455,9 @@ ChaseTarget RaceSession::camera_target(size_t player) const {
 }
 
 bool RaceSession::request_close() {
-    if (post_) {
-        post_->request_quit();
-        return true;
-    }
+    if (post_) return post_->request_quit();
     if (!paused_) pause();
-    if (pause_) pause_->request_quit();
-    return true;
+    return pause_ && pause_->request_quit();
 }
 
 void RaceSession::choose_camera(size_t player, const GameOptions& o) {

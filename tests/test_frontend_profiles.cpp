@@ -308,16 +308,38 @@ NFSU_TEST_DATA(frontend_profiles_off) {
     flow.press(MenuKey::Accept);
     check(flow.take_quit_request(), "OK beendet");
 
-    // Das Schließen des Fensters fragt genauso nach; Cancel bleibt im Menü.
-    flow.request_window_close();
+    // Closing the window asks the same question, Cancel stays in the menu.
+    check(flow.request_window_close(), "the window waits for the answer");
     check(flow.asking() && dialog_package(flow) == "GenericDialog.fng" && focused(*flow.dialog()) == "button2",
           "Fenster schließen fragt mit Cancel vorgewählt");
     flow.press(MenuKey::Accept);
     check(!flow.dialog() && !flow.take_quit_request(), "Cancel schließt nicht");
-    flow.request_window_close();
+    check(flow.request_window_close(), "asked again");
+    check(!flow.request_window_close(), "the second request while the question is open closes the window");
     flow.press(MenuKey::Left);
     flow.press(MenuKey::Accept);
     check(flow.take_quit_request(), "OK beendet nach Fenster schließen");
+}
+
+// No state of the menu may swallow X, Alt+F4 or Cmd+Q: either the question opens or the program ends.
+NFSU_TEST_DATA(frontend_window_close) {
+    const TempFolder dir("nfsu_test_fe_close");
+    Career career = load_career(game_dir);
+    Profiles profiles(dir.path(), dir.file("alt.txt"));
+    FrontEndFlow flow = FrontEndFlow::load(game_dir);
+    flow.set_career(&career);
+    flow.set_profiles(&profiles);
+
+    flow.press(MenuKey::Accept);
+    type(flow, "Al");
+    check(flow.typing(), "a name is being typed");
+    check(flow.request_window_close() && flow.asking() && !flow.typing(), "the name is dropped, the question is open");
+    check(!flow.request_window_close(), "the second request closes");
+    flow.press(MenuKey::Back);
+    check(!flow.dialog() && !flow.typing() && profiles.names().empty(), "Cancel goes back to the page, no profile");
+
+    flow.show_notice(u"notice");
+    check(flow.dialog() && !flow.request_window_close(), "over another window the program closes at once");
 }
 
 // Escape through the keyboard as in the game: one level back in a submenu, log out after a question in the main menu;

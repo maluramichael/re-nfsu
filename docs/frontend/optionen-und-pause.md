@@ -168,6 +168,7 @@ Not built: with two players on one screen Restart asks only "Restart Race?" (0xb
 - **Rangliste:** Nach 0x42e620 braucht sie die Option 0x78a3f9 und das Bit 0x200 des Spielers. Die HUD-Zeile der Pause schaltet das Spielerbit (0x4bfe70); ob die Zeile unter OPTIONS, DISPLAY im Hauptmenü die andere Option stellt, ist nicht gelesen (Annahme). Hier stellen beide Zeilen denselben Wert `hud_leader_board`.
 - **Stability Control in the pause menu:** the row handler 0x4beec0 always writes 1 (Off) to the car, whatever the row shows. That looks like a bug of the original; here the car gets the value shown.
 - **Shift Assist:** the PC version 1.4 has the row and its code, but cannot reach them: in a drag race 0x4c1dc0 only shows the row "Damage" (0x78a336, `../module-drag.md` 5a). No key of the original works the clutch either. Here the row is shown, and the clutch has a key of its own, X (`bind_clutch`).
+- Closing the window (X, Alt+F4, Cmd+Q) asks `QUIT TO WINDOWS ?` in the menu, the pause and the results. A name or key being entered is dropped. While the question or another window is open the program closes without asking: a second request always ends it. In background and spectator mode it closes at once.
 - Hinter der Tastenbelegung wird die Rennanzeige nicht gezeichnet (eigene Wahl: die Pakete dunkeln nichts ab).
 
 ### Prüfung

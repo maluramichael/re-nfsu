@@ -75,8 +75,7 @@ void MenuMode::observe(autopilot::Scene& scene) const {
 }
 
 bool MenuMode::request_close() {
-    menu_.flow().request_window_close();
-    return true;
+    return menu_.flow().request_window_close();
 }
 
 void MenuMode::press_scripted(float dt) {
