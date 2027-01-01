@@ -159,21 +159,25 @@ std::string Garage::save() const {
     return out;
 }
 
+// slot, car, turbo brand, parts and, since the levels are stored, the levels
+static bool read_preset(std::istream& in, std::array<std::optional<CustomCarPreset>, kPresetSlots>& presets) {
+    size_t slot = 0;
+    std::string parts;
+    CustomCarPreset preset;
+    if (!(in >> slot >> preset.car >> preset.turbo_brand >> parts) || slot >= presets.size() ||
+        preset.turbo_brand < 0 || preset.turbo_brand > UINT8_MAX || !parse_part_list(parts, preset.parts))
+        return false;
+    if (!(in >> std::ws).eof() && !read_levels(in, preset.levels)) return false;
+    presets[slot] = std::move(preset);
+    return true;
+}
+
 bool Garage::load_line(const std::string& key, std::istream& in, bool& known) {
     known = key == "parts" || key == "owned" || key == "ride" || key == "ridelevels" || key == "paintlevels" ||
             key == "brands" || key == "rideturbobrand" || key == "preset";
     if (!known) return true;
     std::string car, text;
-    if (key == "preset") {
-        size_t slot = 0;
-        CustomCarPreset preset;
-        if (!(in >> slot >> preset.car >> preset.turbo_brand >> text) || slot >= presets.size() ||
-            preset.turbo_brand < 0 || preset.turbo_brand > UINT8_MAX || !parse_part_list(text, preset.parts))
-            return false;
-        if (!(in >> std::ws).eof() && !read_levels(in, preset.levels)) return false;
-        presets[slot] = std::move(preset);
-        return true;
-    }
+    if (key == "preset") return read_preset(in, presets);
     if (key == "ridelevels") return (in >> car) && read_levels(in, ride_levels[car]);
     if (key == "paintlevels") {
         int bits = 0;

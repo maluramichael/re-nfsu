@@ -36,7 +36,7 @@ Career load_career(const std::string& game_dir) {
 }
 
 void press(FrontEndFlow& flow, std::initializer_list<MenuKey> keys) {
-    for (MenuKey k : keys) {
+    for (const MenuKey k : keys) {
         flow.press(k);
         flow.update(16);
     }
@@ -568,6 +568,95 @@ NFSU_TEST_DATA(garage_tint_and_neon) {
     check(low == 32 && high >= 63, "Puls: Alpha schwingt zwischen 32 und 64 (" + std::to_string(high) + ")");
 }
 
+namespace {
+
+bool on_presets(const FrontEndFlow& flow) {
+    return std::string(flow.garage().package()) == "MU_GaragePresets.fng";
+}
+
+std::string dialog_focus(const FrontEndFlow& flow) {
+    return flow.dialog() && flow.dialog()->focus() >= 0
+               ? flow.dialog()->package().objects[size_t(flow.dialog()->focus())].name
+               : std::string();
+}
+
+void store_preset(FrontEndFlow& flow, const Career& c, const std::string& car) {
+    const std::optional<CustomCarPreset>& slot = c.garage().presets[0];
+    // Hub: Visual, Performance, Restore Custom Car (2), Store Custom Car (3).
+    press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Right});
+    check(flow.garage().index() == 3, "Store Custom Car is entry 3");
+    press(flow, {MenuKey::Accept});
+    check(flow.screen() == Screen::Garage && on_presets(flow) && flow.shown_car().empty(),
+          "Store opens MU_GaragePresets.fng, an empty slot shows no car");
+    check(text_of(flow.player(), "ModeTitle") == u"Store Custom Car" && text_of(flow.player(), "Presets") == u"Empty",
+          "empty slot 0: Store heading, Empty");
+    flow.take_save_request();
+    press(flow, {MenuKey::Accept});  // empty slot 0: save without question
+    check(!flow.dialog() && slot && slot->car == car && part_choice(slot->parts, 30) == 0x123456u &&
+              slot->levels[kEnginePath] == 2 && slot->turbo_brand == 22 && flow.take_save_request(),
+          "slot 0 saved the car, its parts and levels");
+}
+
+void restore_preset(FrontEndFlow& flow, Career& c, const std::string& car) {
+    // Change the car, then restore slot 0; it asks first.
+    set_part_choice(c.garage().rides[car], 30, 0x00abcdefu);
+    c.garage().ride_levels[car][kEnginePath] = 0;
+    c.garage().turbo_brands.erase(car);
+    press(flow, {MenuKey::Back, MenuKey::Left});
+    check(flow.garage().index() == 2, "Restore Custom Car is entry 2");
+    press(flow, {MenuKey::Accept});
+    check(on_presets(flow) && text_of(flow.player(), "ModeTitle") == u"Restore Custom Car",
+          "Restore opens the list in load mode");
+    check(flow.shown_car() == car && part_choice(flow.shown_parts(), 30) == 0x123456u,
+          "the highlighted preset slot is previewed on the car");
+    press(flow, {MenuKey::Right});
+    check(flow.shown_car().empty() && flow.shown_parts().empty(), "an empty preset slot shows no car");
+    press(flow, {MenuKey::Left});
+    press(flow, {MenuKey::Accept});
+    check(flow.dialog() != nullptr && dialog_focus(flow) == "button2",
+          "restoring a stored car asks, Cancel preselected");
+    press(flow, {MenuKey::Accept});  // Cancel is focused
+    check(!flow.dialog() && part_choice(c.garage().rides[car], 30) == 0xabcdefu, "Cancel does not restore");
+    press(flow, {MenuKey::Accept});
+    press(flow, {MenuKey::Left});
+    check(dialog_focus(flow) == "button1", "Left selects OK");
+    press(flow, {MenuKey::Accept});
+    check(!flow.dialog() && part_choice(c.garage().rides[car], 30) == 0x123456u &&
+              c.garage().ride_levels[car][kEnginePath] == 2 && flow.levels()[kEnginePath] == 2 &&
+              c.garage().turbo_brands[car] == 22 && on_presets(flow),
+          "OK restores parts, levels and the turbo brand");
+}
+
+void replace_preset_asks(FrontEndFlow& flow) {
+    // Saving over an occupied slot asks too.
+    press(flow, {MenuKey::Back, MenuKey::Right});
+    press(flow, {MenuKey::Accept});
+    check(text_of(flow.player(), "ModeTitle") == u"Store Custom Car", "Store again");
+    press(flow, {MenuKey::Accept});
+    check(flow.dialog() != nullptr && dialog_focus(flow) == "button2", "occupied slot asks before replacing, Cancel");
+    press(flow, {MenuKey::Back});
+}
+
+void restore_preset_of_another_car(FrontEndFlow& flow, Career& c, const std::string& car) {
+    // A preset of the other car switches the selected car when restored.
+    press(flow, {MenuKey::Back, MenuKey::Back});
+    check(flow.screen() == Screen::RideSelect, "back to CUSTOMIZE RIDE car list");
+    press(flow, {MenuKey::Right});
+    const std::string other = flow.shown_car();
+    check(other != car, "another car: " + other);
+    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Accept});
+    check(on_presets(flow), "restore list of the other car");
+    press(flow, {MenuKey::Accept, MenuKey::Left, MenuKey::Accept});
+    check(flow.screen() == Screen::Garage && on_presets(flow) && flow.garage().car() == car &&
+              flow.shown_car() == car && part_choice(c.garage().rides[car], 30) == 0x123456u,
+          "restoring the preset switches back to its car and stays on the presets page");
+    check(flow.levels()[kEnginePath] == 2, "with the levels of that car");
+    press(flow, {MenuKey::Back, MenuKey::Back});
+    check(flow.screen() == Screen::RideSelect && flow.shown_car() == car, "the car selection goes on with it");
+}
+
+}  // namespace
+
 // Store and restore Custom Car in the hub of CUSTOMIZE RIDE (MU_GaragePresets, 0x4e7a40..0x4e8110): ten slots, the
 // restore question, the car switch and the save lines.
 NFSU_TEST_DATA(garage_presets) {
@@ -583,80 +672,13 @@ NFSU_TEST_DATA(garage_presets) {
     set_part_choice(c.garage().rides[car], 30, 0x00123456u);
     c.garage().ride_levels[car][kEnginePath] = 2;
     c.garage().turbo_brands[car] = 22;
-    const std::optional<CustomCarPreset>& slot = c.garage().presets[0];
-    const auto on_presets = [&] { return std::string(flow.garage().package()) == "MU_GaragePresets.fng"; };
     press(flow, {MenuKey::Accept});
     check(flow.screen() == Screen::Garage, "in the CUSTOMIZE RIDE garage");
 
-    // Hub: Visual, Performance, Restore Custom Car (2), Store Custom Car (3).
-    press(flow, {MenuKey::Right, MenuKey::Right, MenuKey::Right});
-    check(flow.garage().index() == 3, "Store Custom Car is entry 3");
-    press(flow, {MenuKey::Accept});
-    check(flow.screen() == Screen::Garage && on_presets() && flow.shown_car().empty(),
-          "Store opens MU_GaragePresets.fng, an empty slot shows no car");
-    check(text_of(flow.player(), "ModeTitle") == u"Store Custom Car" && text_of(flow.player(), "Presets") == u"Empty",
-          "empty slot 0: Store heading, Empty");
-    flow.take_save_request();
-    press(flow, {MenuKey::Accept});  // empty slot 0: save without question
-    check(!flow.dialog() && slot && slot->car == car && part_choice(slot->parts, 30) == 0x123456u &&
-              slot->levels[kEnginePath] == 2 && slot->turbo_brand == 22 && flow.take_save_request(),
-          "slot 0 saved the car, its parts and levels");
-
-    // Change the car, then restore slot 0; it asks first.
-    set_part_choice(c.garage().rides[car], 30, 0x00abcdefu);
-    c.garage().ride_levels[car][kEnginePath] = 0;
-    c.garage().turbo_brands.erase(car);
-    press(flow, {MenuKey::Back, MenuKey::Left});
-    check(flow.garage().index() == 2, "Restore Custom Car is entry 2");
-    press(flow, {MenuKey::Accept});
-    check(on_presets() && text_of(flow.player(), "ModeTitle") == u"Restore Custom Car",
-          "Restore opens the list in load mode");
-    check(flow.shown_car() == car && part_choice(flow.shown_parts(), 30) == 0x123456u,
-          "the highlighted preset slot is previewed on the car");
-    press(flow, {MenuKey::Right});
-    check(flow.shown_car().empty() && flow.shown_parts().empty(), "an empty preset slot shows no car");
-    press(flow, {MenuKey::Left});
-    auto dialog_focus = [&] {
-        return flow.dialog() && flow.dialog()->focus() >= 0
-                   ? flow.dialog()->package().objects[size_t(flow.dialog()->focus())].name
-                   : std::string();
-    };
-    press(flow, {MenuKey::Accept});
-    check(flow.dialog() != nullptr && dialog_focus() == "button2", "restoring a stored car asks, Cancel preselected");
-    press(flow, {MenuKey::Accept});  // Cancel is focused
-    check(!flow.dialog() && part_choice(c.garage().rides[car], 30) == 0xabcdefu, "Cancel does not restore");
-    press(flow, {MenuKey::Accept});
-    press(flow, {MenuKey::Left});
-    check(dialog_focus() == "button1", "Left selects OK");
-    press(flow, {MenuKey::Accept});
-    check(!flow.dialog() && part_choice(c.garage().rides[car], 30) == 0x123456u &&
-              c.garage().ride_levels[car][kEnginePath] == 2 && flow.levels()[kEnginePath] == 2 &&
-              c.garage().turbo_brands[car] == 22 && on_presets(),
-          "OK restores parts, levels and the turbo brand");
-
-    // Saving over an occupied slot asks too.
-    press(flow, {MenuKey::Back, MenuKey::Right});
-    press(flow, {MenuKey::Accept});
-    check(text_of(flow.player(), "ModeTitle") == u"Store Custom Car", "Store again");
-    press(flow, {MenuKey::Accept});
-    check(flow.dialog() != nullptr && dialog_focus() == "button2", "occupied slot asks before replacing, Cancel");
-    press(flow, {MenuKey::Back});
-
-    // A preset of the other car switches the selected car when restored.
-    press(flow, {MenuKey::Back, MenuKey::Back});
-    check(flow.screen() == Screen::RideSelect, "back to CUSTOMIZE RIDE car list");
-    press(flow, {MenuKey::Right});
-    const std::string other = flow.shown_car();
-    check(other != car, "another car: " + other);
-    press(flow, {MenuKey::Accept, MenuKey::Right, MenuKey::Right, MenuKey::Accept});
-    check(on_presets(), "restore list of the other car");
-    press(flow, {MenuKey::Accept, MenuKey::Left, MenuKey::Accept});
-    check(flow.screen() == Screen::Garage && on_presets() && flow.garage().car() == car && flow.shown_car() == car &&
-              part_choice(c.garage().rides[car], 30) == 0x123456u,
-          "restoring the preset switches back to its car and stays on the presets page");
-    check(flow.levels()[kEnginePath] == 2, "with the levels of that car");
-    press(flow, {MenuKey::Back, MenuKey::Back});
-    check(flow.screen() == Screen::RideSelect && flow.shown_car() == car, "the car selection goes on with it");
+    store_preset(flow, c, car);
+    restore_preset(flow, c, car);
+    replace_preset_asks(flow);
+    restore_preset_of_another_car(flow, c, car);
 
     // The preset survives save and load.
     Career loaded = load_career(game_dir);

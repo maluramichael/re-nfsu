@@ -323,6 +323,19 @@ static void split_time_row(PauseMenu& menu, const Settings& settings) {
           "and Left wraps to Off");
 }
 
+static void window_close_asks(PauseMenu& menu) {
+    // The window shall close: the same question as QUIT of the bar.
+    menu.open();
+    check(menu.request_quit(), "the window waits for the answer");
+    check(menu.dialog() && focused(*menu.dialog()) == "button2", "closing the window asks, Cancel preselected");
+    press(menu, MenuKey::Accept);
+    check(!menu.dialog() && menu.take_action() == PauseAction::None, "Cancel stays in the race");
+    check(menu.request_quit() && !menu.request_quit(), "the second request while the question is open closes");
+    press(menu, MenuKey::Left);
+    press(menu, MenuKey::Accept);
+    check(!menu.dialog() && menu.take_action() == PauseAction::Quit, "OK ends the program");
+}
+
 NFSU_TEST_DATA(pause_menu_flow) {
     const LanguageTable language = english(game_dir);
     Settings settings;
@@ -349,16 +362,7 @@ NFSU_TEST_DATA(pause_menu_flow) {
     escape(menu);
     check(menu.take_action() == PauseAction::Resume, "Escape setzt fort");
 
-    // The window shall close: the same question as QUIT of the bar.
-    menu.open();
-    check(menu.request_quit(), "the window waits for the answer");
-    check(menu.dialog() && focused(*menu.dialog()) == "button2", "Fenster schließen fragt mit Cancel vorgewählt");
-    press(menu, MenuKey::Accept);
-    check(!menu.dialog() && menu.take_action() == PauseAction::None, "Cancel bleibt im Rennen");
-    check(menu.request_quit() && !menu.request_quit(), "the second request while the question is open closes");
-    press(menu, MenuKey::Left);
-    press(menu, MenuKey::Accept);
-    check(!menu.dialog() && menu.take_action() == PauseAction::Quit, "OK beendet");
+    window_close_asks(menu);
 
     menu.open();
     press(menu, MenuKey::Down, 2);
