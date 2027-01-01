@@ -6,7 +6,7 @@ namespace nfsu::autopilot {
 
 ProbeThreads::~ProbeThreads() {
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        const std::lock_guard<std::mutex> lock(mutex_);
         stop_ = true;
     }
     wake_.notify_all();
@@ -19,7 +19,7 @@ void ProbeThreads::run_batch(size_t count, Call call, const void* task) {
         for (unsigned k = 1; k < threads; ++k) helpers_.emplace_back([this] { help(); });
     }
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        const std::lock_guard<std::mutex> lock(mutex_);
         call_ = call;
         task_ = task;
         count_ = count;
@@ -36,7 +36,7 @@ void ProbeThreads::run_batch(size_t count, Call call, const void* task) {
 }
 
 void ProbeThreads::take_tasks() {
-    for (size_t i; (i = next_++) < count_;) call_(task_, i);
+    for (size_t i = next_++; i < count_; i = next_++) call_(task_, i);
 }
 
 void ProbeThreads::help() {
@@ -50,7 +50,7 @@ void ProbeThreads::help() {
         }
         set_float_precision(precision_);
         take_tasks();
-        std::lock_guard<std::mutex> lock(mutex_);
+        const std::lock_guard<std::mutex> lock(mutex_);
         if (--working_ == 0) done_.notify_one();
     }
 }
