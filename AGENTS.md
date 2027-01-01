@@ -25,6 +25,7 @@ The starting knowledge about formats, names and behaviour comes from the browser
 | Linux download | `uv run --no-project python -I tools/linux_package.py build`, then `try` (Docker, [docs/linux.md](docs/linux.md#the-download)) |
 | All tests | `uv run --no-project python -I tools/test.py [-j N] [name]`, each case in a process of its own, half the cores ([docs/building.md](docs/building.md#tests)) |
 | One test | `.local/bin/nfsu_test.exe .local/game [name]` |
+| Tests of a change | `uv run --no-project python -I tools/affected.py` lists the cases your change can break, each with its reason; `--run` builds and runs them (`--explain <case>`, `--full`; how it chooses: the head of [tools/affected.py](tools/affected.py)) |
 | Before a pull request | `uv run --no-project python -I tools/check.py` (macOS and Linux: `sh tools/check.sh`) and `uv run --no-project python -I tools/check_files.py` |
 
 - Before it compiles, `tools/check_names.py` refuses two types with the same name in `engine/`, and names of Direct3D or OpenGL outside the backends of the renderer ([docs/render-backends.md](docs/render-backends.md)).

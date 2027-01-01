@@ -1,6 +1,8 @@
 """Checks our own C++ code on Windows: format, lint, release build, tests with AddressSanitizer, leaks, Linux build in WSL.
 
-    uv run --no-project python -I tools/check.py                 format (all), lint (changed), xp, tests with ASan without game data, linux
+    uv run --no-project python -I tools/check.py                 format (all), lint (changed), xp, tests with ASan without game data,
+                                                                 the cases with game data that the change can break
+                                                                 (tools/affected.py --run), linux
     uv run --no-project python -I tools/check.py --full          also leaks and the tests with game data, if there is any, but not xp (CI)
     uv run --no-project python -I tools/check.py --fix           formats all files
     uv run --no-project python -I tools/check.py --only format,tidy [--all]   single steps; --all: lint over all files
@@ -42,7 +44,7 @@ BACKGROUND_ENV = "NFSU_BACKGROUND"
 TIDY_SKIP = "third_party"
 
 TIDY_TARGETS = ("nfsu_shaders",)  # generated headers that clang-tidy reads
-STEPS = ("format", "tidy", "xp", "asan", "leak", "linux")
+STEPS = ("format", "tidy", "xp", "asan", "affected", "leak", "linux")
 JOBS = 4
 XP_JOBS = 8  # compilers at once in step xp
 XP_LIMIT_S = 2700  # with the wait for a build slot
@@ -227,6 +229,14 @@ class Check:
             sys.exit(f"tests ({mode}) failed, exit {test.returncode}")
         if mode == "leak" and (problem := leak_problem("".join(output))):
             sys.exit(problem)
+
+    def affected(self) -> None:
+        """The cases with game data that the change can break, chosen by tools/affected.py. --full runs them all."""
+        if self.o.full:
+            print("--full runs every case with game data in step asan")
+            return
+        run(sys.executable, "-I", REPO / "tools/affected.py", "--run", *(["--base", self.o.base] if self.o.base else []),
+            failure="tests of the change failed (tools/affected.py)")
 
     def linux(self) -> None:
         """MSVC accepts things that clang on GitHub refuses. Without WSL it only says so."""
