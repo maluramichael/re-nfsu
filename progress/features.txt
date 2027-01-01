@@ -54,12 +54,12 @@ Interface | Intro movies, skippable | movie_video_matches_reference,movie_player
 Interface | Language of your own copy | language_of_the_copy,language_setting,language_movies,language_texts_of_the_copy,language_event_films
 Interface | Menus with the mouse alone | menu_mouse_pixels,menu_mouse_window_state,menu_mouse_main_menu_and_options,menu_mouse_trax,menu_mouse_profiles,menu_mouse_save_games,menu_mouse_garage,menu_mouse_race_map,menu_mouse_reward,menu_mouse_pause,menu_mouse_results
 Interface | Control remapping | options_bindings_in_ini,options_bindings_drive_the_input,options_screens_flow
-Interface | Player profiles and name entry | profiles_names_and_saves,profiles_keep_the_save_from_before,profiles_name_entry_rules,frontend_profiles,frontend_profiles_list,frontend_profiles_off
+Interface | Player profiles and name entry | profiles_names_and_saves,profiles_keep_the_save_from_before,profiles_name_entry_rules,frontend_profiles,frontend_profiles_list,frontend_profiles_off,frontend_driver_profile_dialog
 Interface | Rear view mirror | rear_view_rules_and_camera,rear_view_image,pause_menu_flow
 # NFS-6426
 Interface | Save and load screen, trailers, settings per profile | profile_options_text,options_per_profile,profile_save_slots,load_save_screen,load_save_screen_loads,load_save_from_underground,trailers_screen
 Interface | Choosing the gauges of the race display, saved per profile | hud_setup_options,hud_setup_screen,hud_setup_in_the_race,hud_setup_mouse
-Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | disclaimer_screen,frontend_font_kerning,frontend_race_map_pulse,frontend_race_map_scroll,frontend_car_row,car_list_order,car_select_bar_style_reputation,customize_ride_bar_style_reputation,garage_name_plate,career_shop_and_dialog_screens
+Interface | Menu details: disclaimer screen, kerning, race map icons, locked cars | disclaimer_screen,frontend_font_kerning,frontend_race_map_pulse,frontend_race_map_scroll,frontend_car_row,car_list_order,car_select_bar_style_reputation,customize_ride_bar_style_reputation,garage_name_plate,career_shop_and_dialog_screens,car_names_regions
 Interface | Menu pages fade in part by part | feng_broadcast_reaches_all_objects,feng_broadcast_keeps_the_highlight,feng_pages_fade_in
 Interface | Movie subtitles, drag and drift explainer movies | movie_subtitle_format,movie_subtitle_line,movie_explainers,menu_mouse_explainer
 Interface | Pause menu asks before Restart and Leave Race | pause_menu_asks_first,autopilot_restarts_through_pause
@@ -92,7 +92,7 @@ Race | Sparks, light trails and damage-free scrapes | sparks_surface_thresholds,
 Race | Split screen for two players | split_screen_menu_takes_a_car_for_each_player,split_screen_players_drive_their_own_cars,split_screen_hud_shows_the_map_to_player_one_only,split_screen_race_draws_both_views,split_screen_views_have_their_own_targets
 Race | Lap knock out elimination | race_lap_knockout,race_lap_knockout_sim
 # NFS-6423
-Race | Quick race: track map, reverse, several tracks and race options | quick_race_option_rows,quick_race_options_saved_per_profile,quick_race_reverse_with_options,quick_race_series_points,quick_race_track_screen,quick_race_locked_mode,quick_race_several_tracks,menu_mouse_race_options
+Race | Quick race: track map, reverse, several tracks and race options | quick_race_option_rows,quick_race_options_saved_per_profile,quick_race_reverse_with_options,quick_race_series_points,quick_race_track_screen,quick_race_locked_mode,quick_race_several_tracks,quick_race_direct_options,menu_mouse_race_options
 Race | Split times, leaderboard views, nitrous colours, drift points and milestones | hud_split_time,hud_split_time_of_laps,hud_leaderboard_order,hud_leaderboard_views,hud_nitrous_colors,hud_drift_milestone,hud_drift_points,hud_drift_colours,lap_time_table
 # NFS-6416
 Race | Wall and car contact search as in the original | collision_hull_overlap,collision_car_shapes
@@ -130,7 +130,7 @@ Career | Magazine covers (the original has no DVD covers) | career_magazines,car
 Career | Statistics screens | stats_counters_and_save,stats_screen_pages
 Career | Direct event start and autopilot runs with real inputs | career_next_event,autopilot_menus,autopilot_drives_lost_tournament_race_again,launcher_command_line_reaches_the_engine
 Career | Trade the career car: price, parts and rating carried over, saved | car_trade_cost,car_trade_parts,car_trade_save_and_reload,garage_trade_screens
-Customise | Performance upgrades | dynamics_upgrades,frontend_navigation
+Customise | Performance upgrades | dynamics_upgrades,frontend_navigation,garage_engine_bay_and_paint_levels
 Customise | Bars for acceleration, top speed and handling | performance_bar_fields,car_performance_values,garage_performance_bars,garage_trade_screens
 Customise | Body kits, spoilers, hoods and roof scoops | parts_shop_career,parts_shop_categories,garage_buy_and_install,garage_all_parts_assemble
 Customise | Rims and tyres | parts_shop_categories,garage_all_parts_assemble,dynamics_upgrades
@@ -139,7 +139,9 @@ Customise | Vinyls and decals | livery_vinyl_rules,livery_hidden_uniques,livery_
 Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,garage_all_parts_assemble,garage_icons
 Customise | Customize Ride: Performance entry | garage_customize_ride,garage_customize_ride_performance,garage_customize_ride_bought_levels
 Customise | Part brands outside the career | brand_page_customize_ride,brand_page_customize_ride_order,brand_page_quick_race,brand_ride_save,menu_mouse_quick_race_parts
-Customise | Customize Ride: presets | garage_presets,garage_presets_save_lines
+# NFS-7651
+Customise | Customize Ride: presets | garage_presets,garage_preset_save_lines,garage_ride_levels_per_car
+# NFS-7652
 Customise | Garage: mark of newly unlocked parts and level icon | garage_marks_new_parts,garage_marks_new_vinyls,garage_marks_decal_zones,career_unlock_news
 Game | Save and load | career_rules_and_save
 # NFS-7673

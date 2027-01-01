@@ -48,7 +48,7 @@ enum class Question {
     Series,
     PerformancePart,
     Options,
-    DriverProfile
+    DriverProfile,
 };
 
 // Sound the menu asks for (FE_SOUND_MENU_*, FE_SOUND_SUMMON_DIALOG); the app plays it.

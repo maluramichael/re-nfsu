@@ -5,7 +5,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-
 #include "assets/car_presets.h"
 #include "assets/character_roster.h"
 #include "core/race_time.h"
@@ -65,9 +64,9 @@ public:
     const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
     // Window over the screen or nullptr: a message (Accept and Back close it) or a question (Left and Right choose).
     const PackagePlayer* dialog() const { return dialog_.get(); }
-    void show_notice(const std::u16string& text);  // GenericOKDialog.fng notice, e.g. renderer fallback
     // One-time "Driver Profile" dialog of the main menu (0x4b325a): Create Profile / Load Profile.
     void show_driver_profile_prompt();
+    void show_notice(const std::u16string& text);                 // GenericOKDialog.fng notice, e.g. renderer fallback
     void show_song(const SongText& song) { chyron_.show(song); }  // new song (song_chyron.h)
     const PackagePlayer* chyron() const { return song_waits() ? nullptr : chyron_.player(); }
     const LanguageTable& language() const { return language_; }
@@ -240,6 +239,7 @@ private:
     void on_focus_changed();
     void cue_press(MenuKey key);
     bool press_own_keys(MenuKey key);
+    void press_customize();
     void press_arrow(MenuKey key);
     void press_accept();
     void press_back();

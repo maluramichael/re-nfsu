@@ -13,6 +13,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "display.h"
+#include "game/career.h"
 #include "game/career_race.h"
 #include "game_audio.h"
 #include "gfx/device.h"

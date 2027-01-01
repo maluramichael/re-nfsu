@@ -70,8 +70,8 @@ private:
     size_t car_choice_ = 0;  // FrontEndFlow::car_choice of the loaded car
     CarPartChoices car_parts_;
     int car_brake_level_ = 0;
-    int car_lod_ = 0;
     int car_engine_level_ = 0;
+    int car_lod_ = 0;
     std::vector<fx::CarLightMarker> car_lights_;
     FeCarSwap swap_;                               // drive off / drive in on a car change
     bool lower_ = true;                            // the camera lowers before the old car leaves

@@ -2,6 +2,7 @@
 #include "frontend/front_end_flow.h"
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "frontend/feng_hash.h"
@@ -122,26 +123,7 @@ void FrontEndFlow::press(MenuKey key) {
             press_back();
             break;
         case MenuKey::Customize:
-            // In the car list key C opens the CUSTOMIZE RIDE hub, not the tuning page directly (0x4bd0c0).
-            if (screen_ == Screen::CarSelect && car_kind() == MenuCarKind::Customizable) {
-                // Without career/garage data (tests) the old direct tuning page remains the fallback.
-                if (career_.career()) {
-                    garage_from_car_select_ = true;
-                    open_garage(car(), false);
-                } else {
-                    show(Screen::Tuning);
-                }
-            } else if (screen_ == Screen::Garage) {
-                if (const std::optional<UiSound> sound = garage_.extra_sound()) sounds_.push_back(*sound);
-                garage_result(garage_.extra());
-            } else if (screen_ == Screen::ModeSelect) {
-                // The Race Options prompt of the mode list (key C / JOY_EVENT_FENG_BUTTON1) opens the options page
-                // directly; its result is the message 0x9089192b in Screen_MU_QuickRaceModeSelect.
-                for (const auto& [o, m] : mode_buttons_)
-                    if (o == player_->focus()) mode_ = m;
-                direct_options_ = true;
-                show(Screen::RaceOptions);
-            }
+            press_customize();
             break;
         case MenuKey::Tutorial:
             play_tutorial();
@@ -149,6 +131,27 @@ void FrontEndFlow::press(MenuKey key) {
         case MenuKey::Delete:
         case MenuKey::Quit:
             break;  // Delete: only on the profile page, Quit: above
+    }
+}
+
+// Key C (JOY_EVENT_FENG_BUTTON1), the prompt at the bottom of the car list, the garage and the mode list.
+void FrontEndFlow::press_customize() {
+    if (screen_ == Screen::CarSelect && car_kind() == MenuCarKind::Customizable) {
+        // The hub of CUSTOMIZE RIDE, not the tuning page directly (0x4bd0c0). Without career data there is no garage:
+        // then the tuning page opens.
+        if (!career_.career()) return show(Screen::Tuning);
+        garage_from_car_select_ = true;
+        open_garage(car(), false);
+    } else if (screen_ == Screen::Garage) {
+        if (const std::optional<UiSound> sound = garage_.extra_sound()) sounds_.push_back(*sound);
+        garage_result(garage_.extra());
+    } else if (screen_ == Screen::ModeSelect) {
+        // The prompt "Race Options" of the mode list opens the options page of the highlighted mode; its result is the
+        // message 0x9089192b in Screen_MU_QuickRaceModeSelect.
+        for (const auto& [o, m] : mode_buttons_)
+            if (o == player_->focus()) mode_ = m;
+        direct_options_ = true;
+        show(Screen::RaceOptions);
     }
 }
 
@@ -245,10 +248,7 @@ void FrontEndFlow::press_back() {
             return leave_track_select();
         case Screen::RaceOptions:
             save_ = true;
-            if (direct_options_) {
-                direct_options_ = false;
-                return show(Screen::ModeSelect);
-            }
+            if (std::exchange(direct_options_, false)) return show(Screen::ModeSelect);
             return show(back_from_race_options(mode_, cars_.empty()));
         case Screen::UgStats:
             return show(stats_from_);
