@@ -7,7 +7,7 @@ The starting knowledge about formats, names and behaviour comes from the browser
 ## Hard limits
 
 - Never add game files, textures, decrypted `.efx` files, original programs, memory dumps or decompiler output, also not renamed or translated line by line. Nothing about removing SafeDisc. Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name the program and address as the source, for example `Speed.exe 1.4, 0x42a860`.
-- Caliko06's browser port: read it and rebuild, name the source (file and section) in a code comment or in `docs/`. Take no code from it and run nothing from it that you have not read.
+- Caliko06's browser port: read it and write our own code, name the source (file and section) in a code comment or in `docs/`. Take no code from it and run nothing from it that you have not read.
 - Whole tables from the original executable (more than about 16 values) are an open question of the content check. Do not add new ones without asking the maintainer.
 - Never check in credentials, machine names, user paths or internal addresses. Everything checked in is public, also this file, `docs/` and the whole history. `.gitignore` covers `.local/`, `*.exe` and `*.bin`; run `git status` before every commit. What must not go out stays below `.local/`.
 - Never download the game or ask for a download. Without game data, work with the tests that need none.
@@ -63,7 +63,7 @@ Layers and data flow: [docs/architecture.md](docs/architecture.md). Every option
 
 Write code like an experienced engine programmer: simple, direct, easy to follow from top to bottom. Leave every place you work in a little cleaner than you found it. This holds for code that was there before you too.
 
-Read these two before larger work, they hold for all our game rebuilds: [50 C++ mistakes and how to avoid them](https://github.com/maluramichael/anvil/blob/master/docs/cpp-rules.md) and [clean code](https://github.com/maluramichael/anvil/blob/master/docs/clean-code.md) (structure, managers, ECS, call chains, comments). The short form:
+Read these two before larger work, they hold for all our game engines: [50 C++ mistakes and how to avoid them](https://github.com/maluramichael/anvil/blob/master/docs/cpp-rules.md) and [clean code](https://github.com/maluramichael/anvil/blob/master/docs/clean-code.md) (structure, managers, ECS, call chains, comments). The short form:
 
 Before you write:
 
