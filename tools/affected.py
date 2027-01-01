@@ -541,6 +541,9 @@ def select(paths: list[str], graph: Graph | None, record: Record | None = None) 
     for path in paths:
         rule = rule_for(path)
         chosen: dict[str, str] = {}
+        if graph and path in graph.files and not rule and re.match(project.TESTS, path) and path not in graph.cases:
+            s.lines.append(f"{path}: nothing (deleted test source, its cases are gone with it)")
+            continue
         if graph and path in graph.files and record and not rule and not record.built(path, graph):
             s.lines.append(f"{path}: nothing (not built on {sys.platform}, the record's programs hold none of it)")
             continue

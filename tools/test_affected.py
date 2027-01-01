@@ -132,6 +132,12 @@ class Graph(Repo):
         self.write("tests/test_menu.cpp", "RE_TEST(menu_opens) {}\n")
         self.assertIn("menu_opens", self.select()["cases"])
 
+    def test_a_deleted_test_source_is_no_error(self):
+        os.remove(self.repo / "tests/test_menu.cpp")
+        chosen = self.select()
+        self.assertNotIn("menu_opens", chosen["cases"])
+        self.assertEqual(chosen["error"], "")
+
     def test_an_unknown_path_selects_everything(self):
         self.write("assets/new.bin", "x")
         self.assertIn("no rule knows this path", self.select()["everything"][0])
