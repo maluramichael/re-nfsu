@@ -643,6 +643,7 @@ def run(cases: list[str] | None, log: Path, budget: float = 0) -> tuple[bool, li
     built = time.monotonic()
     seconds = setting("CASE_TIMEOUT_S", 3600)
     code, output = run_program([str(empty_game())], seconds)
+    output = output.replace("\r\n", "\n")  # the C runtime of Windows writes CRLF into a pipe
     log.write_text(output, encoding="utf-8")
     need_data = re.findall(r"^== (\w+) \(", output, re.M)  # the cases it skipped without game data
     red = {m[1] for m in re.finditer(r"^== (\w+)\n(?:(?!== ).*\n)*?FAIL", output, re.M)}
