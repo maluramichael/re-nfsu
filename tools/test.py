@@ -35,7 +35,8 @@ SLOWEST = ("online_play_lobby_race", "net_race_two_programs", "race_ai_finish_al
            *(f"career_all_stages_drive_{part}" for part in range(1, 6)))
 # A quarter of the workers takes the cases of less than QUICK_S first, shortest first, the others the longest first. A
 # broken rule shows in a quick case after seconds instead of after the long races; the end of the run stays with the
-# longest case (measured on 16 processes: the quick cases were done after 185 s, now after about 60).
+# longest case (measured in one full run each, same test program: a broken quick case failed after 224.2 s before,
+# after 10.8 s now).
 QUICK_S = 2.0
 TIMEOUT_S = 1800  # what the test program takes without NFSU_TEST_TIMEOUT_S
 GRACE_S = 60  # the test program ends itself, this is for one that cannot even do that
