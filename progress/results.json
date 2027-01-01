@@ -368,6 +368,7 @@
   "fe_scene_environment",
   "fe_scene_flares",
   "fe_scene_idle_orbit",
+  "fe_scene_light_streaks",
   "fe_scene_render",
   "fe_scene_wet_road",
   "feng_broadcast_keeps_the_highlight",
