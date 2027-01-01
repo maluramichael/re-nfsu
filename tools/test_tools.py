@@ -312,6 +312,13 @@ raise SystemExit(CASES[name])
         self.assertEqual(runner.longest_first(["new", "short", "career_all_stages_drive_1", "long"], {"short": 1, "long": 9}),
                          ["career_all_stages_drive_1", "long", "short", "new"])
 
+    def test_quick_workers_take_the_short_cases_first(self):
+        times = {"long": 90, "middle": 5, "short": 0.5, "shorter": 0.1}
+        run = runner.Runner(Path("x"), Path("y"), ["short", "long", "new", "middle", "shorter"], times, show_all=False)
+        self.assertEqual([run.take(quick=True), run.take(quick=False), run.take(quick=True), run.take(quick=True)],
+                         ["new", "long", "shorter", "short"])
+        self.assertEqual([run.take(quick=True), run.take(quick=True)], ["middle", None])
+
     @unittest.skipIf(machine.WINDOWS, "the stand-in for the test program is a script")
     def test_a_failed_case_ends_the_run_with_1_and_shows_its_output(self):
         with tempfile.TemporaryDirectory() as folder:

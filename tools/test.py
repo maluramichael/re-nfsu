@@ -33,6 +33,10 @@ TIMES = REPO / ".local/test-times.json"
 # Longest first, as long as TIMES does not know them.
 SLOWEST = ("online_play_lobby_race", "net_race_two_programs", "race_ai_finish_all_tracks",
            *(f"career_all_stages_drive_{part}" for part in range(1, 6)))
+# A quarter of the workers takes the cases of less than QUICK_S first, shortest first, the others the longest first. A
+# broken rule shows in a quick case after seconds instead of after the long races; the end of the run stays with the
+# longest case (measured on 16 processes: the quick cases were done after 185 s, now after about 60).
+QUICK_S = 2.0
 TIMEOUT_S = 1800  # what the test program takes without NFSU_TEST_TIMEOUT_S
 GRACE_S = 60  # the test program ends itself, this is for one that cannot even do that
 VERDICT = re.compile(r"^(?:BESTANDEN|FEHLGESCHLAGEN) \((\d+) Fehler, (\d+) ", re.M)
@@ -92,7 +96,9 @@ class Runner:
         workers = [REPO / f".local/shard-{n}" for n in range(jobs)]
         for worker in workers:
             copy_programs(self.exe.parent, worker)
-        threads = [threading.Thread(target=self.work, args=(worker,), daemon=True) for worker in workers]
+        quick = jobs // 4
+        threads = [threading.Thread(target=self.work, args=(worker, n < quick), daemon=True)
+                   for n, worker in enumerate(workers)]
         try:
             for thread in threads:
                 thread.start()
@@ -118,8 +124,8 @@ class Runner:
         except ProcessLookupError:
             pass
 
-    def work(self, worker: Path) -> None:
-        while name := self.take():
+    def work(self, worker: Path, quick: bool) -> None:
+        while name := self.take(quick):
             begin = time.monotonic()
             try:
                 case = read_case(name, *self.run_case(name, worker))
@@ -127,9 +133,14 @@ class Runner:
                 case = read_case(name, 1, f"{type(error).__name__}: {error}")
             self.finish(name, case, time.monotonic() - begin)
 
-    def take(self) -> str | None:
+    def take(self, quick: bool) -> str | None:
+        """The next case: for a quick worker the shortest while it is quick, else the longest."""
         with self.lock:
-            return self.waiting.pop(0) if self.waiting and not self.stopped else None
+            if not self.waiting or self.stopped:
+                return None
+            if quick and self.times.get(self.waiting[-1], 0) < QUICK_S:
+                return self.waiting.pop()
+            return self.waiting.pop(0)
 
     def run_case(self, name: str, worker: Path) -> tuple[int, str]:
         flags = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if WINDOWS else {"start_new_session": True}
