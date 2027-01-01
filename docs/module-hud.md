@@ -154,6 +154,7 @@ Compared with recordings of the original (career races 43 to 47 and 51): the vie
 - Viereck: Ecken +-(Zugabe + Halbe), Kippung um x (0x40b990), Projektion x * f / (f + z) + Mitte + Versatz (0x590dd0), Eckalpha (1 - z / ((Zugabe_y + Halbe_y) * 2/3)) * 128 als Byte (0x6ccc98, 0x6cc7c4; das Byte läuft bei der oberen Kante über, wie im Original), danach mal Zeile +0x34 (0x58f4a2), Texturkoordinaten mal 1 / (f + z) (0x58f517 ff.).
 - Beschneidung: Poly2D::ClipToRect 0x58fb10 gegen Mitte +- Halbe des Platzhalters (map+0x68..+0x74, ohne Zugaben), alle Werte linear, Alpha per ftol.
 - Symbolfarben (Bytes B, G, R aus 0x5912b0): verfolgtes Auto 0x7313e9, andere Menschen 0x7313dd, KI 0x7313e0, Startlinie 0x7313e6; Symbol CAR_MARKERB bei drehenden Symbolen (+0x32), sonst CAR_MARKER; Reihenfolge Menschen, dann KI. Symbolgröße Zeile +0x24 (Startlinie +0x28/+0x2c) mal 2 * (Zugabe + Halbe) / 2. Symbole nur innerhalb des sichtbaren Kartenausschnitts (PointInPolygon2D).
+- On an open route, `HudState::has_finish_line` adds a second `START_LINE` symbol (Speed.exe 1.4, 0x58e810). The engine puts it at the end of the route, or at the finish marker in drag. The route supplies its orientation in either direction.
 
 ## Bewusst abweichend oder vermutet
 
@@ -170,7 +171,7 @@ Compared with recordings of the original (career races 43 to 47 and 51): the vie
 ## Offen
 
 - The online widgets in the race are not rebuilt.
-- Karte: Rahmen (MAPBACK/TRACKMAPFRAME, 0x58fa50) zeichnet das Original nie (+0x39 = 0 in allen Zeilen), deshalb auch hier nicht. Ziellinie auf Sprintstrecken: zweites START_LINE-Symbol bei [0x78a318] an Rennen +0x55c/+0x560 (0x58e810), hier am Ende der Route (`HudState::has_finish_line`). Der Tausch der Winkel bei rückwärts ([0x78a2fc] == 1) entfällt, weil die Richtung aus der Route kommt. Zoom-Modus 10 fehlt.
+- Map zoom mode 10 is missing. Both engines omit the map frame (MAPBACK/TRACKMAPFRAME, 0x58fa50) because +0x39 is zero in every row.
 - Die FEng-Mischung (MODULATE, Farbreihenfolge B, G, R, A) ist vom Frontend übernommen und dort am Bild geprüft, nicht im PC-Renderer 0x514530 gelesen.
 - Hinweis zum Abbild: Datenadressen im .data/.bss-Bereich sind im Abbild 2 gegenüber dem Ghidra-Projekt um 0x10 verschoben (z. B. 0x73619c dort, 0x736194 im Abbild; 0x737850 dort, 0x737840 im Abbild). Code und .rdata stimmen überein; Konstanten oben sind .rdata.
 

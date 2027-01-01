@@ -223,12 +223,15 @@ Fehlende Texturen: Von 1.398 Textur-Hashes der Solids in STREAML1RA fehlen 24 in
 
 146 Solids in STREAML1RA (CROWD_*, FLAG_GIRL_*, FLAG_BOY_*) mit Mesh-Flags 0x4081. Bit 0x01 wählt über die Tabelle 0x701440 Slot 4 = `worldbone.efx` (Mesh_FixupGroups 0x40c890). Dessen VS_INPUT: position, normal, color, texcoord, blendweight, blendindices. In den Daten: 3 x f32 Position, 3 x f32 Normale, D3DCOLOR, 2 x f32 UV, 3 x f32 Gewichte (1/0/0 oder 0.5/0.5/0), 3 x f32 Knochenindizes. No scenery slot names these models, they stand in the start and end scenes ([module-crowd.md](module-crowd.md)).
 
+## Race effects and projection
+
+`RaceEffects` loads city emitters and draws particles, car light flares and light streaks. See [the effects module](module-effects.md). The player view uses `game_projection`, with the horizontal field of view and aspect scaling from Speed.exe 1.4 (0x40dd00).
+
 ## Offen
 
 - **Autos in der Spiegelung**: wie `RenderFrame_DrawCars` die Autos für Ansicht 4 klappt, ist nicht nachgelesen; der Test nimmt die Regel von 0x445ec0 (I).
 - **Gruppenquader** (`0x40c910`: Gruppenflag Bit 0 oder Ansichtsflag 0x04, sonst `0x40db20` je Gruppe) ist nicht umgesetzt; jede Gruppe einer sichtbaren Platzierung wird gezeichnet, außer denen ohne Textur (siehe "Fehlende Texturen").
-- **Emitter**, Partikel und Autolicht-Flares (`0x570d00`, `0x570c70`) sind nicht in diesem Paket (see module-effects.md). Light streaks (`0x409b70`): see module-effects.md.
 - **Lampen-Flares**: die neun geneigten Lampen von 1001 und andere Flare-Typen als 0, 7, 8, 9 sind nicht gegen das Spiel geprüft; der Zweig mit `[0x735550] != 0` (alle Lampenlisten ohne Grenzpolygon) ist nicht umgesetzt.
 - **Zeitbasis**: `[0x73ad24]` (UV-Verschiebung) und `[0x6f08a0]`/`[0x6f0888]` (Texturanimation) laufen im Spiel als Zähler; dass beide hier als Sekunden seit dem Laden laufen dürfen, ist I.
-- **Spielerkamera**: das Spiel baut die Projektion der Spieleransicht mit `0x40dd00` (horizontale Streckung 1.1, Verhältnis * 1.21); die App nimmt `Mat4::perspective` (nicht dieses Paket). Spiegelziel und Bild haben nur bei 4:3 dasselbe Verhältnis; bei anderem Fensterformat verschiebt sich die Spiegelung leicht, wie im Spiel auch (I).
+- The reflection target and player view have the same aspect ratio at 4:3. A different window aspect ratio shifts the reflection slightly. Whether it matches the original at other ratios is an assumption.
 - Aus Runde 1 weiter offen: Nachladen und Verdrängen, Hüllbaum 0x34104, Qualitätsmodus 1, Ansichtsflag 0x01 und Flag 0x100, `height_near` nur Schätzung, Detailstufen an der echten Bildbreite.

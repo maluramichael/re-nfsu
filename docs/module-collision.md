@@ -24,6 +24,8 @@ Paket "collision" für Meilenstein 3 (`docs/xp-build.md`). Liest die Kollisionsd
 
 `GroundHit::is_wall` setzt `query`, wenn die gefundene Bodenfläche steiler als 60 Grad ist (`normal.z < 0.5`). Das ist eine eigene Regel, Speed.exe kennt sie nicht: Dort sind Bodenpolygone immer befahrbar, Wände sind eigene Polygone (Flag 2) und werden über `sweep` oder `sphere_contacts` gefunden.
 
+The surface type at byte +2 feeds `surface_grip` for tyre grip, sliding friction and rolling drag. `TyreSounds` uses the wheel surface to pick sounds, and `CarEffects` uses it for effects such as smoke and spray. Tracks 1001, 1102, 1201 and 1301 contain values 0x00 to 0x1b. Their walls use 0x14.
+
 ## Formatfakten
 
 Quellen: Caliko06 `docs/re/track.md` (Abschnitte "Structures" und "Flow" Punkt 5), `docs/re/assets.md` (Tabelle "Chunk ids"), Dekompilat `census/ghidra/decomp_0x401000_0x4a6800.c`. Konstanten aus dem Speicherabbild (Datei-Offset = Adresse - 0x400000).
@@ -87,7 +89,6 @@ Quellen: Caliko06 `docs/re/track.md` (Abschnitte "Structures" und "Flow" Punkt 5
 ## Offene Punkte
 
 - Bedeutung von Flag 1 (in 0x440a40 nur als "kein schneller Treffer") und von Flag 8 im Spiel (Decken nach Daten).
-- Oberflächenart (Byte +2): in 1001, 1102, 1201 und 1301 Werte 0x00 bis 0x1b, Wände haben dort 0x14. Wer sie liest (Grip, Ton, Funken), ist nicht verfolgt.
 - Cars against walls: the hull of the car against a 1 m slab behind each wall polygon, `module-dynamics.md` "Contact search". `sphere_contacts` with the radius of the hull only finds the polygons near the car. 0x440e00 belongs to the camera (only caller 0x493fbe).
 - `is_wall` per Neigungsgrenze ist eine Annahme.
 - Debug-Zeichnen der Polygone (`engine/scene/collision_debug.*`) fehlt.

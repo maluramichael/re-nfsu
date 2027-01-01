@@ -237,12 +237,12 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 
 - It starts when a link on the path is closed by an animation, that is the train (link kind 9, 0x454a20). Such links do not occur on the 16 race tracks. Only the drag track 1201 has the train, and our drag drivers have a planner of their own.
 
-**Other actions with a speed of their own**, not rebuilt:
+**Other actions with a speed of their own**
 
 | Update | What it does |
 |---|---|
-| 0x454490 | ObeyTrafficIntersections (vtable 0x6c92ac), only for traffic: gives way at a junction (0x5aaca0) |
-| 0x4515c0 | PullOver (vtable 0x6c925c), about 15 m/s (0x6b7658) or braking. The selector of the opponents never asks for it |
+| 0x454490 | ObeyTrafficIntersections (vtable 0x6c92ac), only for traffic. `TrafficJunctions` handles right of way (0x5aaca0), and `Traffic::yield_at` slows or stops cars. Test `traffic_junction_right_of_way`. |
+| 0x4515c0 | PullOver (vtable 0x6c925c), about 15 m/s (0x6b7658) or braking. The selector of the opponents never asks for it. Not rebuilt. |
 
 **In the engine**
 

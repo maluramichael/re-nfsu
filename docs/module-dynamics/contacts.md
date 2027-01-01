@@ -60,7 +60,7 @@ A car with all four wheels on the ground (car+0x3cc == 4) takes the impulse of a
 
 This holds only while the contact pair is marked at +0x10. 0x465eb4 sets the mark when the contact brings a car into reset state 1: impulse of 30 or more, one of the cars in state 0 until then, and the other body is a car or a train (type 4, 0x4663d0). Walls and street props never get there. A new pair starts without the mark (0x4656b7).
 
-Rebuilt in `Vehicle::collide` for two cars (`Vehicle::crash_arm`), test `dynamics_crash_stays_flat`. Different here: the mark of the original lasts until the two bodies part, the rebuild has no pairs and shortens the arm for the crashing hit alone. Trains are not in the game yet.
+Rebuilt in `Vehicle::collide` for two cars (`Vehicle::crash_arm`), test `dynamics_crash_stays_flat`. Different here: the mark of the original lasts until the two bodies part. The rebuild has no pairs and shortens the arm for the crashing hit alone. Train contacts go through `Train::collide` and `Vehicle::collide_with_train`, tested by `train_hits_player`.
 
 ## Contact search
 

@@ -144,12 +144,14 @@ Prüfung: Test `career_all_presets_assemble` (183 Presets, die eine Zeile ohne A
 - Radposition x und z aus der Nabe, y aus der Spur. Im Spiel übergibt der Aufrufer von Render die Radmatrizen (param_5), deren Aufbau nicht gelesen ist.
 - Kennzeichen `LICENSE PLATE STYLE01` (Pseudo-Auto PLATES) gilt als Serienteil der Tuner; Verkehrsautos haben keinen Kennzeichenmarker.
 
+## Camera axes, flares and shadows
+
+`Mat4::look_at` uses forward crossed with up for screen right. This maps the right-handed game world to the left-handed view without a separate horizontal flip. See [effects](module-effects.md) for flares at the light markers and [car rendering](module-car_render.md) for the shadow drawn by `CarModel::draw_shadow`.
+
 ## Offen
 
-- Weltachsen in `app/main.cpp`: `Mat4::look_at` ist linkshändig wie D3DX, die Spielwelt rechtshändig. Ohne Spiegelung der Bild-x-Achse steht jedes Auto (und die Stadt) seitenverkehrt da. Der Bildtest spiegelt deshalb mit `look_at(...) * diag(-1, 1, 1, 1)`; Kamera und Hauptschleife gehören nicht zu diesem Paket.
 - Felgenradius: Felgen aus Cars/WHEELS werden nicht skaliert. Die Garage bietet nur die Ausführung im Reifenmaß des Autos an (CarTypeInfo +0xdc, `module-garage.md`); `-rim` und Presets nehmen die genannte Felge.
 - Slot ausblenden per Attribut (0xe80a3b62, RideInfo::UpdatePartsEnabled 0x57ea80): in den Daten nur Hauben, die den Haubenaufkleber ausblenden, daher nicht umgesetzt.
-- Lichtschein (Flares) an den Lichtmarkern (flare_re.md, FUN_0056d8d0) und Schatten (`<AUTO>_SHADOWIG`) fehlen.
 - Werte 2 und 6 des Blend-Bytes +0x56 (vermutlich andere Mischarten) werden wie 1 behandelt.
 - Verkehrsautos: der Nachbau ersetzt CARSKIN bei ihnen nicht. Ob ihr Slot 30 im Spiel leer ist (dann gälte auch dort `DEFAULT`), ist nicht nachgelesen.
 

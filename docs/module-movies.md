@@ -88,9 +88,7 @@ Beleg: Der Bildschirmablauf (Konstruktor 0x4de1e0) nimmt aus der Zeigertabelle a
 
 **Story-Filme** der Karriere aus den Eventdaten (`CareerEvent::movie_before/lost/won`): vor dem Rennstart `movie_before`, beim Verlassen des Rennens (Ergebnis, Aufgeben) `movie_won` oder `movie_lost`. Die Events 7, 15, 16, 78, 92, 111, 112 und 113 haben solche Filme.
 
-Offen oder anders als im Original:
-
-- Event 0 (Prolog) zeigt `01_DAY` vor und `02_FAN_S` nach dem Sieg; beim ersten Garagenbesuch einer Karriere läuft `04_GUM_S` ([frontend/reward-screens.md](frontend/reward-screens.md)).
+Event 0 plays `01_DAY` before the prologue race and `02_FAN_S` after the win. The first garage visit in a career plays `04_GUM_S`. See [the reward and movie flow](frontend/reward-screens.md#movies).
 
 ### Order around the briefing
 

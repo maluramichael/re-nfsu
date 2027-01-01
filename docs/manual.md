@@ -77,7 +77,7 @@ Switch on "Teleporter for testers" on the launcher's Game page (`cheats = 1` in 
 
 ## Autopilot
 
-An autopilot (`tools/autopilot.py`, or `-showcase` to watch) plays the game from program start with the same inputs as a player, in the menus and in the races. In its last run from a fresh profile (2:21 hours) it won the prologue and all 112 career events and reached the finale and the credits, with the cars the career sells and without any help (an overpowered car is an option, `-overcar 3,2.2`). Its drivers plan by simulating copies of their own car a few seconds ahead, which a human cannot do. It buys performance and visual parts in the shop menus, takes parts off after lost races to meet slower opponents, and no opponent, rule or time limit is changed. Details: [durchspielen.md](durchspielen.md) (German).
+An autopilot (`tools/autopilot.py`, or `-showcase` to watch) plays the game from program start with the same inputs as a player, in the menus and in the races. On December 31, 2026 it won the prologue and all 112 career events from a fresh profile on Medium and reached the finale and credits in 2 hours 21 minutes without the optional over-car (`-overcar 3,2.2`). Its drivers plan by simulating copies of their own car a few seconds ahead, which a human cannot do. It buys performance and visual parts in the shop menus, takes parts off after lost races to meet slower opponents, and no opponent, rule or time limit is changed. Details are in the [playthrough log](durchspielen.md#stand).
 
 ## Problems
 

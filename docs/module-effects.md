@@ -62,6 +62,7 @@ Belegt am Disassemblat 0x40cd40..0x40d080 (Konstanten aus dem Abbild):
 - Lagen 0x6f3ef8 (9 Stück), Typen 0x6f4150 (10), Texturen 0x6f3ee8 = HEADLIGHTFLAREINNER, HEADLIGHTFLAREOUTER, HEADLIGHTGLOW (GLOBALB, alle drei additiv).
 - Je Lage (am Disassemblat 0x5443f0 nachgerechnet): x = min(1, f^Exponent * Stärke), Größe a = a0 + (a1 - a0) x, halbe Kante a * clamp(z/F, kmin, kmax) * 1.5 (0x6b633c, ohne im Spiegelmodus), Mitte um den Zug zum Auge versetzt, Farbe c0 + (c1 - c0) x mit Alpha mal Ausblendung, Kanäle höchstens 255, Ecken oben links beginnend im Uhrzeigersinn mit uv (0,0) (1,0) (1,1) (0,1).
 - Autolichter: Marker LEFT/RIGHT_HEADLIGHT (+0x7a5bcf69) Typ 0 (Stern + Ring), LEFT/RIGHT_BRAKELIGHT (+0xa2a2fc7c) Typ 1 (rot) wie 0x56cc40; Stärken 1.0 / 0.7, beim Bremsen 1 (0x6b5d9c..0x6b5db0).
+- `RaceSession::collect_fx_cars` uses each racer's last brake input for the brake light flares, including opponents.
 - When a car shows no lights (0x56d8d0, 0x570d00, read in the disassembly, NFS-7660):
   - The car is too small: 0x545180 takes a ball of 3 m around it, size = 3 * F / (distance - 3 m) pixels, from 1.5 m on 2 * F, and 0 when it is more than 3 m behind the camera. In split screen the size counts 0.7 (0x6b5e00). Below 4 there are no lights. At 1024 pixels of width the lights have faded out (200 m) before that, so the rule matters in small pictures.
   - The camera is in the car (hood and bumper view, camera+0x280): its own lights are left out in every view (0x570c20).
@@ -90,7 +91,7 @@ Read in the decompile and checked in the disassembly of the own memory image.
 
 - Every body contact of `Contact::ResolveImpulse` 0x46bae0 that is closing calls 0x465830 with the contact point, the whole impulse and the speed along the surface (the relative velocity without its normal part). Within 50 m of a camera (0x4212f0, 0x6b728c) it emits row 6 of the surface table from that sliding speed (wall: 15..50 m/s) with the velocity of the faster body, and row 5 from the impulse size (10..15) with velocity 0. The emitters stand upright at the contact point (0x598260 builds an identity rotation).
 - The surface of the two bodies with the higher priority (+0x30) wins (0x466350): wall 0.1 over car 0, a street prop counts with its own surface ([module-street-props.md](module-street-props.md#sound-and-splinters)). CAR has a group only in row 5 (XECI_CAR), so two cars scrape without sparks.
-- Scraping does no damage one can see. Only a totaled car in a drag race shows broken glass (`module-drag.md`, 5a).
+- Scraping emits contact particles. With damage enabled in drag, `RaceSession::update_damage` applies hits to the car model and calls `CarEffects::break_glass` for newly broken lights and windows. See [drag damage](module-drag.md) and test `car_damage_glass`.
 - LIGHTSTREAKS ([0x700e9c], only graphics level 3, 0x409b70): a target of window size is faded by the blend factor 0x8296b4 (red 0.51, green 0.59, blue 0.71), every flare of the player view is drawn into it with the depth of the scene (lamp flares 0x544f30, car lights), then it is added onto the scene (ONE, ONE). A standing lamp therefore settles at about 2 times its red and 3.4 times its blue, the blue-white bloom seen in footage of the PC game. Here: `PostProcess::fade_light_streaks` / `draw_into_streaks` / `add_light_streaks`, at most 60 steps a second (the original steps once per rendered frame).
 - `0x4ae650` and `0x4ae7d0` are not part of the city: they draw the road segments and flares of the menu background (object 0x746dd0, `engine/scene/fe_scene`).
 
@@ -106,7 +107,7 @@ Chimneys, smoke stacks, chemical vats, furnaces, steam, vapours, fountains, the 
 
 ### Landing and positions on the car (NFS-6436)
 
-- Landing (0x4286a0, block 0x428bde..0x428c84, only with more than two wheels on the ground): the sum of the bump stop impulses of the four wheels since the last step (car+0x330..0x33c, written by 0x476240) against row 4 of the surface under the car. Above `min` the group of that row spawns with strength `(sum - min) / (max - min)`: `XEBO_ROAD` (flash, smoke, sparks) or `XEBO_DIRT` (dust, gravel), from 1 to 2 t*m/s on road and dirt. The original also plays a sound there, not rebuilt here.
+- Landing (0x4286a0, block 0x428bde..0x428c84, only with more than two wheels on the ground): the sum of the bump stop impulses of the four wheels since the last step (car+0x330..0x33c, written by 0x476240) against row 4 of the surface under the car. Above `min` the group of that row spawns with strength `(sum - min) / (max - min)`: `XEBO_ROAD` (flash, smoke, sparks) or `XEBO_DIRT` (dust, gravel), from 1 to 2 t*m/s on road and dirt. `SuspensionSounds::land` plays the landing sound (test `audio_landing`).
 - Physics only counts the impulses (`Vehicle::bottom_out_total`), it does not change.
 - Positions (car+0x62c, built by 0x56a130, chosen by definition +0x58): 0 origin, 1 front axle, 2 rear axle, 3 left side, 4 right side, 5..8 wheels (centre, CarTypeInfo phys+0x10), 10 exhaust markers. An effect spawns at every point of its list (0x569a00).
 - The surface of each wheel now comes from the collision polygon (`WheelState::surface`), so tyre smoke and drive-over effects differ by surface.
@@ -137,7 +138,7 @@ Namen in Caliko06 `census/names.tsv` weichen bei einigen Adressen ab: 0x402d30 h
 ## Offen
 
 - Nicht auf dem XP-Testrechner (XP, GeForce 7800) gelaufen. D3DRS_BLENDFACTOR braucht D3DPBLENDCAPS_BLENDFACTOR; es gibt noch keine Prüfung der Fähigkeit (auf dem Entwicklungsrechner vorhanden, auf der 7800 sehr wahrscheinlich, nicht geprüft).
-- Schäden (Arten 6..9, 14..28), the landing sound.
+- Damage effects 6 to 9 (radiator, engine, blown tyre and driving on a flat tyre) are never emitted. For kinds 14 to 28, the implemented glass effects cover lights and windows. The game files provide no glass emitters for mirrors or plates, and coverage of the full range is unverified.
 
 ## Prüfung (30.11.2026, Entwicklungsrechner)
 

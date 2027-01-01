@@ -206,8 +206,9 @@ Kann wegfallen:
 - Totcode: 0x43e92f (ein `xor ecx,ecx; test; je`), 0x43eea7 (Bildschirmmeldung statt Rücksetzen).
 - Zusatzposten 1..10, falls nur die Platzierung zählen soll (sie fließen nicht in die Rangliste).
 
+`drift_bonus_surface` counts the ground polygons tagged with surface 3 on tracks 1301 to 1308. The drift scorer uses that surface for the bonus.
+
 Offen (U):
-- Welche Kollisionspolygone Belag 3 tragen (mit dem vorhandenen Kollisionsleser in den Strecken 1301..1308 prüfbar).
 - Bedeutung von [car+0x1c]+0xd genau; wer Zone+0x1a beim Neustart zurücksetzt.
 - Kollisionsart 3 (welche Teilflags +0x15) und die Einheit der Stoßstärke.
 - `0x42f650` läuft im Driftrennen mit (Player+0xc4..+0xfc, Radwerte car+0x354..+0x360 >= 4, eigener Multiplikator 1..5,

@@ -64,12 +64,16 @@ Beim normalen Spielen je Spielerprofil `nfsu-profiles/profile-<Name>.txt` neben 
 - `-event-id <n>`: Karriererennen n ohne Menü mit Spielstand aus `-career` und `-difficulty` (auch wenn es noch nicht offen ist). Alle Etappen, Ergebnis verbuchen und speichern, dann Programmende. Man fährt selbst, mit Pausemenü und den Knöpfen nach dem Rennen; mit `-autodrive` fährt die Renn-KI und die Seiten laufen nach 2 s Spielzeit allein weiter.
 - Verlangt `-career`, damit nie der echte Spielstand beschrieben wird.
 
+### Prologue, movies and rewards
+
+- The [prologue](../frontend/karriere-bildschirme.md) runs on a fresh career. Its skip path is available as a test switch. [Story movies](../module-movies.md#order-around-the-briefing) play before the first race of an event and after a win or loss when the event calls for them.
+- Accepting a tournament briefing checks its required reputation stars (+0x18), as covered by `reputation_tournament_lock`. The [autopilot](../durchspielen.md) buys visual parts for this through the garage.
+- Unique parts from TJ and Samantha, their screens and the order of reward, movie and magazine: [frontend/reward-screens.md](../frontend/reward-screens.md).
+- [Trade In](../module-garage.md#trading-the-career-car) exchanges the career car from the garage. [Magazines, statistics and rankings](../frontend/karriere-bildschirme.md) open from the career hub.
+- Opponents follow the road network. `race_ai_finish_all_tracks` checks that all cars finish the [sprints and circuits](ki-rennen.md) in both directions, with traffic off.
+
 ### Bewusste Abweichungen und offen
 
-- Der Prolog läuft (`frontend/karriere-bildschirme.md`); den Überspring-Pfad des Originals gibt es nur noch als Schalter für Tests. Die Story-Filme vor dem ersten Rennen eines Events und nach Sieg oder Niederlage laufen (`app/movie_mode`, `module-movies.md`).
 - Time-Trial fährt als Sprint allein.
-- Rufsterne der Turniere (`+0x18`) werden beim Annehmen im Briefing geprüft (`module-garage.md` "Rufsterne"). Der Autopilot kauft dafür Optikteile über die Menüs (Karte 3588, `durchspielen.md`).
-- Unique parts from TJ and Samantha, their screens and the order of reward, movie and magazine: [frontend/reward-screens.md](../frontend/reward-screens.md).
-- Der Autotausch läuft über "Trade In" in der Garage (`module-garage.md` "Trading the career car"). MAGAZINES, Statistik und Rangliste stehen (`frontend/karriere-bildschirme.md`).
 - **Offen und das größte Risiko für den Durchlauf:** ob ein Mensch die Zeitlimits mit unserer Physik schafft. Zahlen und Stand in `race/zeitfahrten.md`.
-- Die KI blieb auf den Sprintstrecken 1102, 1104, 1106, 1107 und 1109 hängen (Route neben der Straße). Seit Karte 3514 fährt sie auf einer Linie aus den Kollisionsdaten und kommt auf allen Strecken an (`race/ki-rennen.md`); mit Verkehr nicht gemessen.
+- Finish coverage with traffic enabled is still partial. `traffic_race_sim` covers tracks 1001 and 1102.

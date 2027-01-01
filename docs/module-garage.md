@@ -132,7 +132,7 @@ Neue, wahlfreie Zeilen in `nfsu-career.txt`: `parts` (Karriereauto), `owned` (Ge
 - **Gegner:** Die Presets belegen Slot 115 (102 mit Tönung) und 116 (61 mit Neon), und `ApplyToRide` schreibt die Slots 0 bis 0x78 außer 19 (0x4b2a4b..0x4b2a57, **V**). Die Gegner haben beides also auch im Original; der Nachbau zeigt es seit dieser Karte.
 - **Vorgabelack (A):** Ohne Wahl trägt ein Auto `GLOSS_L1_COLOR05`; in der Farbwahl gilt diese Farbe als eingebaut.
 - **Lackwahl (A):** Die Farbfelder zeigen die doppelte Teilfarbe, weil die Pakettextur halbgrau ist.
-- **Kamera (A):** vier eigene Blickwinkel (Orbit, vorn, hinten, Seite). Die Kameras je Kategorie des Spiels sind nicht gelesen.
+- **Camera (A)** `MenuMode` uses orbit, front, rear and side views, plus close-ups for the hood, roof, spoiler, wheels, exhaust and headlights. The angles for each part are assumptions.
 
 ## Tempo der Vorschau
 
@@ -273,12 +273,14 @@ NFS-7652. Read in the disassembly of Speed.exe 1.4 **(V)**, not watched in the r
 
 In the rebuild `Career::news()` holds it, saved as `news <event> <style points before> <vinyl as a reward>`; a save without the line loads, nothing is new then. The pages ask in `engine/frontend/garage_marks.cpp`. Different from the original: the level icon does not go to half its alpha for half a second while the list moves (0x4f9e60). Tests: `garage_marks_new_parts`, `garage_marks_new_vinyls`, `garage_marks_decal_zones`, `career_unlock_news`.
 
+The first vinyls unlock at 5,000 style points (`livery_vinyl_rules`, `garage_marks_new_vinyls`). In Customize Ride, the vinyl entry appears when at least one group is available. The career garage also lists locked groups.
+
+Samantha offers wide bodies after event 111. The [reward screens](frontend/reward-screens.md#wide-body-in-the-garage) explain where the chosen kit appears in the garage. Test `reward_wide_body`.
+
 ## Nicht nachgebaut
 
-- Die erste Freischaltung liegt bei 5000 Style-Punkten; bis dahin zeigt CUSTOMIZE RIDE keinen Vinyleintrag.
 - **Engine bay:** its part (slot 12) does not follow the tuning.
 - Dass die Vinylliste nach dem Einbau zu den Ebenen zurückspringt, ist eine Annahme.
-- **Wide body and all parts of level 4:** built, they come from TJ and Samantha ([frontend/reward-screens.md](frontend/reward-screens.md)).
 - Key C in the car list of the quick race opens the overview of the performance parts. In the original it opens the hub of CUSTOMIZE RIDE (0x4bd0c0).
 - Our overview of the performance parts has no bar, so the mark of new performance parts shows on the hub and on the page of the brands only ([New parts and the level icon](#new-parts-and-the-level-icon)).
 

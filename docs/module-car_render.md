@@ -68,13 +68,16 @@ The lamps of a track light the cars. Read in Speed.exe 1.4 through Caliko06's de
 - **Vorgabematerial** für Gruppen ohne Material (0xff): DiffuseMin 1, sonst 0 (Zeiger 0x6f3df0, nicht gelesen).
 - **CarModel::draw(device, textures, world)** (alte Schnittstelle) nimmt Rennlicht, keine Cubemap (= Grafikstufe 0, exakt die Regel von 0x40fae0) und Räder in Ruhe.
 
+## Lamp glow and device reset
+
+Headlight and brake light glow is drawn by `RaceEffects::draw_flares` using [the car flare rules](module-effects.md). The [garage module](module-garage.md#darstellung) describes neon. The [car assembly module](module-car_visual.md#brake-discs-door-lines-hood-and-spoiler-layer) describes brake discs, door lines and why the PC data needs no hood and spoiler paint layer.
+
+On Direct3D 9, the environment map is a volatile render-target cube texture. `D3d9Device::reset` releases it before the device reset and recreates it after a successful reset.
+
 ## Offen
 
-- Lichtschein der Scheinwerfer und Bremslichter (CarRenderInfo::DrawLampFlares 0x56d8d0 -> 0x5447c0 -> 0x5443f0, Beschreiber 0x6f3ef8/0x6f3f34/0x6f3f70, Tabelle 0x6f4150, Texturen 0x72fa14 nur Leser 0x544407/0x5447a5, Typ je Marker +0xd ungeklärt; Caliko06 docs/flare_re.md).
-- Neon (zweiter Schattendurchgang mit animierter Farbe) steht in `module-garage.md`. Brake discs, door lines and the hood and spoiler layer of the paint: `module-car_visual.md`.
 - Shadow of a car on its roof: the original takes |up.z| for the alpha in the race (0x56f020), here it is 0.
 - Brems- und Felgenkonstanten des Lichtaufbaus je Rad (0x5437f0 mit Radmatrix) Zeile für Zeile.
-- Gerät-Reset: `CarEnvironment` liegt in D3DPOOL_DEFAULT und muss vor `IDirect3DDevice9::Reset` freigegeben und danach neu angelegt werden.
 
 ## Bilder
 

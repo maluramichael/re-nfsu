@@ -1,5 +1,7 @@
 # Rennen: KI-Fahrer über ganze Rennen
 
+Street-race opponents now follow the road network with `OpponentPath` and use the racing line for their performance class. The player's car with ordinary `-autodrive` still uses the line built from collision data. The figures below describe the earlier driver. See [opponent racing lines and actions](../module-dynamics/opponents.md) for the current one.
+
 ## KI über ganze Rennen (Karten 3514, 3522)
 
 Test `race_ai_finish_all_tracks` (`tests/test_race_ai_finish.cpp`): alle 16 Rennstrecken in beiden Richtungen, je eine Runde bzw. der ganze Sprint, Spielerauto mit `-autodrive` und drei Gegner, ohne Verkehr. Jeder Wagen muss ins Ziel, höchstens 4 Rücksetzungen je Auto und für alle vier zusammen höchstens 3 plus 1 je km. Eine Schleife setzt ein Auto alle 2 bis 8 s zurück, also Dutzende Male; die Grenze lässt einzelne Unfälle zu. Dauer rund 100 s, darum immer alle 32. `race_ai_knockout_1003r` fährt die Karriere-Events 5 und 10 (Lap Knock Out, 1003 rückwärts, 3 Runden). Diagnose: `NFSU_TEST_AI_TRACK=1003r`, `NFSU_TEST_AI_TRACE=1` (Lage vor jeder Rücksetzung), `NFSU_TEST_AI_WATCH=Teilnehmer,von,bis` (Verlauf in Rennzeit), `NFSU_TEST_AI_CAR=FOCUS` (anderes Spielerauto), `NFSU_TEST_AI_TRAFFIC` und `NFSU_TEST_AI_SEED` (mit Verkehr).
@@ -50,4 +52,3 @@ Offen:
 - Über Lücken (Sprünge) findet `build_racing_line` keinen Anschluss und führt die Linie gerade weiter (1001 bei 3768 bis 3793 m, 1002 bei 3175 bis 3205 m, 1105 bei 2979 bis 3014 m). Ob die KI dort schnell genug für den Sprung ist, prüft nur das Ergebnis; zu langsame Autos fängt die Rücksetzzone vom Typ 3 darunter (wie im Original).
 - Mit Verkehr prüft nur `traffic_race_sim` ganze Rennen (1001 und 1102, besteht); die übrigen Strecken sind mit Verkehr nicht gemessen (`NFSU_TEST_AI_TRAFFIC=2`, `NFSU_TEST_AI_SEED=n` fahren den Test mit Verkehr, die Grenzen gelten aber für Rennen ohne).
 - `traffic_race_sim` besteht im vollen Testlauf, weil `race_time_trials` die FPU vorher auf 24 Bit stellt und nicht zurücksetzt. Einzeln in 53 Bit traf die KI auf 1102 21 Verkehrsautos (Grenze 18). Der Test sollte die FPU selbst festlegen und `race_time_trials` sie zurückstellen (Sache der Verkehrskarte 3457).
-- Belegt gegen das Original ist nur der Zweig des Zurücksetzens. Die Linie selbst ist eine eigene Regel, die KI des Spiels fährt auf dem Straßennetz (0x34121/22).
