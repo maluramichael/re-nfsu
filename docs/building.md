@@ -51,7 +51,7 @@ uv run --no-project python -I tools/test.py =race_same_everywhere
 - Every worker has a copy of the test program in `.local/shard-<n>/`, because the program puts its temp folder beside itself. So start only one run per work tree.
 - Network cases run beside the others. Most of them use no real socket. A new one that does takes port 0, and one that starts a hidden game as host passes `-net-port` with `free_port()` (`tests/free_port.h`), never a fixed number.
 - Direct3D 9 refuses frames for a moment when another program takes the screen. A case that draws and counts begins its frames with `begin_frame_when_ready` (`tests/wait_for_frame.h`), it waits like the game does and fails with a clear text when the device stays away.
-- The longest cases start first, `.local/test-times.json` remembers how long each took.
+- A quarter of the workers takes the cases under 2 s first, shortest first, so a broken quick case shows after seconds. All other cases go longest first. `.local/test-times.json` remembers how long each took.
 - `NFSU_TEST_MEM_MB` (default 4096) and `NFSU_TEST_TIMEOUT_S` (default 1800) hold for each process.
 - A failed case shows its output, and the run ends with exit code 1. A case without a verdict (crash, time limit) counts as failed.
 - A run without a filter writes `.local/bin/test-results.json`, on every system, for `tools/progress.py --record`.
