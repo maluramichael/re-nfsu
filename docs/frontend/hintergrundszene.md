@@ -23,7 +23,13 @@ Im Hauptmenü und in der Autowahl fährt das Auto durch einen Tunnel (`engine/sc
 - **Car change** (`FeCarSwap`, state machine of 0x4b0340): the camera turns (yaw 55, twice the usual time), the old car leaves with 25 m in 1.5 s while the camera follows (elevation 115, yaw 0, 3.2 times), the new one comes in from -15 m in 1.5 s. New parts of the same car and magazine covers appear at once. The first car of the menu drives in.
 - **Cameras per category:** front, rear, side, hood, roof, spoiler, wheel, exhaust and headlight views in `MenuMode::camera_goal`, already on the highlighted category. The angles are our own; the original takes them from a table by part type (0x6fb0b0) that is not copied into this repository.
 - **Tests:** `fe_scene_car_swap`, `fe_scene_wet_road` (mirror image on the road only), `fe_scene_flares` (tail light, ceiling lamp seen from below), `fe_scene_environment` (cube faces).
-- **Not rebuilt:** the light streak pass of the highest graphics level, `PLATFORM` in the Underground magazine screen, the 120 s idle threshold.
+- **Not rebuilt:** `PLATFORM` in the Underground magazine screen, the 120 s idle threshold.
+
+## Light trails
+
+Speed.exe 1.4 checks Light Glow and Light Trails in the main view at 0x409580. The highest graphics preset enables both. The pass at 0x409b70 fades the previous trail, draws the view's flares with scene depth, then adds the trail to the scene. The sources include tunnel lamps (0x4ae7d0) and car lights (0x570c70 and 0x570d00). The wet road and environment faces have their own flare draws earlier in the frame.
+
+`FrontEndScene` uses the race's `PostProcess` before the menu overlay. `fe_scene_light_streaks` checks that the trail builds up, fades after the light leaves, and clears when the effect resumes.
 
 ## Target speed of the road
 

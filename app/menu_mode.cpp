@@ -446,11 +446,22 @@ void MenuMode::draw() {
     const frontend::Screen screen = menu_.flow().screen();
     const bool opaque = screen == frontend::Screen::UgMagazineList || screen == frontend::Screen::Splash;
     const bool in_3d = (scene_ || car_) && !opaque;
-    if (in_3d) enhanced_.begin(*ctx_.device.get(), clear_color());
+    const float dt = float(ctx_.now - std::exchange(last_draw_s_, ctx_.now));
+    const GraphicsSettings& graphics = ctx_.settings.graphics;
+    // Speed.exe 1.4, 0x409580: the main view applies 0x409b70 with Light Glow and Light Trails on.
+    const bool streaks = in_3d && scene_ && !cover && graphics.light_glow && graphics.light_streaks &&
+                         scene_->begin_light_streaks(ctx_.device.get(), clear_color(), dt);
+    if (!streaks) {
+        if (scene_) scene_->reset_light_streaks();
+        if (in_3d) enhanced_.begin(*ctx_.device.get(), clear_color());
+    }
     if (cover) menu_.draw_behind(ui);
     const bool wide = !cover && in_3d && sw * kVirtualHeight > sh * kVirtualWidth;
     if (in_3d) draw_stage(ui, cover, wide);
-    enhanced_.end(*ctx_.device.get());
+    if (streaks)
+        scene_->end_light_streaks();
+    else
+        enhanced_.end(*ctx_.device.get());
     menu_.draw(ui);
     if (!wide) border_.draw(ui, sw, sh, ctx_.display.settings().blur_borders);
     if (ctx_.window.own_pointer()) menu_.draw_pointer(menu_.pointer(), ui);
@@ -548,7 +559,7 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
     if (car_) {
         car_->draw(d3d, *car_textures_, scene, pose);
     }
-    if (tunnel) draw_car_flares(view, pose);
+    if (tunnel && ctx_.settings.graphics.light_glow) draw_car_flares(view, pose);
     d3d->set_viewport({0, 0, sw, sh});
 }
 

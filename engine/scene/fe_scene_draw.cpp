@@ -1,8 +1,11 @@
 #include "scene/fe_scene.h"
 
+#include <exception>
 #include <utility>
 
+#include "core/log.h"
 #include "fx/effects_renderer.h"
+#include "fx/post_process.h"
 #include "gfx/draw_helpers.h"
 #include "gfx/texture_cache.h"
 #include "gfx/world_shaders.h"
@@ -19,6 +22,51 @@ void FrontEndScene::draw(GfxDevice* device, const FeView& view) {
                    false, false);
     draw_road(device, {&segment_, kMainSides, std::exchange(reflection_, nullptr)}, view);
     device->restore_state(saved);
+}
+
+bool FrontEndScene::begin_light_streaks(GfxDevice* device, uint32_t clear_argb, float dt) {
+    if (streaks_failed_) return false;
+    const render::StateSnapshot saved = device->save_state();
+    try {
+        if (!post_) {
+            post_ = std::make_unique<fx::PostProcess>(device);
+            post_->reset_light_streaks();
+        }
+        streaks_active_ = post_->begin_scene_target(clear_argb, {0, 0, device->width(), device->height()});
+        if (streaks_active_) post_->fade_light_streaks(dt);
+    } catch (const std::exception& e) {
+        device->restore_state(saved);
+        post_.reset();
+        streaks_failed_ = true;
+        streaks_active_ = false;
+        log_line("Menu light streaks: %s", e.what());
+    }
+    return streaks_active_;
+}
+
+void FrontEndScene::end_light_streaks() {
+    if (!streaks_active_) return;
+    post_->add_light_streaks();
+    post_->apply_post();
+    streaks_active_ = false;
+}
+
+void FrontEndScene::reset_light_streaks() {
+    if (post_) post_->reset_light_streaks();
+}
+
+void FrontEndScene::draw_flares(GfxDevice* device, const FeView& view,
+                                const std::vector<fx::FlareLight>& car_lights) const {
+    const auto draw = [&] {
+        std::vector<fx::FlareQuad> quads;
+        add_flares(view, 0, lamps(kMainSides), quads);
+        add_flares(view, 0, car_lights, quads);
+        flares_->draw_flares(device, quads, view.view * view.projection);
+    };
+    if (streaks_active_)
+        post_->draw_into_streaks(draw);
+    else
+        draw();
 }
 
 void FrontEndScene::draw_dry(GfxDevice* device, const RoadMesh& mesh, const FeView& view) const {

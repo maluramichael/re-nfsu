@@ -13,6 +13,7 @@
 #include "core/hash.h"
 #include "core/log.h"
 #include "fx/effects_renderer.h"
+#include "fx/post_process.h"
 #include "gfx/world_shaders.h"
 #include "scene/fe_scene_detail.h"
 #include "scene/world_effects.h"
@@ -318,14 +319,6 @@ std::vector<fx::FlareLight> FrontEndScene::lamps(int sides) const {
             out.push_back(l);
         }
     return out;
-}
-
-void FrontEndScene::draw_flares(GfxDevice* device, const FeView& view,
-                                const std::vector<fx::FlareLight>& car_lights) const {
-    std::vector<fx::FlareQuad> quads;
-    add_flares(view, 0, lamps(kMainSides), quads);
-    add_flares(view, 0, car_lights, quads);
-    flares_->draw_flares(device, quads, view.view * view.projection);
 }
 
 }  // namespace nfsu

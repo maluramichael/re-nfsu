@@ -128,7 +128,7 @@ void PostProcess::draw_into_streaks(const std::function<void()>& draw_flares) {
     if (!scene_.target || !streak_step()) return;
     const render::StateSnapshot saved = device_->save_state();
     device_->set_render_target(streak_target());
-    device_->set_viewport({0, 0, width_, height_});
+    device_->set_viewport(saved.viewport);
     draw_flares();
     device_->restore_state(saved);
 }

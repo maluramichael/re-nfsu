@@ -173,15 +173,18 @@ struct Stage {
     }
 };
 
-enum Layers { Dry = 0, Mirror = 1, Flares = 2 };
+enum Layers { Dry = 0, Mirror = 1, Flares = 2, Streaks = 4 };
 
 // One picture of the scene with the given passes; lights: car lights drawn with the flares.
 std::vector<uint32_t> picture(Stage& s, int layers, const std::vector<fx::FlareLight>& lights = {}) {
     std::vector<uint32_t> out;
     if (!s.device.begin_frame(0xff000000)) return out;
+    if (layers & Streaks)
+        check(s.scene.begin_light_streaks(s.device.get(), 0xff000000, 1.0f / 60), "streaks have a scene target");
     if (layers & Mirror) s.scene.draw_reflection(s.device.get(), s.view, {});
     s.scene.draw(s.device.get(), s.view);
     if (layers & Flares) s.scene.draw_flares(s.device.get(), s.view, lights);
+    if (layers & Streaks) s.scene.end_light_streaks();
     s.device.end_frame();
     if (!read_back(s.device.get(), out)) out.clear();
     out.resize(640 * 480);
@@ -230,6 +233,24 @@ NFSU_TEST_DATA(fe_scene_flares) {
     s.view.view = Mat4::look_at(ahead.position + Vec3{-5, 0, -5}, ahead.position, {0, 0, 1});
     const int glow = brighter(picture(s, Dry), picture(s, Flares), 8);
     check(glow > 200, "the ceiling lamps glow: " + std::to_string(glow));
+}
+
+NFSU_TEST_DATA(fe_scene_light_streaks) {
+    set_background_mode();
+    Stage s(game_dir);
+    const fx::FlareLight tail{{-2, 0.5f, 0.7f}, {-1, 0, 0}, 1, false, 0.7f};
+    const std::vector<uint32_t> direct = picture(s, Flares, {tail});
+    const std::vector<uint32_t> outside = picture(s, Flares);
+    const std::vector<uint32_t> fresh = picture(s, Flares | Streaks);
+    picture(s, Flares | Streaks, {tail});
+    const std::vector<uint32_t> built_up = picture(s, Flares | Streaks, {tail});
+    check(brighter(direct, built_up, 16) > 100, "repeated tail light flares build up a trail");
+    const std::vector<uint32_t> fading = picture(s, Flares | Streaks);
+    check(brighter(outside, fading, 16) > 100, "the trail remains after the tail light moves away");
+    check(brighter(fading, built_up, 16) > 100, "the old trail fades");
+    s.scene.reset_light_streaks();
+    check(picture(s, Flares | Streaks) == fresh, "resuming the pass clears the old trail");
+    check(picture(s, Flares) == outside, "drawing with streaks disabled keeps the direct flare picture");
 }
 
 NFSU_TEST_DATA(fe_scene_environment) {

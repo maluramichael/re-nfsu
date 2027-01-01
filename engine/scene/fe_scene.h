@@ -26,7 +26,8 @@ class WorldShaders;
 
 namespace fx {
 class EffectsRenderer;
-}
+class PostProcess;
+}  // namespace fx
 
 // Parametersatz der Frontend-Kamera (SelectCarCameraMover +0x40, 16 floats, hier die benutzten).
 struct FeCameraParams {
@@ -132,6 +133,10 @@ public:
     // One face of the cars' environment map (views 10..15): road TRFE_ROAD02_Y and lamp flares in mode 1. The sky
     // stays empty: FrontB.lzc has no SKYDOME_ENVMAP.
     void draw_environment(GfxDevice* device, const FeView& view) const;
+    // Route the main view's flares through the shared race trail target until end_light_streaks().
+    [[nodiscard]] bool begin_light_streaks(GfxDevice* device, uint32_t clear_argb, float dt);
+    void end_light_streaks();
+    void reset_light_streaks();
     // Ceiling lamps (flare type 9 at the markers TRFE_ROAD02_FLARE) and the lights of the cars, after road and cars.
     void draw_flares(GfxDevice* device, const FeView& view, const std::vector<fx::FlareLight>& car_lights) const;
     // Ceiling lamps of the player view at the current road position.
@@ -174,6 +179,9 @@ private:
     std::vector<std::pair<Vec3, Vec3>> lamp_markers_;  // position and axis in segment space
     std::unique_ptr<WorldShaders> shaders_;
     std::unique_ptr<fx::EffectsRenderer> flares_;
+    std::unique_ptr<fx::PostProcess> post_;
+    bool streaks_active_ = false;
+    bool streaks_failed_ = false;
     GfxTexture* reflection_ = nullptr;  // from draw_reflection to the next draw
     bool wet_ = false;
     FeRoadMotion motion_;

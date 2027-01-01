@@ -82,6 +82,7 @@ private:
     unsigned seen_presses_ = 0;
     // Set while the player looks around with the mouse: the view the screen asked for when it began.
     std::optional<FeCameraParams> free_look_from_;
+    double last_draw_s_ = 0;
     fx::EnhancedPicture enhanced_;
     BorderFill border_;  // Ränder um das 4:3-Menü
 };
