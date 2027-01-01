@@ -235,14 +235,14 @@ void MenuMode::update_car(float dt) {
     std::string wanted = flow.shown_car();
     CarOptions options;
     options.lod = car_detail_lod(ctx_.settings.graphics);
-    const CarPreset* const showroom = flow.showroom_preset();
+    const std::optional<CarPreset>& showroom = flow.showroom_preset();
     const bool profile = flow.screen() == frontend::Screen::Profile;
     if (profile && showroom) {
         wanted = showroom->car;
         options.parts = showroom->parts;
     } else if (!wanted.empty()) {
         options.parts = flow.shown_parts(), options.brake_level = flow.shown_brake_level();
-        options.engine_level = flow.shown_engine_level();
+        options.engine_level = flow.shown_upgrades().level[size_t(kEnginePath)];
     } else if (car_) {
         wanted = car_name_, options.parts = car_parts_, options.brake_level = car_brake_level_;
         options.engine_level = car_engine_level_;

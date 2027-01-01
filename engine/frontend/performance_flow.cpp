@@ -49,10 +49,6 @@ int FrontEndFlow::shown_brake_level() const {
     return shown_upgrades().level[size_t(kBrakePath)];
 }
 
-int FrontEndFlow::shown_engine_level() const {
-    return shown_upgrades().level[2];  // kEnginePath of GameCareer
-}
-
 void FrontEndFlow::show_performance() {
     if (!ratings_ || !background_ || background_->package().name.find("GarageMain") == std::string::npos) return;
     const bool stats_page = player_->package().name.find("MU_PerformanceStats") != std::string::npos;

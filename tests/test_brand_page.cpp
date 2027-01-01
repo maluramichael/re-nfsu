@@ -21,8 +21,6 @@ using nfsu::test::check;
 
 namespace {
 
-constexpr int kEnginePath = 2;
-
 Career load_career(const std::string& game_dir) {
     const ChunkFile frontb = ChunkFile::load(path_join(game_dir, "FrontEnd/FrontB.lzc"));
     return Career(load_career_events(frontb), load_upgrade_prices(frontb));

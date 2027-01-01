@@ -51,7 +51,7 @@ public:
         uint32_t message = 0;  // language label
         bool question = false;
         uint32_t first = 0, second = 0;  // labels of the two buttons, 0: OK and Cancel; Back is neither (cancel)
-        bool on_cancel = false;          // the cursor starts on the second button (0x4e7e00)
+        bool on_cancel = false;          // the cursor starts on the second button
     };
 
     void set_data(std::shared_ptr<const CarPartDatabase> parts, std::vector<CarTypeInfo> cars,
@@ -243,6 +243,7 @@ private:
     // Store and Restore Custom Car
     static void add_preset_entries(std::vector<Entry>& hub);
     const CustomCarPreset* preset() const;  // the slot highlighted on the page, nullptr if empty or elsewhere
+    void ask_on_cancel(Ask what, uint32_t message);
     Result accept_preset();
     void store_preset();
     Result restore_preset();

@@ -19,7 +19,6 @@ using nfsu::test::check;
 
 namespace {
 
-constexpr int kEnginePath = 2;
 constexpr const char* kInstalled = "That part is already installed.";
 constexpr const char* kNoMoney = "Your bankroll is too low to buy this part";
 constexpr const char* kNeedsLevel1 = "You must install level 1 upgrade before^installing level 2 upgrade.";

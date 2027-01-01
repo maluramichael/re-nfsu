@@ -26,7 +26,6 @@ using nfsu::test::check;
 
 namespace {
 
-constexpr int kEnginePath = 2;
 // Modes of PartsShop.
 constexpr bool kCareer = true, kCustomizeRide = false;
 

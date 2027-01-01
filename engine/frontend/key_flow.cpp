@@ -2,7 +2,6 @@
 #include "frontend/front_end_flow.h"
 
 #include <optional>
-#include <utility>
 #include <vector>
 
 #include "frontend/feng_hash.h"
@@ -248,7 +247,7 @@ void FrontEndFlow::press_back() {
             return leave_track_select();
         case Screen::RaceOptions:
             save_ = true;
-            if (std::exchange(direct_options_, false)) return show(Screen::ModeSelect);
+            if (direct_options_) return show(Screen::ModeSelect);
             return show(back_from_race_options(mode_, cars_.empty()));
         case Screen::UgStats:
             return show(stats_from_);
@@ -258,7 +257,7 @@ void FrontEndFlow::press_back() {
             return;  // the first car has to be chosen
         case Screen::CarSelect:
             if (!first_car_) return show(online_car_ ? Screen::OnlineMenu : Screen::ModeSelect);
-            levels_ = first_levels_;  // back to player 1
+            levels_ = first_car_->upgrades.level;  // back to player 1
             first_car_.reset();
             return show(Screen::CarSelect);
         case Screen::Tuning:

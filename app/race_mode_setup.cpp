@@ -95,7 +95,7 @@ CarOptions RaceSession::racer_look(size_t k, const ModeRequest& request, const C
     car_options.rim = rim;
     car_options.parts = parts;
     car_options.brake_level = brake_level;
-    car_options.engine_level = human || net_car ? r.upgrades.level[2] : 0;  // UpgradeSpec::level, path of the engine
+    car_options.engine_level = human || net_car ? r.upgrades.level[kEnginePath] : 0;
     car_options.lod = car_detail_lod(ctx_.settings.graphics);
     return car_options;
 }

@@ -357,8 +357,8 @@ void FrontEndFlow::show(Screen screen) {
     // Screen_MU_Main_PC::NotificationMessage 0x4b325a: a main menu entered without a loaded profile asks once
     // whether to create or load one.
     if (screen == Screen::MainMenu && profiles_.enabled() && !profiles_.has_profile() && !dialog_ &&
-        !profile_prompt_was_shown_) {
-        profile_prompt_was_shown_ = true;
+        !profile_prompt_shown_) {
+        profile_prompt_shown_ = true;
         show_driver_profile_prompt();
     }
     // A waiting magazine comes before the hub (0x4ab640); a message (finale) goes first.
@@ -377,7 +377,7 @@ void FrontEndFlow::setup_screen(Screen screen, Screen from) {
                                                     : player_->package().find_object(kQuickRaceButton));
         show_main_description();
     } else if (screen == Screen::Profile) {
-        profiles_.setup(*player_, std::exchange(profile_new_selected_, false));
+        profiles_.setup(*player_);
     } else if (screen == Screen::LoadSave) {
         load_save_.setup(*player_);
     } else if (screen == Screen::UgRank) {
@@ -474,15 +474,10 @@ std::u16string FrontEndFlow::text_of(uint32_t label) const {
 }
 
 void FrontEndFlow::show_driver_profile_prompt() {
-    const FengPackage* p = find_package(packages_, kQuestion);  // GenericDialog.fng (0x6c2c24)
-    if (!p) return;
-    dialog_ = std::make_unique<PackagePlayer>(*p);
-    question_ = Question::DriverProfile;
-    sounds_.push_back(UiSound::Dialog);
-    dialog_->set_label(find_named(*dialog_, "message_blurb"), 0xa79504bc);  // "Driver Profile"
-    dialog_->set_label(find_named(*dialog_, "button1"), 0xc6ca43b1);        // "Create Profile"
-    dialog_->set_label(find_named(*dialog_, "button2"), 0x6a9b74bd);        // "Load Profile"
-    dialog_->set_focus(find_named(*dialog_, "button2"));
+    open_question(Question::DriverProfile, text_of(0xa79504bc));  // "Driver Profile"
+    if (!dialog_) return;
+    dialog_->set_label(find_named(*dialog_, "button1"), 0xc6ca43b1);  // "Create Profile"
+    dialog_->set_label(find_named(*dialog_, "button2"), 0x6a9b74bd);  // "Load Profile"
 }
 
 void FrontEndFlow::open_notice(uint32_t message, uint32_t button_label) {
@@ -510,7 +505,7 @@ void FrontEndFlow::reset_career_state() {
     car_index_ = 0;
     levels_ = {};
     tuning_ = {};
-    profile_prompt_was_shown_ = false;
+    profile_prompt_shown_ = false;
     mode_ = RaceMode::Circuit;
     track_entries_.clear();
     track_index_ = 0;
@@ -589,7 +584,6 @@ void FrontEndFlow::press_dialog(MenuKey key) {
     }
     if (key != MenuKey::Accept && key != MenuKey::Back) return;
     const bool yes = key == MenuKey::Accept && dialog_->focus() == find_named(*dialog_, "button1");
-    dialog_focus_was_create_ = yes;
     const Question question = question_;
     question_ = Question::None;
     dialog_.reset();
@@ -607,8 +601,8 @@ void FrontEndFlow::press_dialog(MenuKey key) {
     }
     if (question == Question::DriverProfile) {
         if (key == MenuKey::Back) return;
-        profile_new_selected_ = dialog_focus_was_create_;
         show(Screen::Profile);
+        if (yes) profiles_.move(-1, *player_);  // above the first profile lies NEW DRIVER PROFILE
         return;
     }
     if (question == Question::Options) {
@@ -939,6 +933,9 @@ void FrontEndFlow::setup_garage_back() {
 }
 
 void FrontEndFlow::setup_mode_select() {
+    online_car_ = false;
+    direct_options_ = false;
+    series_.clear();
     // Kopfzeile "SPLIT-SCREEN" gilt nur für zwei Spieler ([0x777b4c] == 4, Caliko06 names_frontend.tsv).
     if (!split_) hide_prefixed(*player_, "splitscreenheader");
     mode_buttons_.clear();
@@ -1025,9 +1022,6 @@ void FrontEndFlow::accept_mode_select(uint32_t object_hash) {
     for (const auto& [o, m] : mode_buttons_) {
         if (player_->package().objects[o].hash != object_hash) continue;
         mode_ = m;
-        online_car_ = false;
-        direct_options_ = false;
-        series_.clear();
         show(cars_.empty() ? after_car() : Screen::CarSelect);
         return;
     }
@@ -1070,9 +1064,9 @@ void FrontEndFlow::accept_career(uint32_t object_hash) {
 // Car selection and its performance parts: on to the next step, or to player 2 in split screen.
 void FrontEndFlow::accept_car() {
     if (is_tuning(screen_) && !accept_tuning()) return;
-    if (split_ && !first_car_) {  // now player 2 chooses, from a stock car
+    if (split_ && !first_car_) {  // now player 2 chooses
         first_car_ = SecondCar{car(), ride_upgrades(), ride_parts(), ride_turbo_brand()};
-        first_levels_ = std::exchange(levels_, {});
+        levels_ = {};
         show(Screen::CarSelect);
         return;
     }

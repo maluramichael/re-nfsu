@@ -35,17 +35,24 @@ const CustomCarPreset* GarageScreens::preset() const {
     return slot ? &*slot : nullptr;
 }
 
+// The cursor starts on Cancel (0x4e7e00).
+void GarageScreens::ask_on_cancel(Ask what, uint32_t message) {
+    Dialog question{message, true};
+    question.on_cancel = true;
+    ask(what, question);
+}
+
 // Store: an empty slot takes the car at once, a used one asks first. Restore: a used slot asks, an empty one does
 // nothing (0x4e7e00).
 GarageScreens::Result GarageScreens::accept_preset() {
     const bool used = preset() != nullptr;
     if (pages_.back().store) {
         if (used)
-            ask(Ask::StorePreset, Dialog{kReplaceQuestion, true, 0, 0, true});
+            ask_on_cancel(Ask::StorePreset, kReplaceQuestion);
         else
             store_preset();
     } else if (used) {
-        ask(Ask::RestorePreset, Dialog{kRestoreQuestion, true, 0, 0, true});
+        ask_on_cancel(Ask::RestorePreset, kRestoreQuestion);
     }
     return Result::Stay;
 }

@@ -94,7 +94,7 @@ NFSU_TEST_DATA(frontend_profile_showroom_fe_skyline) {
     flow.set_profiles(&profiles);
     flow.update(3000);
     check(flow.screen() == FrontEndFlow::Screen::Profile, "ohne Profil zuerst die Profilwahl");
-    const CarPreset* showroom = flow.showroom_preset();
+    const std::optional<CarPreset>& showroom = flow.showroom_preset();
     check(showroom && showroom->car == preset->car && showroom->parts == preset->parts,
           "Profilseite nutzt den FE_SKYLINE-Preset-Ride");
 }
@@ -445,7 +445,7 @@ NFSU_TEST_DATA(frontend_driver_profile_dialog) {
     flow.set_profiles(&profiles);
     check(flow.screen() == Screen::Profile, "profile screen first");
     flow.show_driver_profile_prompt();
-    check(dialog_package(flow) == "GenericDialog.fng" && label(*flow.dialog(), "message_blurb") == 0xa79504bc &&
+    check(dialog_package(flow) == "GenericDialog.fng" && text(*flow.dialog(), "message_blurb") == "Driver Profile" &&
               label(*flow.dialog(), "button1") == 0xc6ca43b1 && label(*flow.dialog(), "button2") == 0x6a9b74bd,
           "Driver Profile / Create Profile / Load Profile");
     check(focused(*flow.dialog()) == "button2", "Load Profile preselected");

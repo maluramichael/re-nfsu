@@ -55,22 +55,18 @@ public:
 
     Screen screen() const { return screen_; }
     const PackagePlayer& player() const { return *player_; }
-    // Package below the screen or nullptr (mark 1 in the registry 0x6f94d8, Caliko06 gameflow.md section 4).
-    const PackagePlayer* background() const { return background_.get(); }
+    const PackagePlayer* background() const { return background_.get(); }  // below it (mark 1 in 0x6f94d8) or nullptr
     const PackagePlayer* middle() const { return middle_.get(); }  // above it (the bar of the garage) or nullptr
-    // Bar with BACK, NEXT and QUIT (menu_bar.h) or nullptr.
-    const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }
+    const PackagePlayer* bar() const { return bar_ ? &bar_->player() : nullptr; }  // BACK, NEXT, QUIT (menu_bar.h)
     // Window over the screen or nullptr: a message (Accept and Back close it) or a question (Left and Right choose).
     const PackagePlayer* dialog() const { return dialog_.get(); }
-    // One-time "Driver Profile" dialog of the main menu (0x4b325a): Create Profile / Load Profile.
-    void show_driver_profile_prompt();
+    void show_driver_profile_prompt();                            // Create or Load Profile (0x4b325a)
     void show_notice(const std::u16string& text);                 // GenericOKDialog.fng notice, e.g. renderer fallback
     void show_song(const SongText& song) { chyron_.show(song); }  // new song (song_chyron.h)
     const PackagePlayer* chyron() const { return song_waits() ? nullptr : chyron_.player(); }
     const LanguageTable& language() const { return language_; }
     RaceMode mode() const { return mode_; }
-    // Strecken des gewählten Modus (Maske +0x74) mit Namen im Sprachtext.
-    const std::vector<TrackEntry>& track_entries() const { return track_entries_; }
+    const std::vector<TrackEntry>& track_entries() const { return track_entries_; }  // of the mode (mask +0x74)
     int track_id() const { return track_entries_.empty() ? 0 : track_entries_[track_index_].id; }
     bool reverse() const { return !track_entries_.empty() && track_entries_[track_index_].reverse; }
     // Choices of a mode: those of the profile, without a career (test switches) the menu's own.
@@ -79,9 +75,8 @@ public:
     const std::vector<QuickRaceStage>& series() const { return series_; }
 
     std::optional<RaceRequest> take_race_request();
-    std::vector<UiSound> take_ui_sounds() { return std::exchange(sounds_, {}); }  // since the last call, in order
-    // Cues of the original's menu speech since the last call (audio/speech.h), "leave" where the screen changed.
-    std::vector<std::string> take_speech_cues() { return std::exchange(speech_, {}); }
+    std::vector<UiSound> take_ui_sounds() { return std::exchange(sounds_, {}); }        // since the last call, in order
+    std::vector<std::string> take_speech_cues() { return std::exchange(speech_, {}); }  // "leave": another screen
 
     void set_career(Career* career);  // without one GO UNDERGROUND leads nowhere (career_screens.h)
     // Player profiles (game/profiles.h, profile_screens.h), call after set_career. With none loaded the menu begins
@@ -91,8 +86,7 @@ public:
     bool typing() const;  // name entry: characters (type_char) count instead of menu keys
     void type_char(char c);
     bool take_quit_request() { return std::exchange(quit_, {}); }
-    // The window shall close: asks "QUIT TO WINDOWS ?", a name or key being entered is dropped. false: a window is open
-    // already (also this question), nothing was asked and the program ends.
+    // The window shall close. true: "QUIT TO WINDOWS ?" has just opened. false: a window was open, the program ends.
     [[nodiscard]] bool request_window_close();
     bool asking() const { return question_ != Question::None; }  // a question is open (GenericDialog.fng)
     const ProfileScreens& profile_screens() const { return profiles_; }
@@ -101,17 +95,15 @@ public:
     const RankScreen& rank() const { return rank_; }
     const StatsScreen& stats() const { return stats_; }
     const MagazineScreen& magazines() const { return magazines_; }
-    // Kameraeinstellung der offenen Titelseite, sonst nullptr. Dann liegt background() hinter dem Auto.
-    const CoverPose* cover_pose() const;
+    const CoverPose* cover_pose() const;  // camera of the open cover (background() is behind the car) or nullptr
     std::optional<CareerStart> take_career_start() { return career_.take_start(); }
     std::optional<MenuMovie> take_movie_request() { return std::exchange(movie_, std::nullopt); }
     bool take_save_request();
-    // Entwicklerschalter [0x735e74] des Originals: GO UNDERGROUND legt die Karriere ohne Prolog an (Tests, -event-id).
-    void set_skip_prolog(bool skip) { career_.set_skip_prolog(skip); }
-    void open_underground_menu();                       // nach einem Karriererennen (0x4ab670, Fall 6)
-    void open_career_garage();                          // after the movie of the first visit
-    void open_briefing(uint32_t event);                 // after the movie the map showed before it
-    void open_mode_list(const std::string& explainer);  // after eng_drag or drift
+    void set_skip_prolog(bool skip) { career_.set_skip_prolog(skip); }  // [0x735e74], for tests and -event-id
+    void open_underground_menu();                                       // nach einem Karriererennen (0x4ab670, Fall 6)
+    void open_career_garage();                                          // after the movie of the first visit
+    void open_briefing(uint32_t event);                                 // after the movie the map showed before it
+    void open_mode_list(const std::string& explainer);                  // after eng_drag or drift
     const std::string& career_start_car() const { return career_start_car_; }
     uint32_t map_event() const { return career_.map_event(); }  // gewähltes Event der Karte, 0 = keins
 
@@ -119,36 +111,31 @@ public:
     OptionsChanges take_option_changes() { return options_.take_changes(); }
     void set_songs(std::vector<SongText> songs) { options_.set_songs(std::move(songs)); }
     const OptionsScreens& options() const { return options_; }
-    // OPTIONS, TRAILERS: the movie the player chose; the app plays it and comes back with open_trailers().
-    std::optional<std::string> take_trailer() { return options_.take_trailer(); }
+    std::optional<std::string> take_trailer() { return options_.take_trailer(); }  // to play, then open_trailers()
     void open_trailers();
 
     // PLAY ONLINE (online_screens.h). The app tells every frame what there is and takes what the player wants.
     OnlineScreens& online() { return online_; }
-    void open_online();                    // after a race between games
-    void online_failed(uint32_t message);  // hosting, joining or the room came to an end
-    // What the chosen car of the lists drives with: its look and its performance parts.
-    CarPartChoices ride_parts() const;
-    UpgradeSpec ride_upgrades() const;
+    void open_online();                               // after a race between games
+    void online_failed(uint32_t message);             // hosting, joining or the room came to an end
+    CarPartChoices ride_parts() const;                // look of the chosen car of the lists
+    UpgradeSpec ride_upgrades() const;                // its performance parts
     int ride_turbo_brand() const;                     // Career::turbo_brand or Garage::turbo_brands, 0 = none
     size_t car_choice() const { return car_index_; }  // entry of the lists, two can be the same model
     const LoadSaveScreen& load_save() const { return load_save_; }
-    // Tastenbelegung: die nächste Taste bzw. den nächsten Joystick-Eingang annehmen.
     bool capturing() const { return screen_ == Screen::OptionsControls && options_.capturing(); }
     void capture_key(int virtual_key) { options_.capture_key(virtual_key, *player_); }
     void capture_joy(const JoyInput& input) { options_.capture_joy(input, *player_); }
 
     bool shows_car() const;  // car selection, tuning and garage show the chosen car in 3D behind the package
     const std::string& car() const;
-    // Car in the background with its parts and brake disc (0 stock): chosen or career car, empty in the main menu.
-    std::string shown_car() const;
+    std::string shown_car() const;  // in the background: chosen or career car, empty in the main menu
     CarPartChoices shown_parts() const;
     std::optional<CarSlot> tried_part() const;  // of the garage or a reward page (RideInfo+0x71c, 0x504450)
-    // The FE_SKYLINE preset of Screen_MU_UG_NewOrLoad_PC2 0x417700 and the first Screen_MU_Main_PC 0x4b2c30,
-    // built from PresetRide (FrontB 0x30220). nullptr without the preset row.
-    const CarPreset* showroom_preset() const { return showroom_ ? &*showroom_ : nullptr; }
+    // FE_SKYLINE, behind the profile page (0x417700) and the first main menu (0x4b2c30).
+    const std::optional<CarPreset>& showroom_preset() const { return showroom_; }
     int shown_brake_level() const;
-    int shown_engine_level() const;  // performance level of the engine bay (slot 12) on the car shown
+    UpgradeSpec shown_upgrades() const;  // what is fitted to it
     GarageScreens& garage() { return garage_; }
     const GarageScreens& garage() const { return garage_; }
     const RewardScreens& reward() const { return reward_; }
@@ -189,7 +176,6 @@ private:
     const TrackInfo* track_info() const;
     std::u16string best_time_text() const;
     void setup_garage_back();
-    UpgradeSpec shown_upgrades() const;
     void show_performance();
     void open_garage(const std::string& car, bool career_mode);
     void garage_result(GarageScreens::Result result);
@@ -267,8 +253,7 @@ private:
     bool split_ = false;                  // split screen, not in the PC original (docs/race/split-screen.md)
     int split_button_ = -1;               // Mode_N that opens the split screen page
     std::optional<SecondCar> first_car_;  // player 1's choice while player 2 chooses
-    std::array<int, 11> first_levels_{};  // levels_ of player 1 meanwhile
-    size_t track_index_ = 0;
+    size_t track_index_ = 0, car_index_ = 0;
     QuickRaceSettings own_quick_race_;
     std::vector<QuickRaceStage> series_;  // tracks chosen so far in the mode with several tracks
     bool decimal_comma_ = false;          // all languages but English and Korean (0x4ba7b0)
@@ -278,7 +263,6 @@ private:
     std::vector<std::string> speech_;
     std::string spoken_screen_;  // what the last cues were made for
     std::vector<MenuCar> cars_;
-    size_t car_index_ = 0;
     std::vector<size_t> choosable_;  // indices into cars_: what the open list of cars offers
     std::array<int, 11> levels_{};
     TuningPage tuning_;
@@ -290,11 +274,10 @@ private:
     SplashScreen splash_;
     LoadSaveScreen load_save_;
     OnlineScreens online_;
-    bool online_car_ = false;                // the car selection was opened from PLAY ONLINE
-    bool direct_options_ = false;            // Race Options opened directly in the mode list (message 0x9089192b)
-    bool profile_new_selected_ = false;      // the Driver Profile dialog asked for Create Profile
-    bool dialog_focus_was_create_ = false;   // last dialog answer landed on button1
-    bool profile_prompt_was_shown_ = false;  // the one-time Driver Profile prompt of the main menu was opened
+    bool online_car_ = false;              // the car selection was opened from PLAY ONLINE
+    bool direct_options_ = false;          // Race Options opened from the mode list (message 0x9089192b)
+    bool profile_prompt_shown_ = false;    // the main menu asks only once
+    bool garage_from_car_select_ = false;  // key C in the car list, Back returns there (0x4bd0c0)
     CreditsScreen credits_;
     RankScreen rank_;
     StatsScreen stats_;
@@ -309,10 +292,9 @@ private:
     Question question_ = Question::None;
     std::string question_profile_;                              // Name der Löschfrage
     bool quit_ = false, save_ = false, garage_career_ = false;  // garage_career_: not from CUSTOMIZE RIDE
-    bool garage_from_car_select_ = false;  // key C in the quick race car list (Back returns there, 0x4bd0c0)
-    std::string career_start_car_;         // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
+    std::string career_start_car_;  // CarTypeInfo-Index 2 (Überspring-Pfad 0x4b3513: Career::BuyCar(2))
     int career_start_price_ = 0;
-    std::optional<CarPreset> showroom_;  // FE_SKYLINE (PresetRide 0x30220)
+    std::optional<CarPreset> showroom_;
 };
 
 }  // namespace nfsu::frontend

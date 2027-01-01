@@ -42,8 +42,6 @@ void press(FrontEndFlow& flow, std::initializer_list<MenuKey> keys) {
     }
 }
 
-constexpr int kEnginePath = 2;  // UpgradeSpec
-
 // Texturen der sichtbaren Vorschaubilder ("thumb").
 void collect_thumbs(const PackagePlayer& p, std::set<uint32_t>& out) {
     uint32_t thumb = feng_hash("thumb");  // ohne const: sonst meldet v141 den Überlauf der Hashrechnung (C4307)

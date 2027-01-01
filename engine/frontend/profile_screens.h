@@ -38,8 +38,7 @@ public:
     const GameOptions* options() const;  // of the loaded profile, nullptr without one
 
     // Paket frisch geladen: Liste füllen, Auswahl auf das erste Profil, ohne Profile auf NEW DRIVER PROFILE.
-    // prefer_new: choose NEW DRIVER PROFILE even when profiles exist (Create Profile dialog).
-    void setup(PackagePlayer& page, bool prefer_new = false);
+    void setup(PackagePlayer& page);
     void move(int dy, PackagePlayer& page);
     // Mouse: row under the pointer selected; for a click the key that does the same. Not while typing a name.
     std::optional<MenuKey> point(const MenuMouse& mouse, PackagePlayer& page);
