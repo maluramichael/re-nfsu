@@ -71,7 +71,7 @@ NFSU_TEST_DATA(scene_car_first_and_later_main_menu) {
     press(flow, car, {MenuKey::Back, MenuKey::Back});
     check(flow.screen() == Screen::MainMenu && car == chosen, "later visit: the chosen car stays");
 
-    FrontEndFlow after_race = FrontEndFlow::load(game_dir);
+    const FrontEndFlow after_race = FrontEndFlow::load(game_dir);
     check(after_race.screen() == Screen::MainMenu && scene_car(after_race, chosen) == chosen,
           "the menu after a race goes on with it");
 }
