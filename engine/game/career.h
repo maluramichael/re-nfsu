@@ -22,6 +22,7 @@
 #include "assets/car_parts.h"
 #include "assets/track_data.h"
 #include "game/car_customization.h"
+#include "game/cheat_codes.h"
 #include "game/magazine_cover.h"
 #include "game/online_reputation.h"
 #include "game/quick_race.h"
@@ -104,6 +105,9 @@ public:
     bool active() const { return active_; }
     // Leistungsteile: Stufe 0 ist immer frei und im Besitz; jede Stufe 1..3 wird einzeln gekauft.
     bool upgrade_unlocked(int path, int level) const;
+    // For sale in the shop: unlocked or opened by a cheat code (0x509d70). The rules of the career go by
+    // upgrade_unlocked, a code does not lock a tournament (0x5a1fa0).
+    bool upgrade_offered(int path, int level) const;
     bool upgrade_bought(int path, int level) const;
     int upgrade_price(int path, int level) const;
     // What buy_upgrade would answer, without buying. A new level needs the one below it installed, owned is not enough
@@ -155,7 +159,8 @@ public:
     // BuyPart 0x5a2620. Zeile -1 ist kostenlos und frei.
     int part_price(int row, int level) const;
     bool part_unlocked(int row, int level) const;
-    bool spend(int amount);  // false: nicht genug Bargeld
+    bool part_offered(int row, int level) const;  // or opened by a cheat code
+    bool spend(int amount);                       // false: nicht genug Bargeld
     const UnlockNews& news() const { return news_; }
     void mark_reward_vinyl() { news_.reward_vinyl = true; }
     // Level that the last won event has unlocked in a row of the price list, 0 = none (0x5a4420). Unique performance
@@ -205,6 +210,9 @@ public:
     const QuickRaceSettings& quick_race() const { return quick_race_; }
     QuickRaceSettings& quick_race() { return quick_race_; }
     void add_style_points(int points);
+    // Not part of a career or a profile and not saved: they hold until the program ends.
+    const CheatCodes& cheats() const { return cheats_; }
+    CheatCodes& cheats() { return cheats_; }
 
     // Online reputation (game/online_reputation.h). Setting it also gives the magazines it has earned. Not part of a
     // career: a new one keeps it, but wins the magazines again.
@@ -262,6 +270,7 @@ private:
     RaceStats stats_;
     RaceRecords records_;
     QuickRaceSettings quick_race_;
+    CheatCodes cheats_;
     Garage garage_;
 };
 

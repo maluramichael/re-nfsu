@@ -84,7 +84,8 @@ const std::string& GarageScreens::rated_car() const {
 }
 
 bool GarageScreens::offers_upgrade(int path, int level) const {
-    return level == 0 || !shop_ || career_->finished() || career_->upgrade_bought(path, level);
+    return level == 0 || !shop_ || career_->finished() || career_->upgrade_bought(path, level) ||
+           career_->cheats().performance_level(level);  // 0x50ab00
 }
 
 const char* GarageScreens::package() const {

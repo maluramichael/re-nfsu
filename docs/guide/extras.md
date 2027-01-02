@@ -30,48 +30,50 @@ Part of the [guide to the original game](README.md). Letters in brackets name th
 
 ## Cheat codes
 
-PC codes: open Statistics, press Backspace to leave it, then type the code (W, K). The circuit code opens the same tracks in lap knockout and free run too (W). Console codes are entered on the main menu (C, G).
+PC codes: type the code on the main menu, in small letters, without Enter (E). Nothing confirms it. It holds until the game is closed and is not saved (E). The players' guides say to open Statistics first and leave it with Backspace (W, K); that is not needed (E). The circuit code opens the same tracks in lap knockout and free run too (W, E). Console codes are entered on the main menu (C, G).
+
+All codes of the PC table but one are in Speed.exe 1.4 (E), and re-nfsu knows them. How they work in detail: [Cheat codes](../frontend/autowahl.md#cheat-codes).
 
 ### PC
 
 | Code | Effect | Marks |
 |---|---|---|
-| allmylvloneparts | All level 1 performance upgrades | W, K |
-| allmylvl2parts | All level 2 performance upgrades | W, K |
-| seemylvl1parts | All level 1 visual upgrades | K, one source |
-| seemylvl2parts | All level 2 visual upgrades, no vinyls | K, one source |
-| gimmesomecircuits | All circuit tracks | W, K, P |
-| gimmesomedrag | All drag tracks | W, K, P |
-| driftdriftbaby | All drift tracks | W, K, P |
-| gimmesomesprints | All sprint tracks | W, K, P |
-| slidingwithstyle | Drift physics in all modes | K, one source |
-| 350350z | Nissan 350Z (Quick Race only) | W, K |
-| 899eclipse | Eclipse | W, K |
-| 119focus | Focus | W, K |
-| 371impreza | Impreza | W, K |
-| 222lancer | Lancer | W, K |
-| needmylostprophets | lostprophets car | W, K |
-| 221miata | Miata | W, K |
-| 334mygolf | MyGolf | W, K |
-| havyamystikal | Mystikal car | W, K |
-| 893neon | Neon | W, K |
-| gimmeppablo | Petey Pablo car | W, K |
-| 77peugeot | Peugeot | W, K |
-| gotcharobzombie | Rob Zombie car | W, K |
-| 777rx7 | RX7 | W, K |
-| 922sentra | Sentra | W, K |
-| 111skyline | Skyline | W, K |
-| 667tiburon | Tiburon | W, K |
-| 2000s2000 | S2000 | K, one source |
-| 889civic | Civic | K, one source |
-| 228supra | Supra | K, one source |
-| 240240sx | 240SX | K, one source |
-| 342integra | Integra | K, one source |
-| givemenismo | Nismo | K, one source |
-| 239celica | Celica | K, one source |
-| 973rsx777 | RSX | K, one source |
+| allmylvloneparts | All level 1 performance upgrades, in the career for their price | W, K, E |
+| allmylvl2parts | All level 2 performance upgrades, in the career for their price | W, K, E |
+| seemylvl1parts | Nothing: the program does not have this code (E). K says all level 1 visual upgrades | K, one source |
+| seemylvl2parts | All level 2 visual upgrades, no vinyls, in the career for their price | K, E |
+| gimmesomecircuits | All circuit tracks | W, K, P, E |
+| gimmesomedrag | All drag tracks | W, K, P, E |
+| driftdriftbaby | All drift tracks | W, K, P, E |
+| gimmesomesprints | All sprint tracks | W, K, P, E |
+| slidingwithstyle | Drift physics for all cars in all modes but drag, typed again: off | K, E |
+| 350350z | Nissan 350Z | W, K, E |
+| 899eclipse | Eclipse | W, K, E |
+| 119focus | Focus | W, K, E |
+| 371impreza | Impreza | W, K, E |
+| 222lancer | Lancer | W, K, E |
+| needmylostprophets | lostprophets car | W, K, E |
+| 221miata | Miata | W, K, E |
+| 334mygolf | MyGolf | W, K, E |
+| havyamystikal | Mystikal car | W, K, E |
+| 893neon | Neon | W, K, E |
+| gimmeppablo | Petey Pablo car | W, K, E |
+| 77peugeot | Peugeot | W, K, E |
+| gotcharobzombie | Rob Zombie car | W, K, E |
+| 777rx7 | RX7 | W, K, E |
+| 922sentra | Sentra | W, K, E |
+| 111skyline | Skyline | W, K, E |
+| 667tiburon | Tiburon | W, K, E |
+| 2000s2000 | S2000 | K, E |
+| 889civic | Civic | K, E |
+| 228supra | Supra | K, E |
+| 240240sx | 240SX | K, E |
+| 342integra | Integra | K, E |
+| givemenismo | Nismo | K, E |
+| 239celica | Celica | K, E |
+| 973rsx777 | RSX | K, E |
 
-Cars unlocked by these codes work in Quick Race only, not in Underground mode (W, K).
+Cars unlocked by these codes work in Quick Race and Customize Ride, the five sponsor cars only in Quick Race. None of them can be had in Underground mode (W, K, E).
 
 ### PlayStation 2
 

@@ -57,6 +57,8 @@ RaceSetup RaceSession::race_setup(const ModeRequest& request, const CareerRun* r
     setup.stability_control = ctx_.settings.options.stability_control || computer_drives_;
     if (!ctx_.net) setup.over_car = {opt.over_power, opt.over_grip};  // developer switch -overcar, the player's car
     setup.tune = opt.tune;
+    setup.drift_physics =
+        !ctx_.net && ctx_.career && ctx_.career->career && ctx_.career->career->cheats().drift_physics();
     // -traffic goes before the event and nfsu.ini; traffic = off only leaves out the cars.
     if (opt.traffic >= 0 && !ctx_.net)
         setup.traffic_level = race_traffic_level(setup.traffic_level, setup.mode == DriveMode::Drift, opt.traffic);

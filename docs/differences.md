@@ -7,7 +7,6 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 **Menus and garage**
 
 - [Idle camera](frontend/hintergrundszene.md) always starts after 30 seconds. The 120-second delay when flag `0x735e7c` is set is missing (`0x4b0a48`).
-- [Cheat codes](frontend/autowahl.md) cannot unlock cars, including the style rewards in list `0x737668`, kind 6.
 - [Regional car names](frontend/autowahl.md#regions) stay at US values for INTEGRA, TIBURON and MIATA (`0x4c2b00`), also on the trade screen (`0x4c3341`).
 - [Hoods](module-car_visual.md#offen) ignore the attribute that hides the hood decal slot (`0x57ea80`, attribute `0xe80a3b62`).
 - [New performance parts](module-garage.md#remaining-differences) have a mark on the hub and brand page. The overview lacks the bar that carries the mark (`0x5050d0`).

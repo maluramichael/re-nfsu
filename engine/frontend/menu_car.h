@@ -33,6 +33,8 @@ struct MenuCar {
     MenuCarKind kind = MenuCarKind::Customizable;
     int style_points = 0;  // ReadyMade: open from this total on
     CarPartChoices parts;  // ReadyMade and Online: what the preset puts on the car
+    uint32_t preset = 0;   // hash of that preset
+    int type = 0;          // CarTypeInfo::index
 };
 
 // Language label of the model (0x4c2a50). The original spells TIBURON, MIATA and INTEGRA by the region it was built

@@ -130,9 +130,9 @@ private:
     bool joy_ready_ = false;
 };
 
-// Hauptmenü. Beim Tippen eines Profilnamens zählen die Zeichen (Keyboard::take_chars wie Window), als Tasten nur
-// links und rechts für die Schreibmarke. Otherwise Escape is Back, as in the original (menu action Back, table
-// 0x7032d8).
+// The menus outside a race. While a name is typed the characters count (Keyboard::take_chars as in Window) and of the
+// keys only Left and Right, for the cursor. Otherwise Escape is Back, as in the original (menu action Back, table
+// 0x7032d8), and the characters go to the flow as well: the main menu reads cheat codes.
 // Flow: wie FrontEndFlow (typing, type_char und was MenuInput::poll braucht).
 template <class Keyboard, class Flow>
 void poll_front_end(MenuInput& input, Keyboard& keyboard, Flow& flow) {
@@ -147,16 +147,14 @@ void poll_front_end(MenuInput& input, Keyboard& keyboard, Flow& flow) {
         void capture_key(int k) { flow.capture_key(k); }
         void capture_joy(const JoyInput& j) { flow.capture_joy(j); }
     };
-    // Die Zeichen jedes Bild abholen: was vor der Eingabe getippt wurde (auch das Enter, das sie öffnet,
-    // 0x7363a8), darf nicht im Namen landen.
+    // Take the characters every frame: what was typed before the name entry opened (also the Enter that opens it,
+    // 0x7363a8) must not end up in the name.
     const std::string chars = keyboard.take_chars();
     Target target{flow, flow.typing()};
     input.poll(keyboard, target);
-    if (target.typing) {
+    if (!target.typing && input.escaped()) flow.press(MenuKey::Back);
+    if (target.typing || !flow.typing())
         for (const char c : chars) flow.type_char(c);
-    } else if (input.escaped()) {
-        flow.press(MenuKey::Back);
-    }
 }
 
 }  // namespace nfsu::frontend

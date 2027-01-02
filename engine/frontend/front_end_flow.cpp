@@ -331,6 +331,7 @@ void FrontEndFlow::show(Screen screen) {
     if (screen == Screen::UgMenu && open_reward()) screen = Screen::UgReward;
     const char* name = package_of(screen, options_, garage_, reward_);
     const Screen from = screen_;
+    if (Career* c = career_.career()) c->cheats().forget_typed();
     background_.reset();
     middle_.reset();
     dialog_.reset();
@@ -457,15 +458,6 @@ void FrontEndFlow::setup_tuning_screen(Screen screen, Screen from) {
         tuning_.open(*player_, language_);
     }
     show_tuning();
-}
-
-// Schnellrennen: Autos und Strecken, die ein Karriere-Event als Belohnung nennt, sind bis zu dessen Sieg gesperrt
-// (IsCarUnlocked 0x5a1630, IsTrackUnlocked 0x5a16f0), Autos mit +0xc58 == 0 nie (0x4bc170). Mit geladenem Profil gilt
-// das wie im Original von Anfang an; ohne Profil (Testschalter) erst mit begonnener Karriere, sonst ist alles frei.
-bool FrontEndFlow::car_open(const MenuCar& car) const {
-    const Career* c = career_.career();
-    return !c || (!c->active() && !profiles_.has_profile()) || car.unlock_group == 0 ||
-           c->car_unlocked(string_hash(car.name));
 }
 
 std::u16string FrontEndFlow::text_of(uint32_t label) const {
@@ -645,8 +637,12 @@ void FrontEndFlow::confirm(Question question) {
 }
 
 void FrontEndFlow::type_char(char c) {
-    if (!typing()) return;
-    if (screen_ == Screen::LoadSave)
+    Career* career = career_.career();
+    if (!typing()) {
+        // Only the main menu reads cheat codes, and nothing on it answers one (0x4b2c30, 0x4b2bd0).
+        if (screen_ != Screen::MainMenu || !career) return;
+        if (const auto code = career->cheats().type(c)) log_line("Frontend: cheat code %s", std::string(*code).c_str());
+    } else if (screen_ == Screen::LoadSave)
         load_save_result(load_save_.type(c, *player_));
     else if (is_online_screen(screen_))
         online_result(online_.type(c, *player_));

@@ -142,21 +142,21 @@ ShopItem PartsShop::item(const CarPart& p) const {
     // Das Serienteil steht nicht im Spielstand: Level 0 im eigenen Auto, bei Tönung und Neon der Eintrag "Stock"/"No".
     out.choice = p.level == 0 ? 0 : p.part_hash;
     const int row = visual_price_row(p.slot);
-    out.locked = !career_.part_unlocked(row, p.level);
+    out.locked = !career_.part_offered(row, p.level);
     if (career_mode_ && out.choice && !career_.garage().owned.count(Garage::owned_key(p.slot, p.part_hash)))
         out.price = out.tag = career_.part_price(row, p.level);
     return out;
 }
 
 bool PartsShop::colour_level_bought(int level) const {
-    return career_.garage().paint_level_bought(level) || career_.finished();
+    return career_.garage().paint_level_bought(level) || career_.finished() ||
+           (!career_mode_ && career_.cheats().visual_level(level));  // 0x4d8270
 }
 
 // IsPaintLocked 0x4d7eb0: Stufe 3 gibt auch Stufe 2 frei. CUSTOMIZE RIDE zeigt nur gekaufte Stufen (0x4d8440).
 bool PartsShop::colour_level_open(int level) const {
     if (level < 2) return true;
-    const bool unlocked =
-        career_.part_unlocked(kPaintRow, level) || (level == 2 && career_.part_unlocked(kPaintRow, 3));
+    const bool unlocked = career_.part_offered(kPaintRow, level) || (level == 2 && career_.part_unlocked(kPaintRow, 3));
     return unlocked && (career_mode_ || colour_level_bought(level));
 }
 
@@ -181,9 +181,9 @@ std::vector<ShopItem> PartsShop::colours(uint32_t group, uint8_t slot) const {
 bool PartsShop::area_offered(PaintArea area) const {
     switch (area) {
         case PaintArea::Engine:
-            return career_.finished() || career_.upgrade_unlocked(kEnginePath, 1);
+            return career_.finished() || career_.upgrade_offered(kEnginePath, 1);
         case PaintArea::Calipers:
-            return career_.finished() || career_.upgrade_unlocked(kBrakePath, 1);
+            return career_.finished() || career_.upgrade_offered(kBrakePath, 1);
         case PaintArea::Muffler:
             return career_.part_unlocked(kExhaustRow, 1);
         default:
@@ -272,7 +272,8 @@ std::vector<ShopItem> PartsShop::items(PartCategory category, uint32_t brand) co
         if (p.level >= 4 && !owned) continue;
         if (!spoiler_fits(car_, p)) continue;
         // CUSTOMIZE RIDE: Teile über Stufe 1 nur mit Besitz oder nach dem Finale (0x507540, Zweig [0x745e40] == 2).
-        if (!career_mode_ && p.level > 1 && !owned && !career_.finished()) continue;
+        if (!career_mode_ && p.level > 1 && !owned && !career_.finished() && !career_.cheats().visual_level(p.level))
+            continue;
         (mine ? own : shared).push_back(item(p));
     }
     own.insert(own.end(), shared.begin(), shared.end());

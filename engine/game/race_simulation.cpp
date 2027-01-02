@@ -199,8 +199,9 @@ UpgradeSpec RaceSimulation::racer_upgrades(const RacerSeat& seat, const CarInfo&
     if (seat.other) spec = seat.other->upgrades;
     if (seat.local && seat.index == 1 && setup.second_upgrades) spec = *setup.second_upgrades;
     if (seat.human()) return spec;
-    return seat.rating < 0 ? match_player_rating(stock, spec, racers_[0].vehicle->performance_measure(), setup.mode)
-                           : match_fixed_rating(stock, seat.rating, spec.level[4], setup.mode);
+    const DriveMode physics = drive_physics(setup);
+    return seat.rating < 0 ? match_player_rating(stock, spec, racers_[0].vehicle->performance_measure(), physics)
+                           : match_fixed_rating(stock, seat.rating, spec.level[4], physics);
 }
 
 std::unique_ptr<Vehicle> RaceSimulation::make_vehicle(const RacerSeat& seat, const CarInfo& stock,
@@ -208,9 +209,10 @@ std::unique_ptr<Vehicle> RaceSimulation::make_vehicle(const RacerSeat& seat, con
     bool tuned = false;
     for (const int l : spec.level) tuned = tuned || l > 0;
     for (const bool j : spec.junkman) tuned = tuned || j;
-    const bool rebuild = tuned || setup.mode == DriveMode::Drift;
-    auto vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, setup.mode) : stock, *collision_);
-    vehicle->set_mode(setup.mode, setup.difficulty);
+    const DriveMode physics = drive_physics(setup);
+    const bool rebuild = tuned || physics == DriveMode::Drift;
+    auto vehicle = std::make_unique<Vehicle>(rebuild ? upgraded(stock, spec, physics) : stock, *collision_);
+    vehicle->set_mode(physics, setup.difficulty);
     vehicle->set_human_driver(seat.human());
     if (!seat.human() && seat.rating < 0) vehicle->set_performance_class(racers_[0].vehicle->performance_class());
     if (seat.local) vehicle->set_stability_control(setup.stability_control);

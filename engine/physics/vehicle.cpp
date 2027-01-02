@@ -533,8 +533,8 @@ void Vehicle::pedals(const VehicleControls& c) {
     handbrake_ = clampf(c.handbrake, 0, 1);
     // RealDriver::Update 0x461773..0x4617c0 (Spielerauto, kein Drag, Driftmodus oder Driftrennen): DriveTrain+0x74 =
     // Handbremse > 0.6 (0x6cca0c). Außerhalb des Drifts schreibt niemand den Wert, er bleibt 0 (Konstruktor 0x46d4a1).
-    // Driftrennen fährt man allein, deshalb reicht die Rennart.
-    drivetrain_.hold_open = mode_ == DriveMode::Drift && handbrake_ > kClutchHoldHandbrake;
+    // With the cheat code for drift physics opponents drive in this mode too.
+    drivetrain_.hold_open = human_driver_ && mode_ == DriveMode::Drift && handbrake_ > kClutchHoldHandbrake;
     if (c.reverse_gear) {
         brake_ = brake_in;
         throttle_ = gas;

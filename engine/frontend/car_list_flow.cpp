@@ -61,6 +61,16 @@ void FrontEndFlow::update_career_car() {
     if (car_index_ >= cars_.size()) car_index_ = 0;
 }
 
+// Quick race: cars and tracks that an event of the career names as its reward are locked until it is won (IsCarUnlocked
+// 0x5a1630, IsTrackUnlocked 0x5a16f0), cars with +0xc58 == 0 never (0x4bc170). With a profile that holds from the start
+// as in the original; without one (test switches) only once a career has begun, otherwise everything is open. A cheat
+// code opens a car for the quick race and CUSTOMIZE RIDE, not as the first car of the career (0x4c42d0).
+bool FrontEndFlow::car_open(const MenuCar& car) const {
+    const Career* c = career_.career();
+    if (!c || (!c->active() && !profiles_.has_profile()) || car.unlock_group == 0) return true;
+    return c->car_unlocked(string_hash(car.name)) || (screen_ != Screen::UgChooseCar && c->cheats().car(car.type));
+}
+
 // Only the car selection has the ready-made cars and the career car (0x4bc2f1 to 0x4bc5ad): those for style points
 // from their total on (0x4bc34f), those for online races only there.
 bool FrontEndFlow::offers(const MenuCar& car) const {
@@ -69,7 +79,7 @@ bool FrontEndFlow::offers(const MenuCar& car) const {
     switch (car.kind) {
         case MenuCarKind::ReadyMade: {
             const Career* c = career_.career();
-            return c && c->style_points() >= car.style_points;
+            return c && (c->style_points() >= car.style_points || c->cheats().ready_made_car(car.preset));
         }
         case MenuCarKind::Online:
             return online_car_;

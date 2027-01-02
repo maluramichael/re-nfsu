@@ -58,6 +58,7 @@ struct RaceSetup {
     // Zeitfahrt: Mit autodrive fährt der Prüffahrer (game/racing_line.h) statt der Routen-KI.
     bool time_trial = false;
     DriveMode mode = DriveMode::Street;  // Fahrphysik der Rennart (Drag, Drift)
+    bool drift_physics = false;          // cheat code: all cars drive as in a drift race, without effect in drag
     bool stability_control = true;       // option of the player, only for the player's car
     int difficulty = 1;                  // [0x78a3fc] 0..2, Schnellrennen Optionen +0x14
     bool career = false;                 // Karriere-Event (Drag: Faktoren und Startplatz, game/drag_race)
@@ -73,6 +74,9 @@ struct RaceSetup {
     std::optional<float> countdown_step;  // s per digit, from the start scene; unset: as in RaceConfig
     double time_limit = 0;                // Zeitfahrt: Limit in s (EventDesc +0x1c), für den Zeitbonus der Style-Punkte
 };
+
+// Physics of all cars of the race. The rules go by RaceSetup::mode ([0x735fa0] beside [0x78a345], 0x4607a0).
+DriveMode drive_physics(const RaceSetup& setup);
 
 // The cars on the track by racer, those of the players at this screen first.
 std::vector<std::string> race_cars(const RaceSetup& setup);

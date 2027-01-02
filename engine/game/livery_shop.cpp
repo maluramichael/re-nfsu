@@ -261,9 +261,9 @@ bool LiveryShop::zone_unlocked(DecalZone zone) const {
         case DecalZone::RearWindow:
             return true;
         case DecalZone::Hood:
-            return shop_.career().part_unlocked(kDecalRow, 3);
+            return shop_.career().part_offered(kDecalRow, 3);
         default:
-            return shop_.career().part_unlocked(kDecalRow, 2);
+            return shop_.career().part_offered(kDecalRow, 2);
     }
 }
 

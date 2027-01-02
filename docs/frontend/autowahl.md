@@ -36,7 +36,7 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
     0x34a08 of GLOBALB, ten cars, mask 0xff) in the order of the rewards, whose value is the hash of a preset (chunk 0x30220 of
     FrontB). Before them come three cars for online races (mask 8) with the presets ONLINE_RX7, ONLINE_NEON and ONLINE_CELICA.
   - A car for style points is in the list once its reward is reached (byte per reward at 0x758ad8), or with its cheat code
-    (kind 6 of the list at 0x737668, not implemented). Locked ones are left out. The order is Nismo Sentra, Vortex Integra, Petey
+    (kind 6, [Cheat codes](#cheat-codes)). Locked ones are left out. The order is Nismo Sentra, Vortex Integra, Petey
     Pablo, Eddie, Melissa, Samantha, Junkman, Rob Zombie, Mystikal, lostprophets, as in footage of the PC version.
   - The cars for online races go to the front of the list (0x4bc4ab), so CELICA is the first there. They have level 2 on every
     path (0x4ac1cb).
@@ -56,6 +56,32 @@ Zwischen Modus und Streckenwahl ([quick-race.md](quick-race.md)) liegen zwei eig
 - Key C in the quick race car list opens the CUSTOMIZE RIDE hub (`0x4bd0c0`), not the tuning page directly; the hub leads
   over Performance to the tuning page. Tests: `frontend_navigation`, `brand_page_quick_race`,
   `menu_mouse_quick_race_parts`.
+
+## Cheat codes
+
+Read in the disassembly of Speed.exe 1.4. The US and the European program have the same 33 codes at 0x706918 (text, kind +0x20, value +0x24). Code: `engine/game/cheat_codes.cpp`, kept in `Career::cheats()`. The list with the texts: [guide](../guide/extras.md#cheat-codes).
+
+**Typing**
+
+- Only the main menu reads codes. Its constructor 0x4b2c30 switches the reading on and forgets what was typed before, its destructor 0x4b2bd0 switches it off. Leaving Statistics with Backspace, as the guides advise, only opens the main menu again and is not needed.
+- 0x59e3b0 takes every character of the keyboard and compares the end of the last 32 with each code. Capitals count, Enter is not needed.
+- Nothing on the screen or in the sound answers a code (no reader of the mark at 0x737661 found).
+- A code holds for every profile until the program ends. Nothing of it is saved (0x59e460 only sets a mark in the table, and the reset 0x59e380 leaves all rows alone). Typing it again changes nothing, except for the drift physics.
+
+**Effect**
+
+| Kind | Codes | What it opens | Source |
+|---|---|---|---|
+| 0 | 20 cars, value = place in the car table | The car in the quick race and in CUSTOMIZE RIDE. Not as the first car of the career and not for a trade | 0x4bc170, 0x4c66d0 |
+| 1 | `seemylvl2parts` | Visual parts, rims and paint of level 2, decals on doors and panels, paint of the muffler. The career still asks for the price, CUSTOMIZE RIDE has them for nothing. No vinyls, and no decals on the hood (level 3) | 0x59e5c0 in 0x507540, 0x50d1f0, 0x4d7eb0, 0x4d8270, 0x5101f0, 0x50c309 |
+| 2 | `allmylvloneparts`, `allmylvl2parts` | Performance parts of exactly this level, paint of engine and calipers with level 1. The career still asks for the price and for the level below | 0x59e5f0 in 0x509d70, 0x50ab00, 0x50c0f0 |
+| 4 | four, value = mode of the track | All tracks of this kind in the track selection. The kind of the track counts, the first of circuit, drag, drift and sprint in its mask +0x74. So the code for circuits opens them in lap knockout and free run too | 0x59e510 in 0x4b9fa0, 0x4ba530, 0x4bafe0 |
+| 5 | `slidingwithstyle` | Every car, also the opponents', drives with the physics of a drift race, in all modes but drag. Points and rules stay those of the mode. Typed again it is off, and a race online switches it off | [0x735fa0] in 0x4607a0, 0x461773, 0x4774a0, 0x479c30, 0x57f2b0; 0x43b900 |
+| 6 | 5 ready-made cars, value = hash of the preset | The car in the quick race, without its style points | 0x4bc170 |
+
+- The rules of the career do not see the codes: a tournament that asks for all unlocked performance parts (0x5a1fa0) does not ask for those of a code.
+- 0x4e0d90 uses the kinds 0 and 6 as well. Which screen that is, is not known.
+- Tests: `tests/test_cheats.cpp`.
 
 ## Regions
 

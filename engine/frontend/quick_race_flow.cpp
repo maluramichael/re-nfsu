@@ -75,8 +75,10 @@ const TrackInfo* FrontEndFlow::track_info() const {
 
 bool FrontEndFlow::track_locked() const {
     const Career* c = career_.career();
-    return c && (c->active() || profiles_.has_profile()) && !track_entries_.empty() &&
-           !c->track_unlocked(track_id(), reverse() ? 1 : 0);
+    if (!c || (!c->active() && !profiles_.has_profile()) || track_entries_.empty()) return false;
+    const TrackInfo* track = track_info();
+    const bool opened = track && c->cheats().track(track->mode_mask);  // 0x4b9fa0
+    return !opened && !c->track_unlocked(track_id(), reverse() ? 1 : 0);
 }
 
 // Several tracks need the number of races and laps before the first track is chosen, so the options come first there.

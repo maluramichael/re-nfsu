@@ -24,6 +24,7 @@ std::optional<MenuCar> preset_car(const std::vector<MenuCar>& cars, const CarPre
     MenuCar car = *base;
     car.kind = kind;
     car.parts = preset->parts;
+    car.preset = preset->hash;
     return car;
 }
 
@@ -48,6 +49,7 @@ std::vector<MenuCar> menu_cars(const std::string& data_dir, const std::vector<Ca
             continue;
         MenuCar car;
         car.name = t.name;
+        car.type = t.index;
         car.label = t.label();
         car.unlock_group = t.unlock_group;
         car.price = t.price;

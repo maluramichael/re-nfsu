@@ -145,7 +145,10 @@ void MenuMode::update(float dt) {
         return;
     }
     if (std::optional<ModeRequest> race = online_.update()) {
-        if (ctx_.career) ctx_.career->save();
+        if (ctx_.career) {
+            if (Career* career = ctx_.career->career.get()) career->cheats().end_drift_physics();
+            ctx_.career->save();
+        }
         request(std::move(*race));
         return;
     }

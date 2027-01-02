@@ -21,6 +21,10 @@ std::vector<int> places_between_games(const RaceSetup& setup) {
 
 }  // namespace
 
+DriveMode drive_physics(const RaceSetup& setup) {
+    return setup.drift_physics && setup.mode != DriveMode::Drag ? DriveMode::Drift : setup.mode;
+}
+
 std::vector<std::string> race_cars(const RaceSetup& setup) {
     std::vector<std::string> cars = {setup.player_car};
     // No opponents on the track in drift (EventDesc +0x128 is 0 there, rivals.md), they only score.

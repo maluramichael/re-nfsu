@@ -61,8 +61,10 @@ Career::Career(std::vector<CareerEvent> events, std::vector<UpgradePrice> prices
 
 void Career::reset() {
     std::shared_ptr<const CarPartDatabase> parts = std::move(parts_);
+    const CheatCodes cheats = cheats_;
     *this = Career(std::move(events_), std::move(prices_));
     parts_ = std::move(parts);
+    cheats_ = cheats;
 }
 
 float Career::car_stars() const {
@@ -187,6 +189,10 @@ bool Career::upgrade_unlocked(int path, int level) const {
     return level == 0 || unlocked(0, uint32_t(category), uint32_t(level));
 }
 
+bool Career::upgrade_offered(int path, int level) const {
+    return upgrade_unlocked(path, level) || (upgrade_category(path) >= 0 && cheats_.performance_level(level));
+}
+
 bool Career::upgrade_bought(int path, int level) const {
     if (path < 0 || path >= kUpgradePaths || level < 0 || level > kUpgradeLevels) return false;
     return level == 0 || (bought_[size_t(path)] & (1 << (level - 1))) != 0;
@@ -199,6 +205,10 @@ int Career::upgrade_price(int path, int level) const {
 
 bool Career::part_unlocked(int row, int level) const {
     return row < 0 || level <= 0 || unlocked(0, uint32_t(row), uint32_t(level));
+}
+
+bool Career::part_offered(int row, int level) const {
+    return part_unlocked(row, level) || cheats_.visual_level(level);
 }
 
 int Career::new_part_level(int row) const {
@@ -232,7 +242,7 @@ int Career::part_price(int category, int level) const {
 }
 
 Purchase Career::check_upgrade(int path, int level) const {
-    if (!upgrade_unlocked(path, level)) return Purchase::Locked;
+    if (!upgrade_offered(path, level)) return Purchase::Locked;
     if (upgrade_bought(path, level)) return Purchase::Installed;
     // CanPlayerPurchase 0x50ab90: cash >= price
     if (cash_ < float(upgrade_price(path, level))) return Purchase::NoMoney;

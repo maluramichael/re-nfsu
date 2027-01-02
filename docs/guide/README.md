@@ -31,7 +31,7 @@ Written in our own words from these, read on 2026-12-27. No text was taken over.
 
 | Mark | Source |
 |---|---|
-| E | the game's own files (`FrontB.lzc`, `GLOBALB.BUN`, `English.bin`) and the rules in [karriere.md](../race/karriere.md), [module-garage.md](../module-garage.md), [records.md](../race/records.md) |
+| E | the game's own files (`FrontB.lzc`, `GLOBALB.BUN`, `English.bin`), for the cheat codes `Speed.exe` 1.4, and the rules in [karriere.md](../race/karriere.md), [module-garage.md](../module-garage.md), [records.md](../race/records.md) |
 | P | Dan Irish: Need for Speed Underground, Prima's Official Strategy Guide, 2003, ISBN 0-7615-4432-1 ([archive.org](https://archive.org/details/need-for-speed-underground-prima-official-game-guide)) |
 | G | The Stratos Group: [Need for Speed Underground Walkthrough](https://www.gamespot.com/articles/need-for-speed-underground-walkthrough/1100-6085684/), GameSpot, 18 December 2003 |
 | W | Wee Tim Boon (kimkallstrom19): [FAQ / Walkthrough, PC version 1.16](https://www.cheathappens.com/text/nfsunderpcfaq.zip.txt), 1 January 2004. The first full list of the style rewards in it is by Tim Zamperini |

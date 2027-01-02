@@ -49,7 +49,7 @@ void CareerShop::look_at(int row, int level) {
 }
 
 bool CareerShop::locked() const {
-    return !career_ || !career_->upgrade_unlocked(path(), level_);
+    return !career_ || !career_->upgrade_offered(path(), level_);
 }
 
 std::optional<uint32_t> CareerShop::refusal() const {
@@ -86,7 +86,7 @@ bool CareerShop::accept(int brand) {
 
 std::u16string CareerShop::level_state() const {
     const int p = path();
-    if (!career_->upgrade_unlocked(p, level_)) return u"LOCKED";
+    if (!career_->upgrade_offered(p, level_)) return u"LOCKED";
     if (level_ == career_->levels()[size_t(p)]) return installed_;
     if (career_->upgrade_bought(p, level_)) return u"OWNED";
     return money(career_->upgrade_price(p, level_));
