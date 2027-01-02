@@ -72,7 +72,7 @@ Sechs Einträge: BODY, RIMS, ACCESSORIES, PAINT, DECALS, VINYL (0x505780, **V**)
 
 | Regel | Quelle |
 |---|---|
-| Lackwahl-Menü `MU_GaragePaintMod.fng`: Karosserie, Felgen, Spoiler, Motorraum (nur wenn Motor-Tuning frei), Bremssättel (nur wenn Bremsen-Tuning frei), Endrohr (nur wenn Preiszeile 2 frei) | 0x50c0f0 **(V)** |
+| Lackwahl-Menü `MU_GaragePaintMod.fng`: Karosserie, Felgen, Spoiler, Motorraum (nur wenn Motor-Tuning frei), Bremssättel (nur wenn Bremsen-Tuning frei), Endrohr (nur wenn Preiszeile 2 ab Stufe 2 frei, 0x50c309) | 0x50c0f0 **(V)** |
 | Slots: 30 Karosserie, 37 Motor, 38 Spoiler, 39 Bremse, 40 Endrohr, 41 Felgen | 0x4da1a0, Slotnamen 0x6f0970 **(V)** |
 | Farbgruppen (Marke der Lackteile in Slot 30): GLOSS, METAL, PEARL für Karosserie und Spoiler; sonst je eine: RIM, HOSE (Motor, Teile HOSES_*), CALIPER, MUFFLER, VINYL | 0x4d7b70 **(V)** |
 | Serienteile lassen sich nicht färben ("You cannot paint stock parts.") | 0x50c5f0 **(V)** |

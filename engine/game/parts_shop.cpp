@@ -185,7 +185,7 @@ bool PartsShop::area_offered(PaintArea area) const {
         case PaintArea::Calipers:
             return career_.finished() || career_.upgrade_offered(kBrakePath, 1);
         case PaintArea::Muffler:
-            return career_.part_unlocked(kExhaustRow, 1);
+            return career_.part_offered(kExhaustRow, 2);  // 0x50c309: not with the tips of level 1
         default:
             return true;
     }

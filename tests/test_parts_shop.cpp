@@ -161,3 +161,22 @@ NFSU_TEST_DATA(parts_shop_categories) {
     d.career.win_event(113, 1);
     check(ride.items(PartCategory::FrontBumper).size() == 16, "nach dem Finale alles bis Stufe 3");
 }
+
+// 0x50c309 asks for the tips of level 2 (row 2 of the price list).
+NFSU_TEST_DATA(parts_shop_muffler_paint) {
+    constexpr int kTipRow = 2;
+    Data d = load(game_dir);
+    Career& c = d.career;
+    c.new_game("MIATA", 1, 9500);
+    const PartsShop shop(d.parts, d.car("MIATA"), c, true);
+    bool follows_level_2 = true, level_1_alone = false, offered = false;
+    for (uint32_t id = 1; id <= 111; ++id) {
+        if (!c.event(id)) continue;
+        c.win_event(id, 1);
+        offered = shop.area_offered(PaintArea::Muffler);
+        follows_level_2 = follows_level_2 && offered == c.part_unlocked(kTipRow, 2);
+        level_1_alone = level_1_alone || (c.part_unlocked(kTipRow, 1) && !offered);
+    }
+    check(follows_level_2 && offered, "the muffler can be painted once its tips of level 2 are unlocked");
+    check(level_1_alone, "level 1 alone is not enough");
+}

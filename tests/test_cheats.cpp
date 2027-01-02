@@ -265,6 +265,7 @@ NFSU_TEST_DATA(cheat_codes_visual_parts) {
           "paint of level 2: to buy in the career, free in CUSTOMIZE RIDE");
     const std::vector<StyleReward> rewards = load_style_rewards(globalb);
     const LiveryShop livery(shop, rewards);
+    check(shop.area_offered(PaintArea::Muffler), "paint for the muffler");
     check(livery.zone_unlocked(DecalZone::LeftDoor) && !livery.zone_unlocked(DecalZone::Hood),
           "decals on the doors (level 2), not on the hood (level 3)");
 }
