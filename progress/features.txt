@@ -72,8 +72,7 @@ Interface | Light streaks in the scene behind the menu | fe_scene_light_streaks
 Interface | Splash screen of the start sequence | frontend_splash_before_profiles,frontend_splash_waits
 Interface | Drift display: colours of the running points, total never behind | hud_drift_points,hud_drift_colours
 Interface | Loading screen with tips before a race | loading_tip_quick_race_turns,loading_tip_quick_race_modes,loading_tip_nitrous_limit,loading_tip_career,loading_page_tips,loading_page_picture
-# NFS-7671: built, test frontend_profile_showroom_fe_skyline. Open: picture comparison with the original on both pages.
-Interface | Tuned Skyline behind the profile page and the main menu | -
+Interface | Tuned Skyline behind the profile page and the main menu | frontend_profile_showroom_fe_skyline,scene_car_first_and_later_main_menu,scene_car_profile_page,scene_car_fe_skyline_paint
 Career | Movie before the briefing of events 7, 15 and 92 | movie_order_around_briefing
 Race | Vehicle physics | vehicle_acceleration,vehicle_top_speed,vehicle_braking,vehicle_cornering,dynamics_upgrades,dynamics_nitrous,surface_table,surface_physics,rigid_body_square_axes
 Race | Collision with walls and cars | collision_walls_and_sweep,vehicle_collide_cars,vehicle_resolve_contact
