@@ -41,7 +41,7 @@ private:
     void press_scripted(float dt);
     void update_wheel();
     void update_car(float dt);
-    void load_car(const std::string& wanted, const CarOptions& options);
+    void load_car(const frontend::SceneCar& wanted, int lod);
     FeCameraParams camera_goal() const;
     void update_camera(float dt);
     void look_around(const FeCameraParams& goal, float dt);
@@ -66,11 +66,8 @@ private:
     std::unique_ptr<TextureCache> car_textures_;
     std::unique_ptr<CarCatalog> catalog_;
     std::unique_ptr<CarModel> car_;
-    std::string car_name_;
-    size_t car_choice_ = 0;  // FrontEndFlow::car_choice of the loaded car
-    CarPartChoices car_parts_;
-    int car_brake_level_ = 0;
-    int car_engine_level_ = 0;
+    frontend::SceneCar shown_;  // the loaded car
+    size_t car_choice_ = 0;     // FrontEndFlow::car_choice of the loaded car
     int car_lod_ = 0;
     std::vector<fx::CarLightMarker> car_lights_;
     FeCarSwap swap_;                               // drive off / drive in on a car change

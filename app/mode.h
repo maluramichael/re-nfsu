@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "assets/car_livery.h"
+#include "frontend/scene_car.h"
 #include "game/quick_race.h"
 #include "gfx/color.h"
 #include "options.h"
@@ -53,6 +54,8 @@ struct Context {
     double now = 0;                  // s, the time Context::net gets
     // one-time notice after launch (renderer fallback), shown in the menu
     std::string startup_notice{};  // NOLINT(readability-redundant-member-init)
+    // the car behind the menus, kept over a race for the next menu
+    frontend::SceneCar menu_car{};  // NOLINT(readability-redundant-member-init)
 };
 
 // Split screen: what the second player drives.

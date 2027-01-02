@@ -221,10 +221,8 @@ void MenuMode::update_options() {
     }
 }
 
-// Auto der Hintergrundszene: auf der Profilseite und beim ersten Besuch des Hauptmenüs der Preset-Ride FE_SKYLINE
-// (Screen_MU_UG_NewOrLoad_PC2 0x417700, Screen_MU_Main_PC 0x4b2c30 mit DAT_0078eb10), sonst das gewählte oder das
-// Karriereauto mit seinen Optikteilen, in der Garage mit der Vorschau. Tempo der Straße: 50 km/h im Hauptmenü,
-// 20 in Autowahl und Garage (0x4ae222..). Another car drives in after the old one has left; new parts of the same car
+// The car of the background scene (frontend/scene_car.h). Speed of the road: 50 km/h in the main menu, 20 in the car
+// selection and the garage (0x4ae222..). Another car drives in after the old one has left; new parts of the same car
 // appear at once.
 void MenuMode::update_car(float dt) {
     const frontend::FrontEndFlow& flow = menu_.flow();
@@ -232,27 +230,10 @@ void MenuMode::update_car(float dt) {
     // km/h, 0x6b6b28 to 0x6b6b30 in Speed.exe 1.4
     const float road_speed = flow.garage().choosing_rims() ? 1.0f : selecting ? 20.0f : 50.0f;
     if (scene_) scene_->motion().update(dt, road_speed);
-    std::string wanted = flow.shown_car();
-    CarOptions options;
-    options.lod = car_detail_lod(ctx_.settings.graphics);
-    const std::optional<CarPreset>& showroom = flow.showroom_preset();
-    const bool profile = flow.screen() == frontend::Screen::Profile;
-    if (profile && showroom) {
-        wanted = showroom->car;
-        options.parts = showroom->parts;
-    } else if (!wanted.empty()) {
-        options.parts = flow.shown_parts(), options.brake_level = flow.shown_brake_level();
-        options.engine_level = flow.shown_upgrades().level[size_t(kEnginePath)];
-    } else if (car_) {
-        wanted = car_name_, options.parts = car_parts_, options.brake_level = car_brake_level_;
-        options.engine_level = car_engine_level_;
-    } else if (showroom) {
-        wanted = showroom->car;
-        options.parts = showroom->parts;
-    } else {
-        wanted = "SKYLINE";
-    }
-    const bool other = wanted != car_name_ || (selecting && flow.car_choice() != car_choice_);
+    const frontend::SceneCar wanted = frontend::scene_car(flow, ctx_.menu_car);
+    ctx_.menu_car = wanted;  // at once, also when the player leaves before this car has driven in
+    const int lod = car_detail_lod(ctx_.settings.graphics);
+    const bool other = wanted.name != shown_.name || (selecting && flow.car_choice() != car_choice_);
     // Update before the request: the camera has to turn to the departing car first (update_camera, this frame).
     const bool gone = swap_.update(dt, cam_t_ >= cam_duration_);
     if (flow.cover_pose())
@@ -266,22 +247,20 @@ void MenuMode::update_car(float dt) {
     if (swap_.state == FeCarSwap::State::Waiting || swap_.state == FeCarSwap::State::Leaving) return;
     // A further change while the new car drives in waits until it has arrived.
     if (swap_.state == FeCarSwap::State::Entering && car_ && other && !gone) return;
-    if (gone || other || options.lod != car_lod_ || options.parts != car_parts_ ||
-        options.brake_level != car_brake_level_ || options.engine_level != car_engine_level_ || !car_)
-        load_car(wanted, options);
+    if (gone || other || lod != car_lod_ || wanted != shown_ || !car_) load_car(wanted, lod);
 }
 
-void MenuMode::load_car(const std::string& wanted, const CarOptions& options) {
+void MenuMode::load_car(const frontend::SceneCar& wanted, int lod) {
     car_choice_ = menu_.flow().car_choice();
-    if (wanted == car_name_ && options.lod == car_lod_ && options.parts == car_parts_ &&
-        options.brake_level == car_brake_level_ && options.engine_level == car_engine_level_ && car_)
-        return;
-    car_name_ = wanted;
-    car_lod_ = options.lod;
-    log_line("Menu: loading %s at LOD %d", wanted.c_str(), car_lod_);
-    car_parts_ = options.parts;
-    car_brake_level_ = options.brake_level;
-    car_engine_level_ = options.engine_level;
+    if (wanted == shown_ && lod == car_lod_ && car_) return;
+    log_line("Menu: loading %s at LOD %d", wanted.name.c_str(), lod);
+    shown_ = wanted;
+    car_lod_ = lod;
+    CarOptions options;
+    options.lod = lod;
+    options.parts = wanted.parts;
+    options.brake_level = wanted.brake_level;
+    options.engine_level = wanted.engine_level;
     car_lights_.clear();
     try {
         if (!catalog_) catalog_ = std::make_unique<CarCatalog>(ctx_.options.data_dir);
@@ -289,15 +268,16 @@ void MenuMode::load_car(const std::string& wanted, const CarOptions& options) {
         car_.reset();
         car_textures_ = std::make_unique<TextureCache>(ctx_.device.get());
         catalog_->upload_textures(*car_textures_);
-        const CarAssembly assembly = assemble_car(*catalog_, wanted, options);
+        const CarAssembly assembly = assemble_car(*catalog_, wanted.name, options);
         car_ = std::make_unique<CarModel>(ctx_.device.get(), *car_textures_, assembly);
         std::vector<uint32_t> solids(assembly.solids.size());
         std::transform(assembly.solids.begin(), assembly.solids.end(), solids.begin(),
                        [](const Solid& s) { return s.hash; });
         car_lights_ = fx::load_car_markers(path_join(ctx_.options.data_dir, "Cars"), assembly.car, solids).lights;
     } catch (const std::exception& e) {
-        log_line("Menü: Auto %s nicht ladbar (%s)", wanted.c_str(), e.what());
+        log_line("Menü: Auto %s nicht ladbar (%s)", wanted.name.c_str(), e.what());
         car_.reset();
+        ctx_.menu_car = {};
     }
 }
 
