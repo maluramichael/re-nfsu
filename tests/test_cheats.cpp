@@ -286,7 +286,7 @@ NFSU_TEST_DATA(cheat_codes_only_in_the_main_menu) {
 
     Typist keys{"111skyline"};
     MenuInput input;
-    poll_front_end(input, keys, flow);
+    type(flow, poll_front_end(input, keys, flow));
     check(codes.car(19), "typed on the keyboard of the main menu it counts");
 }
 

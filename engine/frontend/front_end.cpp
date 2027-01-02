@@ -51,7 +51,7 @@ FrontEnd::FrontEnd(GfxDevice* device, const std::string& data_dir, const std::st
       renderer_(device) {}
 
 void FrontEnd::handle_input(Window& window) {
-    poll_front_end(input_, window, flow_);
+    for (const char c : poll_front_end(input_, window, flow_)) flow_.type_char(c);
     pointer_ = menu_pointer(window.take_mouse(), screen_);
     flow_.point(pointer_, &fonts_);
 }

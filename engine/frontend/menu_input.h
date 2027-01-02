@@ -132,10 +132,10 @@ private:
 
 // The menus outside a race. While a name is typed the characters count (Keyboard::take_chars as in Window) and of the
 // keys only Left and Right, for the cursor. Otherwise Escape is Back, as in the original (menu action Back, table
-// 0x7032d8), and the characters go to the flow as well: the main menu reads cheat codes.
+// 0x7032d8). Returns the characters that were typed outside a name, for the cheat codes of the main menu.
 // Flow: wie FrontEndFlow (typing, type_char und was MenuInput::poll braucht).
 template <class Keyboard, class Flow>
-void poll_front_end(MenuInput& input, Keyboard& keyboard, Flow& flow) {
+std::string poll_front_end(MenuInput& input, Keyboard& keyboard, Flow& flow) {
     struct Target {
         Flow& flow;
         bool typing;
@@ -152,9 +152,12 @@ void poll_front_end(MenuInput& input, Keyboard& keyboard, Flow& flow) {
     const std::string chars = keyboard.take_chars();
     Target target{flow, flow.typing()};
     input.poll(keyboard, target);
-    if (!target.typing && input.escaped()) flow.press(MenuKey::Back);
-    if (target.typing || !flow.typing())
+    if (target.typing) {
         for (const char c : chars) flow.type_char(c);
+        return {};
+    }
+    if (input.escaped()) flow.press(MenuKey::Back);
+    return flow.typing() ? std::string() : chars;
 }
 
 }  // namespace nfsu::frontend
