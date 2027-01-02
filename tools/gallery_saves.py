@@ -11,6 +11,7 @@ from pathlib import Path
 VERSION = 1  # kVersion in engine/game/career.cpp
 STATUS_WON = "2"  # EventStatus in engine/game/career.h
 EVENTS = 256  # places in the "status" line
+FINALE = 113  # the event that Career::finished asks for
 
 
 def checksum(text: str) -> int:
@@ -33,9 +34,10 @@ def career(last_won: int, magazines: int = 0) -> str:
 
 
 # File names relative to the folder of the saves. Race 12 "Cross-town Hustle" is the next one of the career, race 59
-# gives the seventh magazine.
+# gives the seventh magazine. After the finale CUSTOMIZE RIDE offers every performance level.
 FILES = {
     "gallery-career.txt": {"gallery-career.txt": career(last_won=11)},
+    "gallery-finished.txt": {"gallery-finished.txt": career(last_won=FINALE)},
     "gallery-magazines.txt": {"gallery-magazines.txt": career(last_won=59, magazines=7)},
     "gallery-profiles": {"gallery-profiles/profiles.txt": "Eddie\nSamantha\n",
                          "gallery-profiles/profile-Eddie.txt": career(last_won=59, magazines=7),
