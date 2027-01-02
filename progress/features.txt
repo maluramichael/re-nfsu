@@ -133,7 +133,7 @@ Customise | Performance upgrades | dynamics_upgrades,frontend_navigation,garage_
 Customise | Bars for acceleration, top speed and handling | performance_bar_fields,car_performance_values,garage_performance_bars,garage_trade_screens
 Customise | Body kits, spoilers, hoods and roof scoops | parts_shop_career,parts_shop_categories,garage_buy_and_install,garage_all_parts_assemble
 Customise | Rims and tyres | parts_shop_categories,garage_all_parts_assemble,dynamics_upgrades
-Customise | Paint and body parts colours | livery_paint_rules,livery_car_assembly,garage_paint_screens
+Customise | Paint and body parts colours | livery_paint_rules,livery_car_assembly,garage_paint_screens,parts_shop_muffler_paint
 Customise | Vinyls and decals | livery_vinyl_rules,livery_hidden_uniques,livery_decal_rules,garage_vinyl_screens,garage_decal_screens,garage_livery_icons
 Customise | Neon, window tint, lights and exhaust tips | garage_tint_and_neon,garage_all_parts_assemble,garage_icons
 Customise | Customize Ride: Performance entry | garage_customize_ride,garage_customize_ride_performance,garage_customize_ride_bought_levels
@@ -141,8 +141,7 @@ Customise | Part brands outside the career | brand_page_customize_ride,brand_pag
 Customise | Customize Ride: presets | garage_presets,garage_preset_save_lines,garage_ride_levels_per_car
 Customise | Garage: mark of newly unlocked parts and level icon | garage_marks_new_parts,garage_marks_new_vinyls,garage_marks_decal_zones,career_unlock_news
 Game | Save and load | career_rules_and_save
-# NFS-7673
-Game | Cheat codes | -
+Game | Cheat codes | cheat_codes_every_kind,cheat_codes_track_kinds,cheat_codes_matching,cheat_codes_cars_by_name,cheat_codes_car_lists,cheat_codes_not_for_the_first_career_car,cheat_codes_track_list,cheat_codes_performance_parts,cheat_codes_visual_parts,cheat_codes_only_in_the_main_menu,cheat_codes_are_not_saved,cheat_codes_drift_physics
 Audio | Engine sound and music | audio_engine_loop,audio_music_decode,audio_sound_banks
 Audio | Tyres, wind, collisions and menu sounds | audio_tyres_wheelspin,audio_tyres_slide,audio_tyres_brake,audio_tyres_sides,audio_tyre_samples,audio_tyre_pitch,audio_race_events,audio_race_collisions,audio_scrape_contacts,audio_scrape_strength,audio_scrape_samples,audio_scrape_from_race,audio_menu_sounds,audio_menu_events,audio_race_banks,audio_race_mix,audio_race_drive
 Audio | Speech in the menus | speech_table,speech_picker,speech_original_table,speech_player,speech_screen_cues
