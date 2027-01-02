@@ -55,7 +55,7 @@ public:
     // "Next Race" gibt es, wenn eine Etappe folgt (Rennobjekt vtable+4, vermutet) und der Spieler diese
     // beendet hat (0x5a2ba0).
     bool has_next_stage() const;
-    bool advance();                                             // DoNextRaceInEvent 0x497410
+    bool advance();  // DoNextRaceInEvent 0x497410
     // A restart never takes back a won event: 0x5a2c60 (stage) and 0x5a2ca0 (event) ask 0x5a2f10 first and
     // remember the answer until the race object is built again (0x5a2930).
     void restart_stage();  // DoRestartRace 0x497260: the stage stays
