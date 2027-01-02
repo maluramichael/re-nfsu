@@ -48,7 +48,13 @@ bool CareerRun::advance() {
     return true;
 }
 
+void CareerRun::restart_stage() {
+    won_ = player_won();
+    results_[size_t(stage_)].clear();
+}
+
 void CareerRun::restart_event() {
+    won_ = player_won();
     for (std::vector<StageRow>& r : results_) r.clear();
     stage_ = 0;
 }
@@ -74,6 +80,7 @@ std::vector<size_t> CareerRun::standings() const {
 }
 
 bool CareerRun::player_won() const {
+    if (won_) return true;
     for (int s = 0; s < stage_count(); ++s) {
         const StageRow* me = row(s, 0);
         if (!me || !me->finished) return false;

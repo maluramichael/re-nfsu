@@ -77,8 +77,8 @@ NFSU_TEST(career_tournament_points) {
     check(actions(run) == std::vector<A>{A::Continue, A::Statistics, A::RestartEvent, A::RestartRace},
           "Turnierende: Continue, Statistics, Restart Tournament, Restart Race");
     run.restart_stage();
-    check(!run.stage_recorded() && run.total_points(0) == 12 && !run.player_won(),
-          "Rennen neu verwirft nur diese Etappe");
+    check(!run.stage_recorded() && run.total_points(0) == 12 && run.player_won(),
+          "restarting a race drops only this stage, the win stays");
     run.restart_event();
     check(run.stage_index() == 0 && run.total_points(0) == 0, "Turnier neu");
 
@@ -115,6 +115,29 @@ NFSU_TEST(career_single_event_win) {
     junkman.record_stage({{0, 1, true, 99.99}});
     check(junkman.player_won() && post_race_buttons(junkman)[0].label == 0x3d82312bu,
           "unter dem Limit: Collect Reward");
+}
+
+// A won event stays won over a restart (0x5a2c60 stage, 0x5a2ca0 event).
+NFSU_TEST(career_restart_keeps_a_won_event) {
+    CareerRun single(synthetic(0, 0, 1), 1, four());
+    single.record_stage(order({100, 0, 101, 102}));
+    single.restart_stage();
+    check(!single.player_won(), "a restart of a lost race changes nothing");
+    single.record_stage(order({0, 100, 101, 102}));
+    single.restart_stage();
+    single.record_stage(order({100, 0, 101, 102}));
+    check(single.player_won(), "the rerun is lost, the win stays");
+
+    const CareerEvent tournament = synthetic(1, 0, 2);
+    CareerRun run(tournament, 1, four());
+    run.record_stage(order({0, 100, 101, 102}));
+    run.advance();
+    run.record_stage(order({0, 100, 101, 102}));
+    run.restart_event();
+    Career career({tournament});
+    check(run.stage_index() == 0 && !run.stage_recorded() && finish_career_run(career, run) &&
+              career.status(6) == EventStatus::Won && career.cash() == tournament.purse[1],
+          "leaving the restarted tournament books the win");
 }
 
 NFSU_TEST_DATA(career_post_race_screens) {

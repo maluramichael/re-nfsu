@@ -56,8 +56,10 @@ public:
     // beendet hat (0x5a2ba0).
     bool has_next_stage() const;
     bool advance();                                             // DoNextRaceInEvent 0x497410
-    void restart_stage() { results_[size_t(stage_)].clear(); }  // DoRestartRace 0x497260: Etappe bleibt
-    void restart_event();                                       // DoRestartEvent 0x4973d0
+    // A restart never takes back a won event: 0x5a2c60 (stage) and 0x5a2ca0 (event) ask 0x5a2f10 first and
+    // remember the answer until the race object is built again (0x5a2930).
+    void restart_stage();  // DoRestartRace 0x497260: the stage stays
+    void restart_event();  // DoRestartEvent 0x4973d0
 
     int stage_points(int id) const;  // Punkte der laufenden Etappe
     int total_points(int id) const;  // Summe aller gefahrenen Etappen
@@ -65,6 +67,7 @@ public:
     // Sortierung in 0x5a2ab0), der Spieler steht also vor punktgleichen Gegnern.
     std::vector<size_t> standings() const;
 
+    // True after a restart of a won event, whatever the rerun brings. Otherwise:
     // 0x5a2f10: jede Etappe gefahren und beendet; Turnier: vorn in der Punktwertung; Time-Trial: Zeit unter dem
     // Limit; sonst in jeder Etappe Erster.
     bool player_won() const;
@@ -75,6 +78,7 @@ private:
     std::vector<CareerEntrant> entrants_;
     std::vector<std::vector<StageRow>> results_;
     int stage_ = 0;
+    bool won_ = false;  // won before a restart (race+0x59ec)
 };
 
 // Knöpfe des PostRaceMenu in der Karriere (Screen_PostRaceMenu 0x496240, Reihenfolge Button1..5 nach den
